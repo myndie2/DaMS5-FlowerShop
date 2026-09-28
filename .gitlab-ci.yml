@@ -1,0 +1,7 @@
+stages:
+  - test
+
+verification_runner:
+  stage: test
+  script:
+    - echo "le runner execute bien le pipeline"
