@@ -57,12 +57,12 @@ deploy_hello:
       curl --fail --show-error --location \
         --connect-timeout 15 --max-time 30 \
         "$BASE/kubectl.sha256" -o /tmp/kubectl.sha256
-            echo "$(cat /tmp/kubectl.sha256)  /tmp/kubectl" | sha256sum -c -
-            chmod +x /tmp/kubectl
-            mv /tmp/kubectl /usr/local/bin/kubectl
-          - |
-            if [ -z "${KUBECONFIG:-}" ] || [ ! -f "$KUBECONFIG" ]; then
-              echo "Variable File KUBECONFIG absente : vérifier protection et environnement."
+      echo "$(cat /tmp/kubectl.sha256)  /tmp/kubectl" | sha256sum -c -
+      chmod +x /tmp/kubectl
+      mv /tmp/kubectl /usr/local/bin/kubectl
+    - |
+      if [ -z "${KUBECONFIG:-}" ] || [ ! -f "$KUBECONFIG" ]; then
+        echo "Variable File KUBECONFIG absente : vérifier protection et environnement."
         exit 1
       fi
       chmod 600 "$KUBECONFIG"
