@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flowershop-hello
+  namespace: polytech-dams5-02
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="fr">
+      <meta charset="utf-8">
+      <title>FlowerShop</title>
+      <h1>Hello World FlowerShop</h1>
+      <p>groupe 02.</p>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-hello
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-hello
+  template:
+    metadata:
+      labels:
+        app: flowershop-hello
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: nginx:1.31.6-alpine
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /hello/
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /hello/
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: page
+              mountPath: /usr/share/nginx/html/hello
+              readOnly: true
+      volumes:
+        - name: page
+          configMap:
+            name: flowershop-hello
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-hello
+  namespace: polytech-dams5-02
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-hello
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flowershop-hello
+  namespace: polytech-dams5-02
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dams5-02.students.polytech.lange.xyz
+      http:
+        paths:
+          - path: /hello
+            pathType: Prefix
+            backend:
+              service:
+                name: flowershop-hello
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - dams5-02.students.polytech.lange.xyz
+      secretName: nginx-tls
