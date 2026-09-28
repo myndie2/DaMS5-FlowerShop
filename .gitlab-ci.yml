@@ -29,7 +29,7 @@ deploy_hello:
   stage: deploy
   image: alpine:3.22.1
   resource_group: production
-  timeout: 10m
+  timeout: 20m
   environment:
     name: production
     url: https://dams5-02.students.polytech.lange.xyz/hello/
@@ -69,7 +69,7 @@ deploy_hello:
   script:
     - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/hello-world.yaml
     - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/hello-world.yaml
-    - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-hello --timeout=180s
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-hello --timeout=600s
     - |
       curl --fail --silent --show-error --location \
         --retry 10 --retry-all-errors --retry-delay 3 \
