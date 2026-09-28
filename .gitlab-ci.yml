@@ -1,7 +1,72 @@
 stages:
-  - test
+  - validate
+  - deploy
 
-verification_runner:
-  stage: test
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+
+validate_yaml:
+  stage: validate
+  image: python:3.13.7-slim
   script:
-    - echo "le runner execute bien le pipeline"
+    - pip install --no-cache-dir PyYAML==6.0.2
+    - |
+      python - <<'PY'
+      from pathlib import Path
+      import yaml
+
+      for path in [Path(".gitlab-ci.yml"), *Path("k8s").glob("*.yaml")]:
+          documents = list(yaml.safe_load_all(path.read_text()))
+          assert documents and all(isinstance(d, dict) for d in documents)
+          print(f"Syntaxe YAML valide : {path}")
+      PY
+
+deploy_hello:
+  stage: deploy
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 10m
+  environment:
+    name: production
+    url: https://dams5-02.students.polytech.lange.xyz/hello/
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+  before_script:
+    - apk add --no-cache curl ca-certificates
+    - |
+      case "$(uname -m)" in
+        x86_64) ARCH=amd64 ;;
+        aarch64) ARCH=arm64 ;;
+        *) echo "Architecture non prise en charge"; exit 1 ;;
+      esac
+      BASE="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${ARCH}"
+      curl --fail --silent --show-error --location "$BASE/kubectl" -o /tmp/kubectl
+      curl --fail --silent --show-error --location "$BASE/kubectl.sha256" -o /tmp/kubectl.sha256
+      echo "$(cat /tmp/kubectl.sha256)  /tmp/kubectl" | sha256sum -c -
+      chmod +x /tmp/kubectl
+      mv /tmp/kubectl /usr/local/bin/kubectl
+    - |
+      if [ -z "${KUBECONFIG:-}" ] || [ ! -f "$KUBECONFIG" ]; then
+        echo "Variable File KUBECONFIG absente : vérifier protection et environnement."
+        exit 1
+      fi
+      chmod 600 "$KUBECONFIG"
+  script:
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/hello-world.yaml
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/hello-world.yaml
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-hello --timeout=180s
+    - |
+      curl --fail --silent --show-error --location \
+        --retry 10 --retry-all-errors --retry-delay 3 \
+        --connect-timeout 10 --max-time 20 \
+        "$CI_ENVIRONMENT_URL" -o /tmp/hello.html
+      grep -q "Hello World" /tmp/hello.html
+      echo "Déploiement et contrôle HTTPS réussis."
