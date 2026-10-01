@@ -1,5 +1,8 @@
 stages:
   - validate
+  - build
+  - scan
+  - publish
   - deploy
 
 workflow:
@@ -77,3 +80,72 @@ deploy_hello:
         "$CI_ENVIRONMENT_URL" -o /tmp/hello.html
       grep -q "Hello World" /tmp/hello.html
       echo "Déploiement et contrôle HTTPS réussis."
+
+build_hello_image:
+  stage: build
+  image:
+    name: moby/buildkit:v0.23.2-rootless
+    entrypoint: [""]
+  timeout: 20m
+  variables:
+    BUILDKITD_FLAGS: "--oci-worker-no-process-sandbox"
+  script:
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=hello \
+        --local dockerfile=hello \
+        --opt platform=linux/amd64 \
+        --output "type=docker,name=${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA},dest=hello-image.tar"
+  artifacts:
+    paths:
+      - hello-image.tar
+    expire_in: 1 day
+
+scan_hello_image:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.69.3
+    entrypoint: [""]
+  timeout: 20m
+  dependencies:
+    - build_hello_image
+  script:
+    - |
+      trivy image \
+        --input hello-image.tar \
+        --scanners vuln \
+        --severity HIGH,CRITICAL \
+        --exit-code 1 \
+        --timeout 10m \
+        --no-progress
+
+publish_hello_image:
+  stage: publish
+  image: alpine:3.22.1
+  timeout: 20m
+  dependencies:
+    - build_hello_image
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script:
+    - apk add --no-cache skopeo ca-certificates
+  script:
+    - |
+      printf '%s' "$CI_REGISTRY_PASSWORD" |
+        skopeo login \
+          --authfile /tmp/registry-auth.json \
+          --username "$CI_REGISTRY_USER" \
+          --password-stdin \
+          "$CI_REGISTRY"
+    - |
+      skopeo copy \
+        --authfile /tmp/registry-auth.json \
+        --digestfile image-digest.txt \
+        docker-archive:hello-image.tar \
+        "docker://${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
+    - echo "Image publiée dans le registre GitLab."
+  artifacts:
+    paths:
+      - image-digest.txt
+    expire_in: 30 days
