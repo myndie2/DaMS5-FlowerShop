@@ -84,19 +84,27 @@ deploy_hello:
 build_hello_image:
   stage: build
   image:
-    name: moby/buildkit:v0.23.2-rootless
+    name: quay.io/buildah/stable:v1.41.5
     entrypoint: [""]
   timeout: 20m
   variables:
-    BUILDKITD_FLAGS: "--oci-worker-no-process-sandbox"
+    STORAGE_DRIVER: vfs
+    BUILDAH_FORMAT: docker
+    BUILDAH_ISOLATION: chroot
   script:
+    - buildah --version
     - |
-      buildctl-daemonless.sh build \
-        --frontend dockerfile.v0 \
-        --local context=hello \
-        --local dockerfile=hello \
-        --opt platform=linux/amd64 \
-        --output "type=docker,name=${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA},dest=hello-image.tar"
+      buildah build \
+        --isolation=chroot \
+        --platform=linux/amd64 \
+        --format=docker \
+        --file hello/Dockerfile \
+        --tag "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
+        hello
+    - |
+      buildah push \
+        "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
+        "docker-archive:${CI_PROJECT_DIR}/hello-image.tar:${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
   artifacts:
     paths:
       - hello-image.tar
