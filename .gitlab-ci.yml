@@ -108,9 +108,8 @@ build_hello_image:
   script:
     - buildah --version
     - |
-      strace -f -tt \
-        -e trace=clone,clone3,unshare,setns,mount,umount2,pivot_root,chroot,prctl,seccomp \
-        -o buildah-strace.log \
+      strace -f -c \
+        -o buildah-syscalls.txt \
         buildah build \
           --isolation=chroot \
           --platform=linux/amd64 \
@@ -125,15 +124,15 @@ build_hello_image:
 
   after_script:
     - |
-      if [ -f buildah-strace.log ]; then
-        echo "Appels ayant reçu un refus de permission :"
-        grep -E 'EPERM|EACCES' buildah-strace.log || true
+      if [ -f buildah-syscalls.txt ]; then
+        echo "Résumé de tous les appels système observés :"
+        cat buildah-syscalls.txt
       fi
 
   artifacts:
     when: always
     paths:
-      - buildah-strace.log
+      - buildah-syscalls.txt
       - hello-image.tar
     expire_in: 1 day
 
