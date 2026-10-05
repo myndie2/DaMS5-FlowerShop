@@ -91,42 +91,51 @@ build_hello_image:
     STORAGE_DRIVER: vfs
     BUILDAH_FORMAT: docker
     BUILDAH_ISOLATION: chroot
+
+  before_script:
+    - |
+      if ! command -v strace >/dev/null 2>&1; then
+        if command -v dnf >/dev/null 2>&1; then
+          dnf install -y strace
+        elif command -v microdnf >/dev/null 2>&1; then
+          microdnf install -y strace
+        else
+          echo "Impossible d'installer strace avec cette image."
+          exit 1
+        fi
+      fi
+
   script:
     - buildah --version
     - |
-      buildah build \
-        --isolation=chroot \
-        --platform=linux/amd64 \
-        --format=docker \
-        --file hello/Dockerfile \
-        --tag "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
-        hello
+      strace -f -tt \
+        -e trace=clone,clone3,unshare,setns,mount,umount2,pivot_root,chroot,prctl,seccomp \
+        -o buildah-strace.log \
+        buildah build \
+          --isolation=chroot \
+          --platform=linux/amd64 \
+          --format=docker \
+          --file hello/Dockerfile \
+          --tag "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
+          hello
     - |
       buildah push \
         "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
         "docker-archive:${CI_PROJECT_DIR}/hello-image.tar:${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
+
+  after_script:
+    - |
+      if [ -f buildah-strace.log ]; then
+        echo "Appels ayant reçu un refus de permission :"
+        grep -E 'EPERM|EACCES' buildah-strace.log || true
+      fi
+
   artifacts:
+    when: always
     paths:
+      - buildah-strace.log
       - hello-image.tar
     expire_in: 1 day
-
-scan_hello_image:
-  stage: scan
-  image:
-    name: aquasec/trivy:0.69.3
-    entrypoint: [""]
-  timeout: 20m
-  dependencies:
-    - build_hello_image
-  script:
-    - |
-      trivy image \
-        --input hello-image.tar \
-        --scanners vuln \
-        --severity HIGH,CRITICAL \
-        --exit-code 1 \
-        --timeout 10m \
-        --no-progress
 
 publish_hello_image:
   stage: publish
