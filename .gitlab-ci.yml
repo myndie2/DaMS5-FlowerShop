@@ -1,5 +1,8 @@
 stages:
   - validate
+  - build
+  - scan
+  - publish
   - deploy
 
 workflow:
@@ -77,3 +80,94 @@ deploy_hello:
         "$CI_ENVIRONMENT_URL" -o /tmp/hello.html
       grep -q "Hello World" /tmp/hello.html
       echo "Déploiement et contrôle HTTPS réussis."
+
+build_hello_image:
+  stage: build
+  tags:
+    - buildah
+  image:
+    name: quay.io/buildah/stable:v1.41.5
+    entrypoint: [""]
+  timeout: 20m
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_FORMAT: docker
+    BUILDAH_ISOLATION: chroot
+  script:
+    - buildah --version
+    - |
+      buildah build \
+        --isolation=chroot \
+        --platform=linux/amd64 \
+        --format=docker \
+        --file hello/Dockerfile \
+        --tag "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
+        hello
+    - |
+      buildah push \
+        "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
+        "docker-archive:${CI_PROJECT_DIR}/hello-image.tar:${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
+  artifacts:
+    paths:
+      - hello-image.tar
+    expire_in: 1 day
+
+scan_hello_image:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.69.3
+    entrypoint: [""]
+  timeout: 20m
+  dependencies:
+    - build_hello_image
+  script:
+    - |
+      trivy image \
+        --input hello-image.tar \
+        --scanners vuln \
+        --severity HIGH,CRITICAL \
+        --exit-code 1 \
+        --timeout 10m \
+        --no-progress \
+        --format table \
+        --output trivy-report.txt
+  after_script:
+    - |
+      if [ -f trivy-report.txt ]; then
+        cat trivy-report.txt
+      fi
+  artifacts:
+    when: always
+    paths:
+      - trivy-report.txt
+    expire_in: 7 days
+
+publish_hello_image:
+  stage: publish
+  image: alpine:3.22.1
+  timeout: 20m
+  dependencies:
+    - build_hello_image
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script:
+    - apk add --no-cache skopeo ca-certificates
+  script:
+    - |
+      printf '%s' "$CI_REGISTRY_PASSWORD" |
+        skopeo login \
+          --authfile /tmp/registry-auth.json \
+          --username "$CI_REGISTRY_USER" \
+          --password-stdin \
+          "$CI_REGISTRY"
+    - |
+      skopeo copy \
+        --authfile /tmp/registry-auth.json \
+        --digestfile image-digest.txt \
+        docker-archive:hello-image.tar \
+        "docker://${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
+    - echo "Image publiée dans le registre GitLab."
+  artifacts:
+    paths:
+      - image-digest.txt
+    expire_in: 30 days
