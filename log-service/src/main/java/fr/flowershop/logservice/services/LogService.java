@@ -15,7 +15,7 @@ public class LogService {
     }
 
     @Transactional
-    public LogEntity enregistrer(LogEntity log) {
+    public LogEntity save(LogEntity log) {
         return logRepository.saveAndFlush(log);
     }
 }
