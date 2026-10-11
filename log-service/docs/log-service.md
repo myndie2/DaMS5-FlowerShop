@@ -189,6 +189,78 @@ spring.web.error.include-stacktrace=never
 spring.web.error.include-binding-errors=never
 ```
 
+## API : POST /logs/batch
+
+L’endpoint reçoit un tableau JSON contenant de 1 à 100 logs.
+
+Chaque log respecte les mêmes règles que `POST /logs`.
+Un lot vide, un élément `null` ou un log invalide entraîne une réponse
+`400`, sans enregistrer aucun log du lot.
+
+Les nouveaux logs sont enregistrés dans une seule transaction.
+Le succès est confirmé uniquement après le commit PostgreSQL.
+
+### Gestion des doublons
+
+La clé primaire de la table garantit l’unicité de `id`.
+
+L’insertion utilise `ON CONFLICT (id) DO NOTHING` :
+un identifiant déjà enregistré est ignoré, sans modifier le log existant,
+même si le contenu reçu est différent.
+
+Un identifiant répété dans le même lot est également compté comme
+doublon après sa première insertion.
+
+### Exemple de requête
+
+```bash
+curl -i http://localhost:8080/logs/batch \
+  -H "Content-Type: application/json" \
+  --data '[
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "timestamp": "2026-10-11T13:20:00Z",
+      "service": "product-service",
+      "level": "INFO",
+      "message": "Catalog viewed",
+      "environment": "dev"
+    },
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "timestamp": "2026-10-11T13:20:01Z",
+      "service": "product-service",
+      "level": "WARN",
+      "message": "Product unavailable",
+      "environment": "dev"
+    }
+  ]'
+```
+
+Si les deux identifiants sont nouveaux, la réponse est `200` avec :
+
+```json
+{
+  "inserted": 2,
+  "duplicates": 0
+}
+```
+
+Le renvoi du même lot retourne `200` avec :
+
+```json
+{
+  "inserted": 0,
+  "duplicates": 2
+}
+```
+
+| Code | Signification |
+|---|---|
+| `200` | Lot traité et transaction validée |
+| `400` | Lot vide, trop nombreux ou contenant des données invalides |
+| `503` | Échec de persistance ou de transaction intercepté |
+
+
 ## Vérifications manuelles
 
 ### Log valide
