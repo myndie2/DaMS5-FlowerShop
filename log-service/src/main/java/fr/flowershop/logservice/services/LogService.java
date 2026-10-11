@@ -16,6 +16,13 @@ public class LogService {
 
     @Transactional
     public LogEntity save(LogEntity log) {
-        return logRepository.saveAndFlush(log);
+        int inserted = logRepository.insertIfAbsent(log.getId(), log.getTimestamp(), log.getService(), log.getLevel().name(), log.getMessage(), log.getEnvironment(), log.getTraceId());
+        if (inserted == 0) {
+            return logRepository.findById(log.getId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Existing log not found"
+                    ));
+        }
+        return log;
     }
 }
