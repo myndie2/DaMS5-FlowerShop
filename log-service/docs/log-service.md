@@ -316,3 +316,33 @@ Sur l'environnement local uniquement :
 
 La réponse peut prendre environ 30 secondes avec le délai
 d'attente par défaut du pool de connexions.
+
+
+## Tests automatisés
+
+Les tests sont placés dans `src/test/java/fr/flowershop/logservice`.
+
+| Classe | Ce qu’elle vérifie |
+|---|---|
+| `services/LogServiceUnitTest` | Calcul du nombre d’insertions et de doublons avec un repository simulé par Mockito |
+| `services/LogServiceIntegrationTest` | Enregistrement dans PostgreSQL, conservation des logs existants et annulation de la transaction en cas d’échec |
+| `controllers/LogControllerIntegrationTest` | Réception HTTP, validation des logs et des lots, réponses et données enregistrées |
+
+Les tests d’intégration utilisent Testcontainers pour démarrer une base
+PostgreSQL temporaire et isolée. Ils ne modifient pas la base locale LogStore.
+
+### Exécuter les tests
+
+Docker doit être démarré.
+
+Depuis le dossier `log-service` :
+
+```bash
+./gradlew test
+```
+
+Le rapport HTML est disponible après l’exécution dans :
+
+```text
+build/reports/tests/test/index.html
+```
