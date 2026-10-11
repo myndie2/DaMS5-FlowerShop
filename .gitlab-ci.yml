@@ -30,6 +30,8 @@ validate_yaml:
 
 deploy_hello:
   stage: deploy
+  dependencies:
+    - publish_hello_image
   image: alpine:3.22.1
   resource_group: production
   timeout: 20m
@@ -70,8 +72,32 @@ deploy_hello:
       fi
       chmod 600 "$KUBECONFIG"
   script:
-    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/hello-world.yaml
-    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/hello-world.yaml
+    - |
+      test -s image-digest.txt
+      IMAGE_DIGEST="$(cat image-digest.txt)"
+      if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Digest absent ou invalide : déploiement annulé."
+        exit 1
+      fi
+      RENDER_DIR="$(mktemp -d)"
+      cp k8s/hello-world.yaml "$RENDER_DIR/hello-world.yaml"
+      cat > "$RENDER_DIR/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+        - hello-world.yaml
+      images:
+        - name: ${CI_REGISTRY_IMAGE}/hello
+          newName: ${CI_REGISTRY_IMAGE}/hello
+          digest: ${IMAGE_DIGEST}
+      EOF
+      kubectl kustomize "$RENDER_DIR" > /tmp/hello-world-rendered.yaml
+      if ! grep -Fq "image: ${CI_REGISTRY_IMAGE}/hello@${IMAGE_DIGEST}" /tmp/hello-world-rendered.yaml; then
+        echo "La référence de l image du manifeste ne correspond pas au registre."
+        exit 1
+      fi
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/hello-world-rendered.yaml
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/hello-world-rendered.yaml
     - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-hello --timeout=600s
     - |
       curl --fail --silent --show-error --location \
