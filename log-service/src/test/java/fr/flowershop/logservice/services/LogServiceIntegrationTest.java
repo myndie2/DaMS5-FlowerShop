@@ -11,12 +11,16 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
 @Testcontainers
@@ -107,5 +111,82 @@ class LogServiceIntegrationTest {
         assertEquals(original.getTraceId(), stored.getTraceId());
 
         assertEquals(original.getMessage(), returned.getMessage());
+    }
+
+    @Test
+    void savesBatchAndIgnoresItsResend() {
+        LogEntity firstLog = new LogEntity(
+                UUID.randomUUID(),
+                Instant.parse("2026-10-11T13:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "First batch log",
+                "test",
+                null
+        );
+
+        LogEntity secondLog = new LogEntity(
+                UUID.randomUUID(),
+                Instant.parse("2026-10-11T13:00:01Z"),
+                "product-service",
+                LogLevel.WARN,
+                "Second batch log",
+                "test",
+                null
+        );
+
+        List<LogEntity> batch = List.of(firstLog, secondLog);
+
+        // Premier envoi : deux nouveaux logs
+        Map<String, Integer> firstResult = logService.saveBatch(batch);
+        assertEquals(Map.of("inserted", 2, "duplicates", 0), firstResult);
+        assertEquals(2L, logRepository.count());
+
+        // Renvoi : deux doublons, aucune nouvelle ligne
+        Map<String, Integer> resendResult = logService.saveBatch(batch);
+        assertEquals(Map.of("inserted", 0, "duplicates", 2), resendResult);
+        assertEquals(2L, logRepository.count());
+
+        assertEquals(
+                "First batch log",
+                logRepository.findById(firstLog.getId())
+                        .orElseThrow().getMessage()
+        );
+        assertEquals(
+                "Second batch log",
+                logRepository.findById(secondLog.getId())
+                        .orElseThrow().getMessage()
+        );
+    }
+
+
+    @Test
+    void rollsBackEntireBatchWhenAnInsertionFails() {
+        LogEntity validLog = new LogEntity(
+                UUID.randomUUID(),
+                Instant.parse("2026-10-11T13:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "This insertion must be rolled back",
+                "test",
+                null
+        );
+
+        LogEntity invalidLog = new LogEntity(
+                UUID.randomUUID(),
+                Instant.parse("2026-10-11T13:00:01Z"),
+                "x".repeat(101),
+                LogLevel.ERROR,
+                "Service name exceeds database limit",
+                "test",
+                null
+        );
+
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () -> logService.saveBatch(List.of(validLog, invalidLog))
+        );
+
+        assertEquals(0L, logRepository.count());
     }
 }
