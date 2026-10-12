@@ -47,7 +47,7 @@ deploy_hello:
     KUBECTL_VERSION: v1.36.4
   rules:
     - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
-      when: manual
+      when: on_success
   before_script:
     - apk add --no-cache curl ca-certificates
     - |
