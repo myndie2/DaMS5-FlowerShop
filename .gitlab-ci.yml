@@ -5,6 +5,10 @@ stages:
   - publish
   - deploy
 
+variables:
+  EXTERNAL_REGISTRY: registry.gitlab.com
+  EXTERNAL_REGISTRY_IMAGE: registry.gitlab.com/laysa66/flowershop-images
+
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -87,15 +91,16 @@ deploy_hello:
       resources:
         - hello-world.yaml
       images:
-        - name: ${CI_REGISTRY_IMAGE}/hello
-          newName: ${CI_REGISTRY_IMAGE}/hello
+        - name: ${EXTERNAL_REGISTRY_IMAGE}/hello
+          newName: ${EXTERNAL_REGISTRY_IMAGE}/hello
           digest: ${IMAGE_DIGEST}
       EOF
       kubectl kustomize "$RENDER_DIR" > /tmp/hello-world-rendered.yaml
-      if ! grep -Fq "image: ${CI_REGISTRY_IMAGE}/hello@${IMAGE_DIGEST}" /tmp/hello-world-rendered.yaml; then
+      if ! grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/hello@${IMAGE_DIGEST}" /tmp/hello-world-rendered.yaml; then
         echo "La référence de l image du manifeste ne correspond pas au registre."
         exit 1
       fi
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry -o name
     - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/hello-world-rendered.yaml
     - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/hello-world-rendered.yaml
     - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-hello --timeout=600s
@@ -127,12 +132,12 @@ build_hello_image:
         --platform=linux/amd64 \
         --format=docker \
         --file hello/Dockerfile \
-        --tag "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
+        --tag "${EXTERNAL_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
         hello
     - |
       buildah push \
-        "${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
-        "docker-archive:${CI_PROJECT_DIR}/hello-image.tar:${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
+        "${EXTERNAL_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}" \
+        "docker-archive:${CI_PROJECT_DIR}/hello-image.tar:${EXTERNAL_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
   artifacts:
     paths:
       - hello-image.tar
@@ -180,19 +185,24 @@ publish_hello_image:
     - apk add --no-cache skopeo ca-certificates
   script:
     - |
-      printf '%s' "$CI_REGISTRY_PASSWORD" |
+      if [ -z "${EXTERNAL_REGISTRY_USER:-}" ] || [ -z "${EXTERNAL_REGISTRY_PASSWORD:-}" ]; then
+        echo "Identifiants du registre externe absents : vérifier les variables protégées."
+        exit 1
+      fi
+    - |
+      printf '%s' "$EXTERNAL_REGISTRY_PASSWORD" |
         skopeo login \
           --authfile /tmp/registry-auth.json \
-          --username "$CI_REGISTRY_USER" \
+          --username "$EXTERNAL_REGISTRY_USER" \
           --password-stdin \
-          "$CI_REGISTRY"
+          "$EXTERNAL_REGISTRY"
     - |
       skopeo copy \
         --authfile /tmp/registry-auth.json \
         --digestfile image-digest.txt \
         docker-archive:hello-image.tar \
-        "docker://${CI_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
-    - echo "Image publiée dans le registre GitLab."
+        "docker://${EXTERNAL_REGISTRY_IMAGE}/hello:${CI_COMMIT_SHA}"
+    - echo "Image publiée dans le registre GitLab.com."
   artifacts:
     paths:
       - image-digest.txt
