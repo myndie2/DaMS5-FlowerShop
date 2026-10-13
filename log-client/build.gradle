@@ -19,6 +19,8 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:6.0.3'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     implementation 'com.google.code.gson:gson:2.14.0'
+    compileOnly 'ch.qos.logback:logback-classic:1.5.38'
+    testImplementation 'ch.qos.logback:logback-classic:1.5.38'
 }
 
 tasks.named('test') {
