@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 public class LogClient implements AutoCloseable {
 
@@ -12,11 +13,15 @@ public class LogClient implements AutoCloseable {
     private final LogSender sender;
     private final int batchSize;
     private final ScheduledExecutorService worker;
+    private final int maxAttempts;
+    private final Duration retryDelay;
 
     public LogClient(LogClientConfig config, LogSender sender) {
         this.queue = new LogQueue(config.queueCapacity());
         this.sender = sender;
         this.batchSize = config.batchSize();
+        this.maxAttempts = config.maxAttempts();
+        this.retryDelay = config.retryDelay();
 
         this.worker = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "log-client-sender");
@@ -59,19 +64,43 @@ public class LogClient implements AutoCloseable {
         }
 
         try {
-            int status = sender.sendBatch(batch);
+            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+                if (Thread.currentThread().isInterrupted()) {
+                    return;
+                }
 
-            if (status != 200) {
-                System.out.println("Log batch discarded: HTTP status " + status);
+                try {
+                    int status = sender.sendBatch(batch);
+
+                    if (status == 200) {
+                        return;
+                    }
+
+                    if (!isTemporaryFailure(status)) {
+                        System.out.println("Log batch discarded: HTTP status " + status);
+                        return;
+                    }
+                } catch (IOException exception) {
+                    // Une erreur réseau permet une nouvelle tentative.
+                }
+
+                if (attempt < maxAttempts) {
+                    TimeUnit.NANOSECONDS.sleep(retryDelay.toNanos());
+                }
             }
-        } catch (IOException exception) {
-            System.out.println("Log batch discarded: HTTP send failed");
+
+            System.out.println("Log batch discarded after " + maxAttempts + " attempts: " + batch.size() + " logs");
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             System.out.println("Log batch interrupted during shutdown");
         } catch (RuntimeException exception) {
             System.out.println("Log batch discarded: processing failed");
         }
+    }
+
+    // Identifie les réponses HTTP pour lesquelles un renvoi peut être utile.
+    private boolean isTemporaryFailure(int status) {
+        return status == 408 || status == 429 || status == 500 || status == 502 || status == 503 || status == 504;
     }
 
     // Arrête le traitement ; les logs encore en mémoire peuvent être perdus.
