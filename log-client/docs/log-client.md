@@ -32,7 +32,8 @@ lorsque l’envoi est activé dans la configuration.
 1. Le service produit un événement avec son logger.
 2. L’appender crée un `LogEvent` avec un UUID, la date de l’événement,
    le nom du service, le niveau, le message et l’environnement.
-3. Le `trace_id` est récupéré dans le MDC lorsqu’il est disponible.
+3. L’appender récupère la clé `traceId` du MDC lorsqu’elle est disponible
+   et l’envoie dans le champ JSON `trace_id`.
 4. L’événement est ajouté à la file si une place est disponible.
 5. Un thread dédié retire un lot et l’envoie à `POST /logs/batch`.
 

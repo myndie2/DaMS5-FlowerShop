@@ -34,6 +34,9 @@ public class LogServiceAppender extends UnsynchronizedAppenderBase<ILoggingEvent
             return;
         }
 
+        // Lit la clé utilisée par Micrometer Tracing.
+        String traceId = event.getMDCPropertyMap().get("traceId");
+
         LogEvent log = new LogEvent(
                 UUID.randomUUID(),
                 Instant.ofEpochMilli(event.getTimeStamp()),
@@ -41,7 +44,7 @@ public class LogServiceAppender extends UnsynchronizedAppenderBase<ILoggingEvent
                 LogLevel.valueOf(level.toString()),
                 message,
                 environment,
-                event.getMDCPropertyMap().get("trace_id")
+                traceId
         );
 
         client.addLog(log);

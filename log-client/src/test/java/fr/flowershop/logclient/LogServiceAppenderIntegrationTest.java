@@ -73,7 +73,7 @@ class LogServiceAppenderIntegrationTest {
                 logger.addAppender(appender);
 
                 String traceId = "0123456789abcdef0123456789abcdef";
-                mdc.put("trace_id", traceId);
+                mdc.put("traceId", traceId);
 
                 logger.info("Product {} viewed", "Rose");
 
