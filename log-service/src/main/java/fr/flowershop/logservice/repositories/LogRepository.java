@@ -1,0 +1,30 @@
+package fr.flowershop.logservice.repositories;
+
+
+import fr.flowershop.logservice.models.LogEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public interface LogRepository extends JpaRepository<LogEntity, UUID> {
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO logs (id, timestamp, service, level, message, environment, trace_id)
+            VALUES (:id, :timestamp, :service, :level, :message, :environment, :traceId)
+            ON CONFLICT (id) DO NOTHING
+            """, nativeQuery = true)
+    int insertIfAbsent(
+            @Param("id") UUID id,
+            @Param("timestamp") Instant timestamp,
+            @Param("service") String service,
+            @Param("level") String level,
+            @Param("message") String message,
+            @Param("environment") String environment,
+            @Param("traceId") String traceId
+    );
+}
