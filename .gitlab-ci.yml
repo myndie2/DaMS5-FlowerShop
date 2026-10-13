@@ -1,5 +1,6 @@
 stages:
   - validate
+  - test
   - build
   - scan
   - publish
@@ -207,3 +208,30 @@ publish_hello_image:
     paths:
       - image-digest.txt
     expire_in: 30 days
+
+test_log_service:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  services:
+    - name: postgres:17.6
+      alias: postgres
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-log-service"
+    LOGSERVICE_TEST_DB: "gitlab"
+    POSTGRES_DB: "logservice_ci"
+    POSTGRES_USER: "logservice_ci"
+    # Identifiant fictif réservé à la base temporaire de ce job.
+    # Ne jamais réutiliser pour un environnement déployé.
+    POSTGRES_PASSWORD: "ci-only-disposable-database"
+  script:
+    - cd log-service
+    - sh ./gradlew --no-daemon --console=plain test
+  artifacts:
+    when: always
+    reports:
+      junit: log-service/build/test-results/test/TEST-*.xml
+    paths:
+      - log-service/build/reports/tests/test/
+    expire_in: 7 days
