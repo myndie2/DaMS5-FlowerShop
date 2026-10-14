@@ -227,11 +227,76 @@ test_log_service:
     POSTGRES_PASSWORD: "ci-only-disposable-database"
   script:
     - cd log-service
-    - sh ./gradlew --no-daemon --console=plain test
+    - sh ./gradlew --no-daemon --console=plain test bootJar
   artifacts:
     when: always
     reports:
       junit: log-service/build/test-results/test/TEST-*.xml
     paths:
       - log-service/build/reports/tests/test/
+      - log-service/build/libs/app.jar
+    expire_in: 7 days
+
+build_log_service_image:
+  stage: build
+  tags:
+    - buildah
+  image:
+    name: quay.io/buildah/stable:v1.41.5
+    entrypoint: [""]
+  timeout: 20m
+  dependencies:
+    - test_log_service
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_FORMAT: docker
+    BUILDAH_ISOLATION: chroot
+  script:
+    - test -s log-service/build/libs/app.jar
+    - |
+      buildah build \
+        --isolation=chroot \
+        --platform=linux/amd64 \
+        --pull=always \
+        --format=docker \
+        --file log-service/Dockerfile \
+        --tag "${EXTERNAL_REGISTRY_IMAGE}/log-service:${CI_COMMIT_SHA}" \
+        log-service
+    - |
+      buildah push \
+        "${EXTERNAL_REGISTRY_IMAGE}/log-service:${CI_COMMIT_SHA}" \
+        "docker-archive:${CI_PROJECT_DIR}/log-service-image.tar:${EXTERNAL_REGISTRY_IMAGE}/log-service:${CI_COMMIT_SHA}"
+  artifacts:
+    paths:
+      - log-service-image.tar
+    expire_in: 1 day
+
+scan_log_service_image:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.69.3
+    entrypoint: [""]
+  timeout: 20m
+  dependencies:
+    - build_log_service_image
+  script:
+    - |
+      trivy image \
+        --input log-service-image.tar \
+        --scanners vuln \
+        --severity HIGH,CRITICAL \
+        --exit-code 1 \
+        --timeout 10m \
+        --no-progress \
+        --format table \
+        --output trivy-log-service-report.txt
+  after_script:
+    - |
+      if [ -f trivy-log-service-report.txt ]; then
+        cat trivy-log-service-report.txt
+      fi
+  artifacts:
+    when: always
+    paths:
+      - trivy-log-service-report.txt
     expire_in: 7 days

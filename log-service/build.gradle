@@ -35,3 +35,8 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// Nom stable pour le transfert du JAR entre les jobs CI.
+tasks.named('bootJar') {
+	archiveFileName.set('app.jar')
+}
