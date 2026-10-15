@@ -7,6 +7,10 @@ plugins {
 group = 'fr.flowershop'
 version = '0.0.1-SNAPSHOT'
 
+// correctifs de sécurité des dépendances signalées par Trivy.
+ext['tomcat.version'] = '11.0.26'
+ext['jackson-bom.version'] = '3.1.7'
+
 java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(21)
@@ -34,4 +38,9 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// Nom stable pour le transfert du JAR entre les jobs CI.
+tasks.named('bootJar') {
+	archiveFileName.set('app.jar')
 }
