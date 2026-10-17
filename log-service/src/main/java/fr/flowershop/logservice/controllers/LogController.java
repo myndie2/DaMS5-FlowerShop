@@ -53,13 +53,17 @@ public class LogController {
     }
 
     @GetMapping
-    public Map<String, Object> search(@RequestParam(required=false) String service, @RequestParam(required = false) LogLevel level, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+    public Map<String, Object> search(@RequestParam(required=false) String service, @RequestParam(required = false) LogLevel level, @RequestParam(name = "trace_id", required = false) String traceId, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination parameters");
         }
 
+        if (traceId != null && (traceId.isBlank() || traceId.length() > 32)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid trace identifier");
+        }
+
         try {
-            Page<LogEntity> result = logService.search(service, level, page, size);
+            Page<LogEntity> result = logService.search(service, level, traceId, page, size);
             return Map.of(
                     "logs", result.getContent(),
                     "page", result.getNumber(),

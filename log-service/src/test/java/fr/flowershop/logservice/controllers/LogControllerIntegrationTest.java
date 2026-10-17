@@ -284,6 +284,10 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/logs").param("page", "abc")).andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/logs").param("level", "DEBUG")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("trace_id", " ")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("trace_id", "a".repeat(33))).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -368,5 +372,53 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.logs.length()").value(1))
                 .andExpect(jsonPath("$.logs[0].id").value(productErrorId.toString()))
                 .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void filtersLogsByTraceId() throws Exception {
+        String traceId = "0123456789abcdef0123456789abcdef";
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+
+        logRepository.saveAndFlush(new LogEntity(
+                firstId,
+                Instant.parse("2026-10-17T08:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "Product viewed",
+                "test",
+                traceId
+        ));
+
+        logRepository.saveAndFlush(new LogEntity(
+                secondId,
+                Instant.parse("2026-10-17T09:00:00Z"),
+                "order-service",
+                LogLevel.INFO,
+                "Order created",
+                "test",
+                traceId
+        ));
+
+        // Ce log ne correspond pas à la trace recherchée.
+        logRepository.saveAndFlush(new LogEntity(
+                UUID.randomUUID(),
+                Instant.parse("2026-10-17T10:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "Another request",
+                "test",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ));
+
+        mockMvc.perform(get("/logs")
+                        .param("trace_id", traceId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(2))
+                .andExpect(jsonPath("$.logs[0].id").value(secondId.toString()))
+                .andExpect(jsonPath("$.logs[1].id").value(firstId.toString()))
+                .andExpect(jsonPath("$.logs[0].trace_id").value(traceId))
+                .andExpect(jsonPath("$.logs[1].trace_id").value(traceId))
+                .andExpect(jsonPath("$.totalElements").value(2));
     }
 }
