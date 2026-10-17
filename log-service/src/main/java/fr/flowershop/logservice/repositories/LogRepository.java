@@ -36,11 +36,15 @@ public interface LogRepository extends JpaRepository<LogEntity, UUID> {
         WHERE (:service IS NULL OR log.service = :service)
           AND (:level IS NULL OR log.level = :level)
           AND (:traceId IS NULL OR log.traceId = :traceId)
+          AND log.timestamp >= COALESCE(:startDate, log.timestamp)
+          AND log.timestamp <= COALESCE(:endDate, log.timestamp)
         """)
     Page<LogEntity> search(
             @Param("service") String service,
             @Param("level") LogLevel level,
             @Param("traceId") String traceId,
+            @Param("startDate") Instant startDate,
+            @Param("endDate") Instant endDate,
             Pageable pagination
     );
 }

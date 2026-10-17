@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
+import java.time.Instant;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -45,7 +46,7 @@ public class LogService {
     }
 
     @Transactional(readOnly = true)
-    public Page<LogEntity> search(String service, LogLevel level, String traceId, int page, int size) {
+    public Page<LogEntity> search(String service, LogLevel level, String traceId, Instant startDate, Instant endDate, int page, int size) {
         if (page < 0) {
             throw new IllegalArgumentException(
                     "Page must be zero or positive"
@@ -64,6 +65,6 @@ public class LogService {
                 Sort.by(Sort.Order.desc("timestamp"), Sort.Order.desc("id"))
         );
 
-        return logRepository.search(service, level, traceId, pagination);
+        return logRepository.search(service, level, traceId, startDate, endDate, pagination);
     }
 }

@@ -288,6 +288,10 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/logs").param("trace_id", " ")).andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/logs").param("trace_id", "a".repeat(33))).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("startDate", "invalid-date")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("startDate", "2026-10-17T10:00:00Z").param("endDate", "2026-10-17T08:00:00Z")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -420,5 +424,69 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.logs[0].trace_id").value(traceId))
                 .andExpect(jsonPath("$.logs[1].trace_id").value(traceId))
                 .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    void filtersLogsByPeriodIncludingBoundaries() throws Exception {
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        UUID thirdId = UUID.randomUUID();
+
+        logRepository.saveAndFlush(new LogEntity(
+                firstId,
+                Instant.parse("2026-10-17T08:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "First log",
+                "test",
+                null
+        ));
+
+        logRepository.saveAndFlush(new LogEntity(
+                secondId,
+                Instant.parse("2026-10-17T09:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "Second log",
+                "test",
+                null
+        ));
+
+        logRepository.saveAndFlush(new LogEntity(
+                thirdId,
+                Instant.parse("2026-10-17T10:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "Third log",
+                "test",
+                null
+        ));
+
+        // Les événements exactement aux bornes sont inclus.
+        mockMvc.perform(get("/logs")
+                        .param("startDate", "2026-10-17T08:00:00Z")
+                        .param("endDate", "2026-10-17T09:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.logs.length()").value(2))
+                .andExpect(jsonPath("$.logs[0].id").value(secondId.toString()))
+                .andExpect(jsonPath("$.logs[1].id").value(firstId.toString()));
+
+        // Date de début seule.
+        mockMvc.perform(get("/logs")
+                        .param("startDate", "2026-10-17T09:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.logs.length()").value(2))
+                .andExpect(jsonPath("$.logs[0].id").value(thirdId.toString()))
+                .andExpect(jsonPath("$.logs[1].id").value(secondId.toString()));
+
+        // Date de fin seule.
+        mockMvc.perform(get("/logs")
+                        .param("endDate", "2026-10-17T08:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.logs.length()").value(1))
+                .andExpect(jsonPath("$.logs[0].id").value(firstId.toString()));
     }
 }
