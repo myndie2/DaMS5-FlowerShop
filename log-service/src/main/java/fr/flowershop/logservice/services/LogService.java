@@ -44,7 +44,7 @@ public class LogService {
     }
 
     @Transactional(readOnly = true)
-    public Page<LogEntity> search(int page, int size) {
+    public Page<LogEntity> search(String service, int page, int size) {
         if (page < 0) {
             throw new IllegalArgumentException(
                     "Page must be zero or positive"
@@ -63,6 +63,6 @@ public class LogService {
                 Sort.by(Sort.Order.desc("timestamp"), Sort.Order.desc("id"))
         );
 
-        return logRepository.findAll(pagination);
+        return logRepository.search(service, pagination);
     }
 }

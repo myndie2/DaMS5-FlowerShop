@@ -283,4 +283,37 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
 
         mockMvc.perform(get("/logs").param("page", "abc")).andExpect(status().isBadRequest());
     }
+
+    @Test
+    void filtersLogsByService() throws Exception {
+        UUID productLogId = UUID.randomUUID();
+
+        logRepository.saveAndFlush(new LogEntity(
+                productLogId,
+                Instant.parse("2026-10-17T08:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "Product viewed",
+                "test",
+                null
+        ));
+
+        logRepository.saveAndFlush(new LogEntity(
+                UUID.randomUUID(),
+                Instant.parse("2026-10-17T09:00:00Z"),
+                "order-service",
+                LogLevel.INFO,
+                "Order created",
+                "test",
+                null
+        ));
+
+        mockMvc.perform(get("/logs")
+                        .param("service", "product-service"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(1))
+                .andExpect(jsonPath("$.logs[0].id").value(productLogId.toString()))
+                .andExpect(jsonPath("$.logs[0].service").value("product-service"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
 }

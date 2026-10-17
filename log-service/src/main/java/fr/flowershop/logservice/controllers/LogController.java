@@ -52,13 +52,13 @@ public class LogController {
     }
 
     @GetMapping
-    public Map<String, Object> search(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+    public Map<String, Object> search(@RequestParam(required=false) String service, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination parameters");
         }
 
         try {
-            Page<LogEntity> result = logService.search(page, size);
+            Page<LogEntity> result = logService.search(service, page, size);
             return Map.of(
                     "logs", result.getContent(),
                     "page", result.getNumber(),
