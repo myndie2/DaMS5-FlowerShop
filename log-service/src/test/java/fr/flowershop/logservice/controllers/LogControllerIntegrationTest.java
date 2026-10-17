@@ -2,6 +2,8 @@ package fr.flowershop.logservice.controllers;
 
 import fr.flowershop.logservice.support.PostgresIntegrationTest;
 import fr.flowershop.logservice.repositories.LogRepository;
+import fr.flowershop.logservice.models.LogEntity;
+import fr.flowershop.logservice.models.LogLevel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,9 +13,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -217,5 +221,66 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         assertEquals(0L, logRepository.count());
+    }
+
+    @Test
+    void returnsLogsFromNewestToOldestWithPagination() throws Exception {
+        UUID olderId = UUID.randomUUID();
+        UUID newerId = UUID.randomUUID();
+
+        logRepository.saveAndFlush(new LogEntity(
+                olderId,
+                Instant.parse("2026-10-17T08:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "Older log",
+                "test",
+                null
+        ));
+
+        logRepository.saveAndFlush(new LogEntity(
+                newerId,
+                Instant.parse("2026-10-17T09:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "Newer log",
+                "test",
+                null
+        ));
+
+        // Première page : le log le plus récent.
+        mockMvc.perform(get("/logs")
+                        .param("page", "0")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(1))
+                .andExpect(jsonPath("$.logs[0].id").value(newerId.toString()))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2));
+
+        // Deuxième page : le log plus ancien.
+        mockMvc.perform(get("/logs")
+                        .param("page", "1")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(1))
+                .andExpect(jsonPath("$.logs[0].id").value(olderId.toString()))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2));;
+    }
+
+    @Test
+    void rejectsInvalidPaginationParameters() throws Exception {
+        mockMvc.perform(get("/logs").param("page", "-1")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("size", "0")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("size", "101")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("page", "abc")).andExpect(status().isBadRequest());
     }
 }

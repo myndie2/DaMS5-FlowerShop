@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.TransactionException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.data.domain.Page;
 
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,26 @@ public class LogController {
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "Log storage is unavailable"
             );
+        }
+    }
+
+    @GetMapping
+    public Map<String, Object> search(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination parameters");
+        }
+
+        try {
+            Page<LogEntity> result = logService.search(page, size);
+            return Map.of(
+                    "logs", result.getContent(),
+                    "page", result.getNumber(),
+                    "size", result.getSize(),
+                    "totalElements", result.getTotalElements(),
+                    "totalPages", result.getTotalPages()
+            );
+        } catch (DataAccessException | TransactionException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Log storage is unavailable");
         }
     }
 }
