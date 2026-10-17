@@ -2,6 +2,7 @@ package fr.flowershop.logservice.services;
 
 import fr.flowershop.logservice.models.LogEntity;
 import fr.flowershop.logservice.repositories.LogRepository;
+import fr.flowershop.logservice.models.LogLevel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -44,7 +45,7 @@ public class LogService {
     }
 
     @Transactional(readOnly = true)
-    public Page<LogEntity> search(String service, int page, int size) {
+    public Page<LogEntity> search(String service, LogLevel level, int page, int size) {
         if (page < 0) {
             throw new IllegalArgumentException(
                     "Page must be zero or positive"
@@ -63,6 +64,6 @@ public class LogService {
                 Sort.by(Sort.Order.desc("timestamp"), Sort.Order.desc("id"))
         );
 
-        return logRepository.search(service, pagination);
+        return logRepository.search(service, level, pagination);
     }
 }

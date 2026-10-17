@@ -2,6 +2,7 @@ package fr.flowershop.logservice.controllers;
 
 import fr.flowershop.logservice.models.LogEntity;
 import fr.flowershop.logservice.services.LogService;
+import fr.flowershop.logservice.models.LogLevel;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -52,13 +53,13 @@ public class LogController {
     }
 
     @GetMapping
-    public Map<String, Object> search(@RequestParam(required=false) String service, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+    public Map<String, Object> search(@RequestParam(required=false) String service, @RequestParam(required = false) LogLevel level, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination parameters");
         }
 
         try {
-            Page<LogEntity> result = logService.search(service, page, size);
+            Page<LogEntity> result = logService.search(service, level, page, size);
             return Map.of(
                     "logs", result.getContent(),
                     "page", result.getNumber(),

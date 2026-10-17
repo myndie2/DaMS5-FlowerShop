@@ -2,6 +2,7 @@ package fr.flowershop.logservice.repositories;
 
 
 import fr.flowershop.logservice.models.LogEntity;
+import fr.flowershop.logservice.models.LogLevel;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -33,9 +34,11 @@ public interface LogRepository extends JpaRepository<LogEntity, UUID> {
     @Query(value = """
         SELECT log FROM LogEntity log
         WHERE (:service IS NULL OR log.service = :service)
+          AND (:level IS NULL OR log.level = :level)
         """)
     Page<LogEntity> search(
             @Param("service") String service,
+            @Param("level") LogLevel level,
             Pageable pagination
     );
 }

@@ -282,6 +282,8 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/logs").param("size", "101")).andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/logs").param("page", "abc")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("level", "DEBUG")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -314,6 +316,57 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.logs.length()").value(1))
                 .andExpect(jsonPath("$.logs[0].id").value(productLogId.toString()))
                 .andExpect(jsonPath("$.logs[0].service").value("product-service"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void filtersLogsByLevelAndService() throws Exception {
+        UUID productErrorId = UUID.randomUUID();
+
+        logRepository.saveAndFlush(new LogEntity(
+                productErrorId,
+                Instant.parse("2026-10-17T08:00:00Z"),
+                "product-service",
+                LogLevel.ERROR,
+                "Product loading failed",
+                "test",
+                null
+        ));
+
+        logRepository.saveAndFlush(new LogEntity(
+                UUID.randomUUID(),
+                Instant.parse("2026-10-17T09:00:00Z"),
+                "product-service",
+                LogLevel.INFO,
+                "Product viewed",
+                "test",
+                null
+        ));
+
+        logRepository.saveAndFlush(new LogEntity(
+                UUID.randomUUID(),
+                Instant.parse("2026-10-17T10:00:00Z"),
+                "order-service",
+                LogLevel.ERROR,
+                "Order creation failed",
+                "test",
+                null
+        ));
+
+        mockMvc.perform(get("/logs")
+                        .param("level", "ERROR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(2))
+                .andExpect(jsonPath("$.logs[0].level").value("ERROR"))
+                .andExpect(jsonPath("$.logs[1].level").value("ERROR"))
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        mockMvc.perform(get("/logs")
+                        .param("service", "product-service")
+                        .param("level", "ERROR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(1))
+                .andExpect(jsonPath("$.logs[0].id").value(productErrorId.toString()))
                 .andExpect(jsonPath("$.totalElements").value(1));
     }
 }
