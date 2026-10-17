@@ -261,6 +261,75 @@ Le renvoi du même lot retourne `200` avec :
 | `503` | Échec de persistance ou de transaction intercepté |
 
 
+## API : GET /logs
+
+Retourne les logs du plus récent au plus ancien. Lorsque deux logs ont la même date, leur identifiant les départage dans l’ordre décroissant.
+
+### Paramètres
+
+Tous les paramètres sont facultatifs. Les filtres renseignés se combinent.
+
+| Paramètre | Description |
+|---|---|
+| `service` | Nom exact du service, non blanc, 100 caractères maximum |
+| `level` | INFO, WARN ou ERROR |
+| `trace_id` | Identifiant de trace exact, non blanc, 32 caractères maximum |
+| `startDate` | Date de début incluse, au format ISO 8601 |
+| `endDate` | Date de fin incluse, au format ISO 8601 |
+| `page` | Numéro de page à partir de 0 ; défaut : 0 |
+| `size` | Nombre maximal de résultats par page, de 1 à 100 ; défaut : 20 |
+
+Exemple de date UTC : `2026-10-17T08:00:00Z`.
+
+### Exemple de recherche
+
+```bash
+curl --get 'http://localhost:8080/logs' \
+  --data-urlencode 'service=product-service' \
+  --data-urlencode 'level=ERROR' \
+  --data-urlencode 'startDate=2026-10-17T08:00:00Z' \
+  --data-urlencode 'endDate=2026-10-17T10:00:00Z' \
+  --data-urlencode 'page=0' \
+  --data-urlencode 'size=20'
+```
+
+Exemple de réponse contenant un résultat :
+
+```json
+{
+  "logs": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "timestamp": "2026-10-17T09:00:00Z",
+      "service": "product-service",
+      "level": "ERROR",
+      "message": "Product loading failed",
+      "environment": "dev",
+      "trace_id": "0123456789abcdef0123456789abcdef"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+### Réponses
+
+| Code | Signification |
+|---|---|
+| `200` | Recherche effectuée, avec ou sans résultat |
+| `400` | Paramètre invalide ou période inversée |
+| `503` | Échec d’accès au stockage intercepté |
+
+### Index PostgreSQL
+
+La migration `V2__add_logs_search_indexes.sql` ajoute les index
+pour le tri par date et les recherches par service ou par trace.
+
+
+
 ## Vérifications manuelles
 
 ### Log valide
