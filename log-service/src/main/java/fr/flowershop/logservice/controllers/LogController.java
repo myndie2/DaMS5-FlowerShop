@@ -60,6 +60,10 @@ public class LogController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination parameters");
         }
 
+        if (service != null && (service.isBlank() || service.length() > 100)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid service name");
+        }
+
         if (traceId != null && (traceId.isBlank() || traceId.length() > 32)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid trace identifier");
         }

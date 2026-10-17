@@ -292,6 +292,10 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/logs").param("startDate", "invalid-date")).andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/logs").param("startDate", "2026-10-17T10:00:00Z").param("endDate", "2026-10-17T08:00:00Z")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("service", " ")).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/logs").param("service", "a".repeat(101))).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -325,6 +329,14 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.logs[0].id").value(productLogId.toString()))
                 .andExpect(jsonPath("$.logs[0].service").value("product-service"))
                 .andExpect(jsonPath("$.totalElements").value(1));
+
+        // Un service inconnu ne correspond à aucun log.
+        mockMvc.perform(get("/logs")
+                        .param("service", "unknown-service"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(0))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0));
     }
 
     @Test
@@ -488,5 +500,36 @@ class LogControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.logs.length()").value(1))
                 .andExpect(jsonPath("$.logs[0].id").value(firstId.toString()));
+    }
+
+    @Test
+    void ordersLogsWithSameTimestampById() throws Exception {
+        UUID smallerId = UUID.fromString("11111111-1111-4111-8111-111111111111");
+        UUID largerId = UUID.fromString("22222222-2222-4222-8222-222222222222");
+        Instant timestamp = Instant.parse("2026-10-17T08:00:00Z");
+
+        logRepository.saveAndFlush(new LogEntity(
+                smallerId, timestamp, "product-service",
+                LogLevel.INFO, "First log", "test", null
+        ));
+
+        logRepository.saveAndFlush(new LogEntity(
+                largerId, timestamp, "product-service",
+                LogLevel.INFO, "Second log", "test", null
+        ));
+
+        mockMvc.perform(get("/logs")
+                        .param("page", "0")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(1))
+                .andExpect(jsonPath("$.logs[0].id").value(largerId.toString()));
+
+        mockMvc.perform(get("/logs")
+                        .param("page", "1")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs.length()").value(1))
+                .andExpect(jsonPath("$.logs[0].id").value(smallerId.toString()));
     }
 }
