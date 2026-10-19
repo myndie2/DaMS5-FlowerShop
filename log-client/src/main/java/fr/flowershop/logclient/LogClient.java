@@ -1,11 +1,10 @@
 package fr.flowershop.logclient;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.time.Duration;
 
 public class LogClient implements AutoCloseable {
 
@@ -13,15 +12,11 @@ public class LogClient implements AutoCloseable {
     private final LogSender sender;
     private final int batchSize;
     private final ScheduledExecutorService worker;
-    private final int maxAttempts;
-    private final Duration retryDelay;
 
     public LogClient(LogClientConfig config, LogSender sender) {
         this.queue = new LogQueue(config.queueCapacity());
         this.sender = sender;
         this.batchSize = config.batchSize();
-        this.maxAttempts = config.maxAttempts();
-        this.retryDelay = config.retryDelay();
 
         this.worker = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "log-client-sender");
@@ -39,7 +34,7 @@ public class LogClient implements AutoCloseable {
         );
     }
 
-    // Ajoute un log sans attendre de place ni effectuer de requête HTTP.
+    // Ajoute un log sans attendre de place ni contacter Kafka.
     public boolean addLog(LogEvent event) {
         if (worker.isShutdown()) {
             System.out.println("Log client stopped: log discarded");
@@ -55,52 +50,27 @@ public class LogClient implements AutoCloseable {
         return added;
     }
 
-    // Retire et envoie un lot depuis le thread d'arrière-plan.
+    // Publie les logs depuis le thread d'arrière-plan.
     private void sendNextBatch() {
         List<LogEvent> batch = queue.drainBatch(batchSize);
 
-        if (batch.isEmpty()) {
-            return;
-        }
-
-        try {
-            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-                if (Thread.currentThread().isInterrupted()) {
-                    return;
-                }
-
-                try {
-                    int status = sender.sendBatch(batch);
-
-                    if (status == 200) {
-                        return;
-                    }
-
-                    if (!isTemporaryFailure(status)) {
-                        System.out.println("Log batch discarded: HTTP status " + status);
-                        return;
-                    }
-                } catch (IOException exception) {
-                    // Une erreur réseau permet une nouvelle tentative.
-                }
-
-                if (attempt < maxAttempts) {
-                    TimeUnit.NANOSECONDS.sleep(retryDelay.toNanos());
-                }
+        for (LogEvent log : batch) {
+            if (Thread.currentThread().isInterrupted()) {
+                return;
             }
 
-            System.out.println("Log batch discarded after " + maxAttempts + " attempts: " + batch.size() + " logs");
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            System.out.println("Log batch interrupted during shutdown");
-        } catch (RuntimeException exception) {
-            System.out.println("Log batch discarded: processing failed");
+            try {
+                // Le thread d'envoi attend la confirmation Kafka.
+                sender.send(log).get();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                System.out.println("Log sending interrupted during shutdown");
+                return;
+            } catch (ExecutionException | RuntimeException exception) {
+                // Kafka a échoué ; le traitement continue avec le log suivant.
+                System.out.println("Kafka publication failed: log discarded, id=" + log.id());
+            }
         }
-    }
-
-    // Identifie les réponses HTTP pour lesquelles un renvoi peut être utile.
-    private boolean isTemporaryFailure(int status) {
-        return status == 408 || status == 429 || status == 500 || status == 502 || status == 503 || status == 504;
     }
 
     // Arrête le traitement ; les logs encore en mémoire peuvent être perdus.

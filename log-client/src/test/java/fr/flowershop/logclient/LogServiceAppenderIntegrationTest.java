@@ -2,64 +2,94 @@ package fr.flowershop.logclient;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.encoder.JsonEncoder;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.util.LogbackMDCAdapter;
+import ch.qos.logback.core.ConsoleAppender;
 import com.google.gson.JsonParser;
-import com.sun.net.httpserver.HttpServer;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.EmbeddedKafkaBroker;
+import org.springframework.kafka.test.context.EmbeddedKafka;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
 
-import java.net.InetSocketAddress;
-import java.net.URI;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
-import ch.qos.logback.classic.encoder.JsonEncoder;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.ConsoleAppender;
-import java.io.ByteArrayOutputStream;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@EmbeddedKafka(
+        partitions = 1,
+        topics = "logs-appender-test"
+)
 class LogServiceAppenderIntegrationTest {
 
+    // Crée un producteur connecté au broker temporaire.
+    private DefaultKafkaProducerFactory<Object, Object> producerFactory(
+            EmbeddedKafkaBroker broker
+    ) {
+        Map<String, Object> properties = Map.of(
+                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                broker.getBrokersAsString(),
+
+                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class,
+
+                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class
+        );
+
+        return new DefaultKafkaProducerFactory<>(properties);
+    }
+
     @Test
-    void sendsLoggerEventWithServiceAndTraceId() throws Exception {
-        AtomicReference<String> receivedBody = new AtomicReference<>();
-        CountDownLatch received = new CountDownLatch(1);
+    void sendsLoggerEventWithServiceAndTraceId(
+            EmbeddedKafkaBroker broker
+    ) throws Exception {
+        var factory = producerFactory(broker);
 
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        Map<String, Object> consumerProperties = Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                broker.getBrokersAsString(),
 
-        server.createContext("/logs/batch", exchange -> {
-            try {
-                receivedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                exchange.sendResponseHeaders(200, -1);
-                received.countDown();
-            } finally {
-                exchange.close();
-            }
-        });
+                ConsumerConfig.GROUP_ID_CONFIG,
+                "appender-test-" + UUID.randomUUID(),
+
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,
+                false,
+
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                "earliest"
+        );
 
         LoggerContext context = new LoggerContext();
         LogbackMDCAdapter mdc = new LogbackMDCAdapter();
         context.setMDCAdapter(mdc);
 
-        server.start();
+        try (var consumer = new KafkaConsumer<String, String>(
+                consumerProperties,
+                new StringDeserializer(),
+                new StringDeserializer()
+        )) {
+            consumer.subscribe(List.of("logs-appender-test"));
 
-        try {
-            URI url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/logs/batch");
-
-            LogSender sender = new LogSender(
-                    url,
-                    Duration.ofSeconds(2),
-                    Duration.ofSeconds(2)
-            );
+            var template = new KafkaTemplate<Object, Object>(factory);
+            LogSender sender = new LogSender(template, "logs-appender-test");
 
             LogClientConfig config = new LogClientConfig(
-                    10, 5, Duration.ofMillis(100),
-                    3, Duration.ofMillis(100)
+                    10, 5, Duration.ofMillis(100)
             );
 
             try (LogClient client = new LogClient(config, sender)) {
@@ -77,12 +107,14 @@ class LogServiceAppenderIntegrationTest {
 
                 logger.info("Product {} viewed", "Rose");
 
-                assertTrue(received.await(5, TimeUnit.SECONDS));
+                // Attend le message publié dans Kafka.
+                var received = KafkaTestUtils.getSingleRecord(
+                        consumer,
+                        "logs-appender-test",
+                        Duration.ofSeconds(15)
+                );
 
-                var batch = JsonParser.parseString(receivedBody.get()).getAsJsonArray();
-                assertEquals(1, batch.size());
-
-                var log = batch.get(0).getAsJsonObject();
+                var log = JsonParser.parseString(received.value()).getAsJsonObject();
 
                 assertEquals("Product Rose viewed", log.get("message").getAsString());
                 assertEquals("product-service", log.get("service").getAsString());
@@ -93,30 +125,35 @@ class LogServiceAppenderIntegrationTest {
                 assertDoesNotThrow(() ->
                         UUID.fromString(log.get("id").getAsString())
                 );
+
+                assertEquals(
+                        log.get("id").getAsString(),
+                        received.key()
+                );
             }
         } finally {
             context.stop();
-            server.stop(0);
+            factory.destroy();
         }
     }
 
     @Test
-    void keepsConsoleLogWhenSendingQueueIsFull() {
+    void keepsConsoleLogWhenSendingQueueIsFull(
+            EmbeddedKafkaBroker broker
+    ) {
         LoggerContext context = new LoggerContext();
         context.setMDCAdapter(new LogbackMDCAdapter());
 
         ByteArrayOutputStream consoleOutput = new ByteArrayOutputStream();
 
-        LogSender sender = new LogSender(
-                URI.create("http://127.0.0.1:8080/logs/batch"),
-                Duration.ofSeconds(2),
-                Duration.ofSeconds(2)
-        );
+        var factory = producerFactory(broker);
+        var template = new KafkaTemplate<Object, Object>(factory);
+
+        LogSender sender = new LogSender(template, "logs-appender-test");
 
         // Une seule place ; aucun envoi pendant le test.
         LogClientConfig config = new LogClientConfig(
-                1, 1, Duration.ofHours(1),
-                3, Duration.ofSeconds(1)
+                1, 1, Duration.ofHours(1)
         );
 
         try (LogClient client = new LogClient(config, sender)) {
@@ -171,6 +208,7 @@ class LogServiceAppenderIntegrationTest {
             assertFalse(client.addLog(existingLog));
         } finally {
             context.stop();
+            factory.destroy();
         }
     }
 }

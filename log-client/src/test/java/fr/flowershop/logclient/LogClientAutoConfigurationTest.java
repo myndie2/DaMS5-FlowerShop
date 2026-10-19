@@ -35,7 +35,8 @@ class LogClientAutoConfigurationTest {
         runner.withPropertyValues(
                 "spring.application.name=test-service",
                 "flowershop.logs.enabled=true",
-                "flowershop.logs.batch-url=http://127.0.0.1:8080/logs/batch",
+                "flowershop.logs.topic=logs-test",
+                "spring.kafka.bootstrap-servers=127.0.0.1:9092",
                 "flowershop.logs.send-interval=1h"
         ).run(context -> {
             assertNull(context.getStartupFailure());
