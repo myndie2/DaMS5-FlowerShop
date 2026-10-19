@@ -68,4 +68,47 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
             assertEquals("0123456789abcdef0123456789abcdef", saved.getTraceId());
         });
     }
+
+    @Test
+    void ignoresDuplicateKafkaLogWithoutChangingOriginal() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID markerId = UUID.randomUUID();
+
+        String original = """
+            {
+              "id": "%s",
+              "timestamp": "2026-10-19T08:00:00Z",
+              "service": "product-service",
+              "level": "INFO",
+              "message": "Original message",
+              "environment": "test"
+            }
+            """.formatted(id);
+
+        // Même identifiant, mais contenu différent.
+        String duplicate = original.replace("Original message", "Modified message");
+
+        // Un événement distinct envoyé après le doublon.
+        String marker = original.replace(id.toString(), markerId.toString());
+
+        kafkaTemplate.send("logs-test", id.toString(), original).get(10, TimeUnit.SECONDS);
+
+        kafkaTemplate.send("logs-test", id.toString(), duplicate).get(10, TimeUnit.SECONDS);
+
+        kafkaTemplate.send("logs-test", markerId.toString(), marker).get(10, TimeUnit.SECONDS);
+
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+            assertTrue(
+                    logRepository.existsById(markerId),
+                    "The consumer should have processed the following event"
+            );
+
+            var saved = logRepository.findById(id);
+            assertTrue(saved.isPresent());
+            assertEquals(
+                    "Original message",
+                    saved.orElseThrow().getMessage()
+            );
+        });
+    }
 }
