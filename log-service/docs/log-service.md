@@ -2,10 +2,11 @@
 
 ## Rôle
 
-Le LogService reçoit des logs techniques par HTTP et les enregistre
+Le LogService reçoit des logs techniques par Kafka et les enregistre
 dans une base PostgreSQL dédiée, appelée LogStore.
 
-Les services émetteurs enverront leurs logs directement au LogService.
+Les services émetteurs publient leurs logs dans Kafka avec la bibliothèque
+`log-client`.
 
 
 ## Organisation du code
@@ -14,7 +15,9 @@ Les services émetteurs enverront leurs logs directement au LogService.
 | Package | Responsabilité |
 |---|---|
 | `models` | Entité `LogEntity` et niveaux `LogLevel` |
-| `controllers` | Réception HTTP, validation et réponses |
+| `controllers` | Consultation HTTP, validation des paramètres et réponses |
+| `consumers` | Réception Kafka et validation des logs |
+| `config` | Gestion des erreurs Kafka |
 | `services` | Enregistrement et gestion de la transaction |
 | `repositories` | Accès à PostgreSQL avec Spring Data JPA |
 
@@ -77,6 +80,11 @@ Le volume conserve les données après l'arrêt ou la suppression du conteneur.
 Changer la variable de mot de passe ne modifie pas celui d'une base
 déjà initialisée.
 
+## Préparer Kafka
+
+Suivre les instructions de [Kafka en local](kafka-local.md) pour démarrer
+le broker et créer les topics `logs` et `logs-dlt`.
+
 ## Configurer l'application
 
 Les paramètres de connexion sont fournis par variables d'environnement.
@@ -87,6 +95,7 @@ Aucun mot de passe réel ne doit être ajouté dans Git.
 | `DB_URL` | `jdbc:postgresql://localhost:5432/logstore` |
 | `DB_USER` | `logservice` |
 | `DB_PASSWORD` | Mot de passe choisi pour PostgreSQL |
+| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092`, utilisé par défaut |
 
 Dans IntelliJ, ces variables peuvent être renseignées dans
 `Run → Edit Configurations → log-service [bootRun] → Environment variables`.
@@ -94,11 +103,14 @@ Dans IntelliJ, ces variables peuvent être renseignées dans
 
 ## Lancer le LogService
 
+Kafka et PostgreSQL doivent être démarrés.
+
 Depuis le dossier `log-service`, dans un terminal Bash :
 
 ```bash
 export DB_URL='jdbc:postgresql://localhost:5432/logstore'
 export DB_USER='logservice'
+export KAFKA_BOOTSTRAP_SERVERS='localhost:9092'
 read -rsp "Mot de passe PostgreSQL local : " DB_PASSWORD
 echo
 export DB_PASSWORD
@@ -114,9 +126,10 @@ chmod +x gradlew
 
 Il est également possible d'utiliser la configuration `bootRun` dans IntelliJ.
 
-Le serveur écoute sur le port `8080`.
+Le serveur écoute sur le port `8080` pour la consultation HTTP.
 La ligne `Started LogServiceApplication` confirme le démarrage.
-L'application reste active pour recevoir les requêtes.
+L'application reste active pour consommer les logs Kafka
+et recevoir les requêtes de consultation.
 
 ## Migration de la base
 
@@ -130,13 +143,13 @@ src/main/resources/db/migration/V1__create_logs.sql
 
 Flyway enregistre les migrations appliquées dans `flyway_schema_history`.
 Une migration déjà appliquée doit rester inchangée.
-Une évolution du schéma nécessite un nouveau fichier, par exemple
-`V2__add_column.sql`.
+Une évolution du schéma nécessite un nouveau fichier de migration.
 
 
-## API : POST /logs
+## Réception Kafka
 
-L'endpoint reçoit un log JSON.
+Le consommateur reçoit un objet JSON par message dans le topic `logs`.
+Il utilise le groupe de consommateurs `log-service`.
 
 | Champ | Obligatoire | Règle |
 |---|---|---|
@@ -153,52 +166,29 @@ L'endpoint reçoit un log JSON.
 
 Utiliser un nouvel UUID pour chaque nouvel événement.
 
+Ouvrir le producteur console :
+
 ```bash
-curl -i http://localhost:8080/logs \
-  -H "Content-Type: application/json" \
-  --data '{
-    "id": "44444444-4444-4444-8444-444444444444",
-    "timestamp": "2026-10-10T20:22:00Z",
-    "service": "product-service",
-    "level": "INFO",
-    "message": "Catalog viewed",
-    "environment": "dev",
-    "trace_id": "0123456789abcdef0123456789abcdef"
-  }'
+docker exec -it flowershop-kafka \
+  /opt/kafka/bin/kafka-console-producer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic logs
 ```
 
-La réponse attendue est `201 Created`, avec le log enregistré en JSON.
+Coller le JSON sur une seule ligne :
 
-Le service utilise une transaction. Le succès est retourné uniquement
-après le commit PostgreSQL.
-
-### Réponses
-
-| Code | Signification |
-|---|---|
-| `201` | Enregistrement confirmé |
-| `400` | JSON ou champs invalides |
-| `503` | Échec de persistance ou de transaction intercepté |
-
-Les réponses d'erreur excluent les messages internes,
-les piles d'appels et les détails des erreurs de validation grâce à :
-
-```properties
-spring.web.error.include-message=never
-spring.web.error.include-stacktrace=never
-spring.web.error.include-binding-errors=never
+```json
+{"id":"44444444-4444-4444-8444-444444444444","timestamp":"2026-10-10T20:22:00Z","service":"product-service","level":"INFO","message":"Catalog viewed","environment":"dev","trace_id":"0123456789abcdef0123456789abcdef"}
 ```
 
-## API : POST /logs/batch
+Quitter le producteur avec `Ctrl+C`.
 
-L’endpoint reçoit un tableau JSON contenant de 1 à 100 logs.
+Le service utilise une transaction pour chaque événement.
+L'auto-commit Kafka est désactivé et le mode de confirmation est `record`.
+Après un traitement réussi, l'offset est confirmé après le commit PostgreSQL.
 
-Chaque log respecte les mêmes règles que `POST /logs`.
-Un lot vide, un élément `null` ou un log invalide entraîne une réponse
-`400`, sans enregistrer aucun log du lot.
-
-Les nouveaux logs sont enregistrés dans une seule transaction.
-Le succès est confirmé uniquement après le commit PostgreSQL.
+La confirmation de publication reçue par l'émetteur indique que Kafka
+a accepté le message, pas que PostgreSQL l'a enregistré.
 
 ### Gestion des doublons
 
@@ -208,57 +198,19 @@ L’insertion utilise `ON CONFLICT (id) DO NOTHING` :
 un identifiant déjà enregistré est ignoré, sans modifier le log existant,
 même si le contenu reçu est différent.
 
-Un identifiant répété dans le même lot est également compté comme
-doublon après sa première insertion.
+### Gestion des erreurs
 
-### Exemple de requête
+En cas d'échec, le consommateur effectue trois nouvelles tentatives
+espacées d'une seconde après le premier traitement.
 
-```bash
-curl -i http://localhost:8080/logs/batch \
-  -H "Content-Type: application/json" \
-  --data '[
-    {
-      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      "timestamp": "2026-10-11T13:20:00Z",
-      "service": "product-service",
-      "level": "INFO",
-      "message": "Catalog viewed",
-      "environment": "dev"
-    },
-    {
-      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-      "timestamp": "2026-10-11T13:20:01Z",
-      "service": "product-service",
-      "level": "WARN",
-      "message": "Product unavailable",
-      "environment": "dev"
-    }
-  ]'
-```
+Si le traitement échoue encore, le message est envoyé dans `logs-dlt`.
+Son offset peut alors être confirmé sans insertion dans PostgreSQL.
 
-Si les deux identifiants sont nouveaux, la réponse est `200` avec :
+Si l'envoi dans `logs-dlt` échoue, le message n'est pas considéré
+comme récupéré.
 
-```json
-{
-  "inserted": 2,
-  "duplicates": 0
-}
-```
-
-Le renvoi du même lot retourne `200` avec :
-
-```json
-{
-  "inserted": 0,
-  "duplicates": 2
-}
-```
-
-| Code | Signification |
-|---|---|
-| `200` | Lot traité et transaction validée |
-| `400` | Lot vide, trop nombreux ou contenant des données invalides |
-| `503` | Échec de persistance ou de transaction intercepté |
+Les messages de `logs-dlt` nécessitent une analyse avant une éventuelle
+republication dans `logs`. Ils ne sont pas repris automatiquement.
 
 
 ## API : GET /logs
@@ -323,6 +275,15 @@ Exemple de réponse contenant un résultat :
 | `400` | Paramètre invalide ou période inversée |
 | `503` | Échec d’accès au stockage intercepté |
 
+Les réponses d'erreur excluent les messages internes,
+les piles d'appels et les détails des erreurs de validation grâce à :
+
+```properties
+spring.web.error.include-message=never
+spring.web.error.include-stacktrace=never
+spring.web.error.include-binding-errors=never
+```
+
 ### Index PostgreSQL
 
 La migration `V2__add_logs_search_indexes.sql` ajoute les index
@@ -334,7 +295,7 @@ pour le tri par date et les recherches par service ou par trace.
 
 ### Log valide
 
-Envoyer le log de l'exemple précédent, puis vérifier son existence :
+Envoyer le log de l'exemple Kafka précédent, puis vérifier son existence :
 
 ```bash
 docker exec -it flowershop-logstore \
@@ -342,24 +303,41 @@ docker exec -it flowershop-logstore \
   -c "SELECT * FROM logs WHERE id = '44444444-4444-4444-8444-444444444444';"
 ```
 
-Résultat attendu : une ligne enregistrée.
+Résultat attendu après traitement : une ligne enregistrée.
 
 ### Log invalide
 
+Ouvrir le producteur console :
+
 ```bash
-curl -i http://localhost:8080/logs \
-  -H "Content-Type: application/json" \
-  --data '{
-    "id": "55555555-5555-4555-8555-555555555555",
-    "timestamp": "2026-10-10T20:24:00Z",
-    "service": "product-service",
-    "level": "INFO",
-    "message": "",
-    "environment": "dev"
-  }'
+docker exec -it flowershop-kafka \
+  /opt/kafka/bin/kafka-console-producer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic logs
 ```
 
-Résultat attendu : `400`.
+Coller le JSON sur une seule ligne :
+
+```json
+{"id":"55555555-5555-4555-8555-555555555555","timestamp":"2026-10-10T20:24:00Z","service":"product-service","level":"INFO","message":"","environment":"dev"}
+```
+
+Quitter le producteur avec `Ctrl+C`.
+
+Après les tentatives, lire le topic d'erreurs :
+
+```bash
+docker exec -it flowershop-kafka \
+  /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic logs-dlt \
+  --from-beginning \
+  --timeout-ms 15000
+```
+
+Résultat attendu : le message portant cet identifiant apparaît.
+Les anciens messages du topic peuvent également être affichés.
+La commande se termine sur un timeout lorsqu'aucun nouveau message n'arrive.
 
 Vérifier l'absence d'insertion :
 
@@ -371,20 +349,19 @@ docker exec -it flowershop-logstore \
 
 Résultat attendu : `0`.
 
-### Indisponibilité de PostgreSQL
+### Arrêt et reprise du LogService
 
 Sur l'environnement local uniquement :
 
-1. Démarrer le LogService avec PostgreSQL disponible.
-2. Laisser le LogService actif.
-3. Arrêter PostgreSQL avec `docker stop flowershop-logstore`.
-4. Envoyer un log valide avec un nouvel UUID.
-5. Vérifier la réponse `503`, sans détails internes.
-6. Redémarrer PostgreSQL avec `docker start flowershop-logstore`.
-7. Vérifier qu'aucun log portant cet UUID n'a été enregistré.
+1. Démarrer le LogService avec Kafka et PostgreSQL disponibles.
+2. Arrêter le LogService avec `Ctrl+C`.
+3. Laisser Kafka et PostgreSQL actifs.
+4. Publier un log valide avec un nouvel UUID.
+5. Redémarrer le LogService avec le même groupe `log-service`.
+6. Vérifier que le log est enregistré dans PostgreSQL.
 
-La réponse peut prendre environ 30 secondes avec le délai
-d'attente par défaut du pool de connexions.
+Kafka conserve les messages pendant l'arrêt du consommateur,
+dans les limites de sa rétention.
 
 
 ## Tests automatisés
@@ -393,12 +370,16 @@ Les tests sont placés dans `src/test/java/fr/flowershop/logservice`.
 
 | Classe | Ce qu’elle vérifie |
 |---|---|
-| `services/LogServiceUnitTest` | Calcul du nombre d’insertions et de doublons avec un repository simulé par Mockito |
-| `services/LogServiceIntegrationTest` | Enregistrement dans PostgreSQL, conservation des logs existants et annulation de la transaction en cas d’échec |
-| `controllers/LogControllerIntegrationTest` | Réception HTTP, validation des logs et des lots, réponses et données enregistrées |
+| `services/LogServiceIntegrationTest` | Enregistrement dans PostgreSQL et conservation des logs existants lors d'un doublon |
+| `controllers/LogControllerIntegrationTest` | Consultation HTTP, filtres, pagination, ordre stable et paramètres invalides |
+| `consumers/LogConsumerIntegrationTest` | Enregistrement depuis Kafka, doublons, rejet vers la DLT et reprise après arrêt du consommateur |
 
-Les tests d’intégration utilisent Testcontainers pour démarrer une base
-PostgreSQL temporaire et isolée. Ils ne modifient pas la base locale LogStore.
+En local, les tests d’intégration utilisent Testcontainers pour démarrer
+une base PostgreSQL temporaire et isolée.
+Ils ne modifient pas la base locale LogStore.
+
+Les tests Kafka utilisent un broker temporaire avec `@EmbeddedKafka`.
+Ils ne nécessitent pas le démarrage du broker Kafka local.
 
 ### Exécuter les tests
 
