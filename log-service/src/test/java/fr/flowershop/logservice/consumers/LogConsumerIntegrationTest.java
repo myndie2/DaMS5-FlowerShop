@@ -9,13 +9,22 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.annotation.DirtiesContext;
 
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.springframework.kafka.test.EmbeddedKafkaBroker;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
+
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.List;
+import java.util.Map;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @SpringBootTest(properties = {
         "flowershop.kafka.logs-topic=logs-test",
@@ -35,6 +44,9 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     LogRepository logRepository;
+
+    @Autowired
+    EmbeddedKafkaBroker kafkaBroker;
 
     @Test
     void savesValidKafkaLogInPostgres() throws Exception {
@@ -110,5 +122,58 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
                     saved.orElseThrow().getMessage()
             );
         });
+    }
+
+    @Test
+    void sendsInvalidLogToDeadLetterTopic() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        String json = """
+            {
+              "id": "%s",
+              "timestamp": "2026-10-19T08:00:00Z",
+              "service": "product-service",
+              "level": "INFO",
+              "message": "",
+              "environment": "test"
+            }
+            """.formatted(id);
+
+        // Prépare un consommateur de test pour lire le topic d'erreurs.
+        Map<String, Object> properties = Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                kafkaBroker.getBrokersAsString(),
+
+                ConsumerConfig.GROUP_ID_CONFIG,
+                "dlt-test-" + UUID.randomUUID(),
+
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,
+                false,
+
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                "earliest"
+        );
+
+        try (var consumer = new KafkaConsumer<String, String>(
+                properties,
+                new StringDeserializer(),
+                new StringDeserializer()
+        )) {
+            consumer.subscribe(List.of("logs-test-dlt"));
+
+            // Publie le log invalide dans le topic habituel.
+            kafkaTemplate.send("logs-test", id.toString(), json).get(10, TimeUnit.SECONDS);
+
+            // Attend son arrivée dans le topic d'erreurs.
+            var rejected = KafkaTestUtils.getSingleRecord(
+                    consumer,
+                    "logs-test-dlt",
+                    Duration.ofSeconds(20)
+            );
+
+            assertEquals(id.toString(), rejected.key());
+            assertEquals(json, rejected.value());
+            assertFalse(logRepository.existsById(id));
+        }
     }
 }
