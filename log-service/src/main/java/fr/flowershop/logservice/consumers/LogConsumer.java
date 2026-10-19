@@ -1,4 +1,4 @@
-package fr.flowershop.logservice.messaging;
+package fr.flowershop.logservice.consumers;
 
 import fr.flowershop.logservice.models.LogEntity;
 import fr.flowershop.logservice.services.LogService;
