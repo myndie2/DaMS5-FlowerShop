@@ -55,3 +55,22 @@ Résultat attendu : `PartitionCount: 1` et `ReplicationFactor: 1`.
 docker stop flowershop-kafka
 docker start flowershop-kafka
 ```
+
+## Topic des messages non traités
+
+Les messages non traités sont envoyés dans `logs-dlt`.
+
+Pour préparer ce topic lors d’une nouvelle installation :
+
+```bash
+docker exec flowershop-kafka \
+  /opt/kafka/bin/kafka-topics.sh \
+  --bootstrap-server localhost:9092 \
+  --create \
+  --topic logs-dlt \
+  --partitions 1 \
+  --replication-factor 1
+```
+
+Un message présent dans ce topic n’est pas nécessairement enregistré
+dans PostgreSQL. Sa présence exige une analyse avant une éventuelle reprise.
