@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -20,10 +21,12 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @SpringBootTest(properties = {
@@ -47,6 +50,9 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     EmbeddedKafkaBroker kafkaBroker;
+
+    @Autowired
+    KafkaListenerEndpointRegistry listenerRegistry;
 
     @Test
     void savesValidKafkaLogInPostgres() throws Exception {
@@ -175,5 +181,53 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
             assertEquals(json, rejected.value());
             assertFalse(logRepository.existsById(id));
         }
+    }
+
+    @Test
+    void consumesLogPublishedWhileListenerWasStopped() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        String json = """
+            {
+              "id": "%s",
+              "timestamp": "2026-10-19T09:00:00Z",
+              "service": "product-service",
+              "level": "INFO",
+              "message": "Published while listener was stopped",
+              "environment": "test"
+            }
+            """.formatted(id);
+
+        CountDownLatch stopped = new CountDownLatch(1);
+
+        try {
+            // Attend l'arrêt effectif du consommateur.
+            listenerRegistry.stop(stopped::countDown);
+
+            assertTrue(
+                    stopped.await(10, TimeUnit.SECONDS),
+                    "The listener should stop"
+            );
+
+            // Kafka reçoit le message pendant que le consommateur est arrêté.
+            kafkaTemplate.send("logs-test", id.toString(), json).get(10, TimeUnit.SECONDS);
+
+            assertFalse(logRepository.existsById(id));
+        } finally {
+            // Redémarre aussi le consommateur si une vérification échoue.
+            listenerRegistry.start();
+        }
+
+        // Le même groupe reprend la lecture et enregistre le message.
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            var saved = logRepository.findById(id);
+
+            assertTrue(saved.isPresent());
+
+            assertEquals(
+                    "Published while listener was stopped",
+                    saved.orElseThrow().getMessage()
+            );
+        });
     }
 }
