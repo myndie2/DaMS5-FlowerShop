@@ -5,7 +5,6 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,12 +27,9 @@ class LogJsonUnitTest {
                 traceId
         );
 
-        String json = new LogJson().toJson(List.of(event));
+        String json = new LogJson().toJson(event);
 
-        var batch = JsonParser.parseString(json).getAsJsonArray();
-        assertEquals(1, batch.size());
-
-        JsonObject log = batch.get(0).getAsJsonObject();
+        JsonObject log = JsonParser.parseString(json).getAsJsonObject();
 
         assertEquals(id.toString(), log.get("id").getAsString());
         assertEquals("2026-10-13T09:00:00Z", log.get("timestamp").getAsString());

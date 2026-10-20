@@ -1,0 +1,233 @@
+package fr.flowershop.logservice.consumers;
+
+import fr.flowershop.logservice.repositories.LogRepository;
+import fr.flowershop.logservice.support.PostgresIntegrationTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.context.EmbeddedKafka;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.springframework.kafka.test.EmbeddedKafkaBroker;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
+
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+@SpringBootTest(properties = {
+        "flowershop.kafka.logs-topic=logs-test",
+        "spring.kafka.consumer.group-id=log-service-test",
+        "spring.kafka.listener.auto-startup=true"
+})
+@EmbeddedKafka(
+        partitions = 1,
+        topics = {"logs-test", "logs-test-dlt"},
+        bootstrapServersProperty = "spring.kafka.bootstrap-servers"
+)
+@DirtiesContext
+class LogConsumerIntegrationTest extends PostgresIntegrationTest {
+
+    @Autowired
+    KafkaTemplate<Object, Object> kafkaTemplate;
+
+    @Autowired
+    LogRepository logRepository;
+
+    @Autowired
+    EmbeddedKafkaBroker kafkaBroker;
+
+    @Autowired
+    KafkaListenerEndpointRegistry listenerRegistry;
+
+    @Test
+    void savesValidKafkaLogInPostgres() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        String json = """
+                {
+                  "id": "%s",
+                  "timestamp": "2026-10-19T08:00:00Z",
+                  "service": "product-service",
+                  "level": "INFO",
+                  "message": "Kafka integration test",
+                  "environment": "test",
+                  "trace_id": "0123456789abcdef0123456789abcdef"
+                }
+                """.formatted(id);
+
+        // Attend la confirmation de publication dans Kafka.
+        kafkaTemplate.send("logs-test", id.toString(), json).get(10, TimeUnit.SECONDS);
+
+        // Attend que le consommateur ait enregistré le log.
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+            var result = logRepository.findById(id);
+
+            assertTrue(result.isPresent(), "The log should be stored in PostgreSQL");
+
+            var saved = result.orElseThrow();
+
+            assertEquals("product-service", saved.getService());
+            assertEquals("Kafka integration test", saved.getMessage());
+            assertEquals("0123456789abcdef0123456789abcdef", saved.getTraceId());
+        });
+    }
+
+    @Test
+    void ignoresDuplicateKafkaLogWithoutChangingOriginal() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID markerId = UUID.randomUUID();
+
+        String original = """
+            {
+              "id": "%s",
+              "timestamp": "2026-10-19T08:00:00Z",
+              "service": "product-service",
+              "level": "INFO",
+              "message": "Original message",
+              "environment": "test"
+            }
+            """.formatted(id);
+
+        // Même identifiant, mais contenu différent.
+        String duplicate = original.replace("Original message", "Modified message");
+
+        // Un événement distinct envoyé après le doublon.
+        String marker = original.replace(id.toString(), markerId.toString());
+
+        kafkaTemplate.send("logs-test", id.toString(), original).get(10, TimeUnit.SECONDS);
+
+        kafkaTemplate.send("logs-test", id.toString(), duplicate).get(10, TimeUnit.SECONDS);
+
+        kafkaTemplate.send("logs-test", markerId.toString(), marker).get(10, TimeUnit.SECONDS);
+
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+            assertTrue(
+                    logRepository.existsById(markerId),
+                    "The consumer should have processed the following event"
+            );
+
+            var saved = logRepository.findById(id);
+            assertTrue(saved.isPresent());
+            assertEquals(
+                    "Original message",
+                    saved.orElseThrow().getMessage()
+            );
+        });
+    }
+
+    @Test
+    void sendsInvalidLogToDeadLetterTopic() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        String json = """
+            {
+              "id": "%s",
+              "timestamp": "2026-10-19T08:00:00Z",
+              "service": "product-service",
+              "level": "INFO",
+              "message": "",
+              "environment": "test"
+            }
+            """.formatted(id);
+
+        // Prépare un consommateur de test pour lire le topic d'erreurs.
+        Map<String, Object> properties = Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                kafkaBroker.getBrokersAsString(),
+
+                ConsumerConfig.GROUP_ID_CONFIG,
+                "dlt-test-" + UUID.randomUUID(),
+
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,
+                false,
+
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                "earliest"
+        );
+
+        try (var consumer = new KafkaConsumer<String, String>(
+                properties,
+                new StringDeserializer(),
+                new StringDeserializer()
+        )) {
+            consumer.subscribe(List.of("logs-test-dlt"));
+
+            // Publie le log invalide dans le topic habituel.
+            kafkaTemplate.send("logs-test", id.toString(), json).get(10, TimeUnit.SECONDS);
+
+            // Attend son arrivée dans le topic d'erreurs.
+            var rejected = KafkaTestUtils.getSingleRecord(
+                    consumer,
+                    "logs-test-dlt",
+                    Duration.ofSeconds(20)
+            );
+
+            assertEquals(id.toString(), rejected.key());
+            assertEquals(json, rejected.value());
+            assertFalse(logRepository.existsById(id));
+        }
+    }
+
+    @Test
+    void consumesLogPublishedWhileListenerWasStopped() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        String json = """
+            {
+              "id": "%s",
+              "timestamp": "2026-10-19T09:00:00Z",
+              "service": "product-service",
+              "level": "INFO",
+              "message": "Published while listener was stopped",
+              "environment": "test"
+            }
+            """.formatted(id);
+
+        CountDownLatch stopped = new CountDownLatch(1);
+
+        try {
+            // Attend l'arrêt effectif du consommateur.
+            listenerRegistry.stop(stopped::countDown);
+
+            assertTrue(
+                    stopped.await(10, TimeUnit.SECONDS),
+                    "The listener should stop"
+            );
+
+            // Kafka reçoit le message pendant que le consommateur est arrêté.
+            kafkaTemplate.send("logs-test", id.toString(), json).get(10, TimeUnit.SECONDS);
+
+            assertFalse(logRepository.existsById(id));
+        } finally {
+            // Redémarre aussi le consommateur si une vérification échoue.
+            listenerRegistry.start();
+        }
+
+        // Le même groupe reprend la lecture et enregistre le message.
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            var saved = logRepository.findById(id);
+
+            assertTrue(saved.isPresent());
+
+            assertEquals(
+                    "Published while listener was stopped",
+                    saved.orElseThrow().getMessage()
+            );
+        });
+    }
+}

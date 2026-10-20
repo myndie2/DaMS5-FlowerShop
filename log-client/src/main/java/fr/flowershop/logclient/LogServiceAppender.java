@@ -22,6 +22,13 @@ public class LogServiceAppender extends UnsynchronizedAppenderBase<ILoggingEvent
     // Transforme un événement du logger en log à envoyer en arrière-plan.
     @Override
     protected void append(ILoggingEvent event) {
+
+        String loggerName = event.getLoggerName();
+
+        if (loggerName != null && (loggerName.startsWith("org.apache.kafka.") || loggerName.startsWith("org.springframework.kafka.") || loggerName.startsWith("fr.flowershop.logclient."))) {
+            return;
+        }
+
         Level level = event.getLevel();
 
         if (level != Level.INFO && level != Level.WARN && level != Level.ERROR) {

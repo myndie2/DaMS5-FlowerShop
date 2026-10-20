@@ -5,8 +5,6 @@ import fr.flowershop.logservice.repositories.LogRepository;
 import fr.flowershop.logservice.models.LogLevel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.List;
-import java.util.Map;
 import java.time.Instant;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -31,18 +29,6 @@ public class LogService {
                     ));
         }
         return log;
-    }
-
-    @Transactional
-    public Map<String, Integer> saveBatch(List<LogEntity> logs) {
-        int inserted = 0;
-        for (LogEntity log : logs) {
-            inserted += logRepository.insertIfAbsent(log.getId(), log.getTimestamp(), log.getService(), log.getLevel().name(), log.getMessage(), log.getEnvironment(), log.getTraceId());
-        }
-        return Map.of(
-                "inserted", inserted,
-                "duplicates", logs.size() - inserted
-        );
     }
 
     @Transactional(readOnly = true)

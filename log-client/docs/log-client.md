@@ -3,9 +3,9 @@
 ## Rôle
 
 La bibliothèque `log-client` transmet les logs techniques des microservices
-directement au LogService par HTTP, sans passer par la Gateway.
+au LogService par Kafka, sans passer par la Gateway.
 
-Les envois sont réalisés en arrière-plan et par lots. Les requêtes métier
+Les envois sont réalisés en arrière-plan. Les requêtes métier
 n’attendent pas leur enregistrement centralisé.
 
 Dans les microservices Spring Boot, le branchement au logger est automatique
@@ -18,14 +18,13 @@ lorsque l’envoi est activé dans la configuration.
 | `LogLevel` | Niveaux INFO, WARN et ERROR |
 | `LogEvent` | Données d’un événement de log |
 | `LogQueue` | File d’attente en mémoire bornée |
-| `LogJson` | Conversion des lots en JSON |
-| `LogSender` | Envoi HTTP vers le LogService |
-| `LogClientConfig` | Configuration de la file, des lots et des renvois |
-| `LogClient` | Traitement en arrière-plan et gestion des tentatives |
+| `LogJson` | Conversion des événements en JSON |
+| `LogSender` | Publication des événements dans Kafka |
+| `LogClientConfig` | Configuration de la file et du traitement des lots |
+| `LogClient` | Traitement en arrière-plan et attente des confirmations Kafka |
 | `LogServiceAppender` | Liaison entre Logback et la bibliothèque |
 | `LogClientProperties` | Lecture des propriétés et valeurs par défaut |
 | `LogClientAutoConfiguration` | Création automatique du client et branchement de l’appender dans Spring Boot |
-
 
 ## Fonctionnement
 
@@ -35,42 +34,44 @@ lorsque l’envoi est activé dans la configuration.
 3. L’appender récupère la clé `traceId` du MDC lorsqu’elle est disponible
    et l’envoie dans le champ JSON `trace_id`.
 4. L’événement est ajouté à la file si une place est disponible.
-5. Un thread dédié retire un lot et l’envoie à `POST /logs/batch`.
-
+5. Un thread dédié retire un lot et publie chaque événement dans Kafka,
+   en attendant sa confirmation avant de passer au suivant.
+6. Le LogService consomme les événements, les valide et les enregistre
+   dans PostgreSQL.
 
 ## Configuration
 
 | Paramètre | Rôle |
 |---|---|
 | `enabled` | Activation de l’envoi, désactivé par défaut |
+| `topic` | Topic Kafka des logs, `logs` par défaut |
 | `environment` | Environnement indiqué dans les logs |
 | `queueCapacity` | Nombre maximal de logs dans la file |
-| `batchSize` | Nombre maximal de logs par lot, entre 1 et 100 |
+| `batchSize` | Nombre maximal de logs retirés de la file par traitement |
 | `sendInterval` | Délai entre la fin d’un traitement et le suivant |
-| `maxAttempts` | Nombre maximal de tentatives, premier envoi compris |
-| `retryDelay` | Délai entre deux tentatives |
-| `batchUrl` | Adresse complète de `POST /logs/batch` |
-| `connectTimeout` | Délai maximal pour établir la connexion HTTP |
-| `requestTimeout` | Délai maximal de la requête HTTP |
 
 ## Gestion des erreurs
 
-Une réponse HTTP `200` termine le traitement du lot.
+Une confirmation Kafka termine la publication d’un événement.
+Elle ne confirme pas son enregistrement dans PostgreSQL.
 
-Les réponses `408`, `429`, `500`, `502`, `503` et `504`, ainsi que
-les erreurs réseau de type `IOException`, permettent une nouvelle
-tentative dans la limite de `maxAttempts`.
+Le producteur Kafka gère les nouvelles tentatives dans la limite
+du délai de livraison configuré.
 
-Les autres réponses HTTP entraînent un abandon immédiat.
-Lorsque les tentatives sont épuisées, le lot est abandonné
-et un diagnostic est écrit sur stdout.
+Si la publication échoue définitivement, le log est abandonné
+et un diagnostic est écrit sur stdout. Le traitement continue
+avec le log suivant.
 
-Le même lot est conservé pendant les tentatives. Le LogService
+L’identifiant est conservé pendant les tentatives. Le LogService
 ignore les identifiants déjà enregistrés, sans modifier leurs données.
 
-Pendant les renvois, le thread d’envoi ne traite pas les lots suivants.
-Les nouveaux logs peuvent continuer à entrer dans la file tant
-qu’elle n’est pas pleine.
+Pendant l’attente d’une confirmation, le thread d’envoi ne traite
+pas les logs suivants. Les nouveaux logs peuvent continuer à entrer
+dans la file tant qu’elle n’est pas pleine.
+
+Les diagnostics internes de Kafka, de Spring Kafka et de la bibliothèque
+ne sont pas réexpédiés par l’appender, afin d’éviter une boucle.
+Leur affichage sur stdout reste indépendant.
 
 ## Saturation et arrêt
 
@@ -104,16 +105,17 @@ Depuis le dossier `log-client` :
 ./gradlew test
 ```
 
-Les tests d’envoi utilisent un serveur HTTP local temporaire.
+Les tests d’envoi utilisent un broker Kafka temporaire avec `@EmbeddedKafka`.
 Ils ne nécessitent ni PostgreSQL ni le démarrage du LogService.
 
 | Classe | Vérifications |
 |---|---|
 | `LogQueueUnitTest` | Saturation, libération des places et ordre des logs |
 | `LogJsonUnitTest` | Champs JSON, date UTC et caractères du message |
-| `LogSenderIntegrationTest` | Envoi HTTP d’un lot JSON |
-| `LogClientIntegrationTest` | Envoi en arrière-plan, renvoi du même lot et limite des tentatives |
-| `LogServiceAppenderIntegrationTest` | Envoi d’un événement du logger avec le service et le trace_id |
+| `LogSenderIntegrationTest` | Publication Kafka d’un événement JSON et de sa clé UUID |
+| `LogClientIntegrationTest` | Publication d’un log depuis la file en arrière-plan |
+| `LogServiceAppenderIntegrationTest` | Envoi d’un événement du logger avec le service et le trace_id, et conservation de la console lorsque la file est pleine |
+| `LogServiceAppenderUnitTest` | Exclusion des diagnostics internes du transport |
 | `LogClientAutoConfigurationTest` | Désactivation par défaut, découverte automatique et démarrage/arrêt de l’appender |
 
 Le rapport HTML est disponible dans :
@@ -147,6 +149,7 @@ Dans le bloc `dependencies` de son `build.gradle`, ajouter :
 
 ```groovy
 implementation 'fr.flowershop:log-client:0.0.1-SNAPSHOT'
+implementation 'org.springframework.boot:spring-boot-starter-kafka'
 ```
 
 Synchroniser ensuite le projet Gradle dans IntelliJ.
@@ -160,23 +163,46 @@ spring.application.name=product-service
 logging.structured.format.console=ecs
 
 flowershop.logs.enabled=true
-flowershop.logs.batch-url=${LOG_SERVICE_BATCH_URL}
+flowershop.logs.topic=logs
 flowershop.logs.environment=${APP_ENVIRONMENT:dev}
+
+# Adresse du broker Kafka.
+spring.kafka.bootstrap-servers=${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+# La clé UUID et le contenu JSON sont envoyés comme du texte.
+spring.kafka.producer.key-serializer=org.apache.kafka.common.serialization.StringSerializer
+spring.kafka.producer.value-serializer=org.apache.kafka.common.serialization.StringSerializer
+
+# Attend la confirmation de toutes les répliques actuellement synchronisées.
+spring.kafka.producer.acks=all
+
+# Évite les doublons liés aux nouvelles tentatives internes du producteur.
+spring.kafka.producer.properties.enable.idempotence=true
+
+# Limite l'attente lorsque les métadonnées ou le buffer sont indisponibles.
+spring.kafka.producer.properties.max.block.ms=3000
+
+# Délai d'une requête au broker.
+spring.kafka.producer.properties.request.timeout.ms=10000
+
+# Durée maximale de livraison, nouvelles tentatives comprises.
+spring.kafka.producer.properties.delivery.timeout.ms=30000
 ```
 
 Remplacer `product-service` par le nom du microservice.
 
-Avant le lancement local, définir la variable d’environnement :
+Avant le lancement local, il est possible de définir l’adresse du broker
+par une variable d’environnement :
 
 ```bash
-export LOG_SERVICE_BATCH_URL='http://localhost:8080/logs/batch'
+export KAFKA_BOOTSTRAP_SERVERS='localhost:9092'
 ```
 
 Dans IntelliJ, renseigner cette variable dans la configuration de lancement
-du microservice.
+du microservice si l’adresse diffère de la valeur locale par défaut.
 
-Dans Kubernetes, `LOG_SERVICE_BATCH_URL` doit contenir l’adresse
-du Service interne du LogService, avec le chemin `/logs/batch`.
+Dans Kubernetes, `KAFKA_BOOTSTRAP_SERVERS` doit contenir l’adresse
+du service bootstrap Kafka accessible aux microservices.
 
 Spring crée le client et branche l’appender automatiquement.
 Aucune classe de configuration Java n’est à ajouter au microservice.
@@ -189,10 +215,6 @@ Les paramètres suivants ont des valeurs par défaut et peuvent être modifiés 
 flowershop.logs.queue-capacity=1000
 flowershop.logs.batch-size=50
 flowershop.logs.send-interval=2s
-flowershop.logs.max-attempts=3
-flowershop.logs.retry-delay=1s
-flowershop.logs.connect-timeout=2s
-flowershop.logs.request-timeout=5s
 ```
 
 ### 3. Produire les logs

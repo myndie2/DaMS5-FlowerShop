@@ -6,7 +6,6 @@ import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 
 import java.time.Instant;
-import java.util.List;
 
 public class LogJson {
 
@@ -18,8 +17,8 @@ public class LogJson {
             )
             .create();
 
-    // Convertit un lot de logs en tableau JSON pour le LogService.
-    public String toJson(List<LogEvent> logs) {
-        return gson.toJson(logs);
+    // Convertit un événement en objet JSON pour Kafka.
+    public String toJson(LogEvent log) {
+        return gson.toJson(log);
     }
 }

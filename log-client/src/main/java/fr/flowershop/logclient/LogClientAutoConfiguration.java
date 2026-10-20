@@ -10,9 +10,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-
-import java.net.URI;
-
+import org.springframework.kafka.core.KafkaTemplate;
 
 @AutoConfiguration // Configuration que Spring Boot découvre grâce au fichier .imports.
 @ConditionalOnClass(LoggerContext.class) // Cette configuration nécessite la présence de Logback.
@@ -21,37 +19,20 @@ import java.net.URI;
 public class LogClientAutoConfiguration {
 
 
-    @Bean(destroyMethod = "close") // Spring crée le client et appelle close() à l'arrêt.
-    @ConditionalOnMissingBean(LogClient.class) // Ne crée pas un second client si l'application en fournit déjà un.
-    public LogClient logClient(LogClientProperties properties) {
-
-        // Récupère l'adresse renseignée dans application.properties.
-        URI url = properties.batchUrl();
-
-        // Refuse une adresse absente ou qui n'utilise pas HTTP/HTTPS.
-        if (url == null || url.getHost() == null || !("http".equalsIgnoreCase(url.getScheme()) || "https".equalsIgnoreCase(url.getScheme()))) {
-            throw new IllegalArgumentException(
-                    "flowershop.logs.batch-url must be an HTTP or HTTPS URL"
-            );
-        }
-
-        // Configure la file, les lots et les tentatives.
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(LogClient.class)
+    public LogClient logClient(
+            LogClientProperties properties,
+            KafkaTemplate<Object, Object> template
+    ) {
         LogClientConfig config = new LogClientConfig(
                 properties.queueCapacity(),
                 properties.batchSize(),
-                properties.sendInterval(),
-                properties.maxAttempts(),
-                properties.retryDelay()
+                properties.sendInterval()
         );
 
-        // Configure le composant chargé des requêtes HTTP.
-        LogSender sender = new LogSender(
-                url,
-                properties.connectTimeout(),
-                properties.requestTimeout()
-        );
+        LogSender sender = new LogSender(template, properties.topic());
 
-        // Crée notre client, qui effectue les envois en arrière-plan.
         return new LogClient(config, sender);
     }
 
@@ -82,7 +63,7 @@ public class LogClientAutoConfiguration {
         appender.setContext(context);
         appender.setName("LOG_SERVICE");
 
-        // Ajoute l'envoi HTTP sans retirer la sortie console existante.
+        // Ajoute l'envoi Kafka sans retirer la sortie console existante.
         rootLogger.addAppender(appender);
 
         return appender;
