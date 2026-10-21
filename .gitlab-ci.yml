@@ -209,6 +209,22 @@ publish_hello_image:
       - image-digest.txt
     expire_in: 30 days
 
+validate_log_service:
+  stage: validate
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-log-service"
+  script:
+    - cd log-service
+    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest
+  artifacts:
+    when: always
+    paths:
+      - log-service/build/reports/checkstyle/
+    expire_in: 7 days
+
 test_log_service:
   stage: test
   image: eclipse-temurin:21-jdk
