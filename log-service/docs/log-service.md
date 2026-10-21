@@ -396,3 +396,7 @@ Le rapport HTML est disponible après l’exécution dans :
 ```text
 build/reports/tests/test/index.html
 ```
+
+## Déploiement Kubernetes
+
+Voir [Déploiement du LogService dans Kubernetes](deploiement-kubernetes.md).
