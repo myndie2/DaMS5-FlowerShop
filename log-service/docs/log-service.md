@@ -400,3 +400,48 @@ build/reports/tests/test/index.html
 ## Déploiement Kubernetes
 
 Voir [Déploiement du LogService dans Kubernetes](deploiement-kubernetes.md).
+
+## Métriques Prometheus
+
+Actuator expose les métriques sur :
+
+```text
+/actuator/prometheus
+```
+
+En local, avec le LogService démarré :
+
+```bash
+curl --fail --silent --show-error \
+  http://localhost:8080/actuator/prometheus
+```
+
+### Métriques des logs
+
+| Métrique | Signification |
+|---|---|
+| `flowershop_logs_stored_total` | Nombre de nouveaux logs enregistrés après commit PostgreSQL |
+| `flowershop_logs_duplicates_total` | Nombre de livraisons reconnues comme doublons et traitées avec succès |
+| `flowershop_logs_invalid_total` | Nombre de tentatives échouées lors de la conversion JSON ou de la validation |
+| `flowershop_logs_storage_failures_total` | Nombre de tentatives échouées au stockage ou au commit PostgreSQL |
+| `flowershop_logs_processing_seconds_count` | Nombre de tentatives de traitement terminées, réussies ou échouées |
+| `flowershop_logs_processing_seconds_sum` | Durée cumulée des tentatives de traitement, en secondes |
+
+Les compteurs d'enregistrement et de doublons augmentent uniquement
+après le commit. Une transaction annulée ne les augmente pas.
+
+Ces compteurs mesurent l'activité depuis le démarrage de l'application.
+Ils repartent de zéro au redémarrage.
+
+### Nouvelles tentatives
+
+Les erreurs sont comptées par tentative, pas par identifiant distinct.
+
+Avec la configuration actuelle, un événement invalide traité une première
+fois puis réessayé trois fois augmente le compteur des tentatives invalides
+de quatre avant son transfert dans `logs-dlt`.
+
+Le chronométrage couvre la conversion JSON, la validation et l'appel
+d'enregistrement, commit inclus lorsqu'il réussit.
+Il ne comprend ni l'attente du message dans Kafka, ni le délai entre
+les tentatives, ni la publication dans la DLT.
