@@ -350,3 +350,62 @@ scan_log_service_image:
     paths:
       - trivy-log-service-report.txt
     expire_in: 7 days
+
+
+publish_log_service_image:
+  stage: publish
+  image: alpine:3.22.1
+  timeout: 20m
+  dependencies:
+    - build_log_service_image
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script:
+    - apk add --no-cache skopeo ca-certificates
+  script:
+    - |
+      test -s log-service-source-image.txt
+      IMAGE_REF="$(cat log-service-source-image.txt)"
+      IMAGE_DIGEST="${IMAGE_REF##*@}"
+
+      if [ "$IMAGE_REF" != "${CI_REGISTRY_IMAGE}/ci/log-service@${IMAGE_DIGEST}" ] ||
+         ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Référence de l'image scannée invalide."
+        exit 1
+      fi
+    - |
+      test -n "${CI_REGISTRY_USER:-}"
+      test -n "${CI_REGISTRY_PASSWORD:-}"
+      test -n "${EXTERNAL_REGISTRY_USER:-}"
+      test -n "${EXTERNAL_REGISTRY_PASSWORD:-}"
+
+      umask 077
+
+      printf '%s' "$CI_REGISTRY_PASSWORD" |
+        skopeo login \
+          --authfile /tmp/log-service-auth.json \
+          --username "$CI_REGISTRY_USER" \
+          --password-stdin \
+          "$CI_REGISTRY"
+
+      printf '%s' "$EXTERNAL_REGISTRY_PASSWORD" |
+        skopeo login \
+          --authfile /tmp/log-service-auth.json \
+          --username "$EXTERNAL_REGISTRY_USER" \
+          --password-stdin \
+          "$EXTERNAL_REGISTRY"
+    - |
+      skopeo copy \
+        --authfile /tmp/log-service-auth.json \
+        --preserve-digests \
+        --digestfile log-service-image-digest.txt \
+        "docker://${IMAGE_REF}" \
+        "docker://${EXTERNAL_REGISTRY_IMAGE}/log-service:${CI_COMMIT_SHA}"
+
+      test "$(cat log-service-image-digest.txt)" = "$IMAGE_DIGEST"
+
+      echo "Image du LogService publiée dans GitLab.com."
+  artifacts:
+    paths:
+      - log-service-image-digest.txt
+    expire_in: 30 days
