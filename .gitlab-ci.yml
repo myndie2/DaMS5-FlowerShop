@@ -49,7 +49,7 @@ deploy_hello:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
       when: on_success
-  before_script:
+  before_script: &kubectl_setup
     - apk add --no-cache curl ca-certificates
     - |
       case "$(uname -m)" in
@@ -409,3 +409,85 @@ publish_log_service_image:
     paths:
       - log-service-image-digest.txt
     expire_in: 30 days
+
+
+deploy_log_service:
+  stage: deploy
+  dependencies:
+    - publish_log_service_image
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script: *kubectl_setup
+  script:
+    - |
+      test -s log-service-image-digest.txt
+      IMAGE_DIGEST="$(cat log-service-image-digest.txt)"
+
+      if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Digest absent ou invalide : déploiement annulé."
+        exit 1
+      fi
+
+      RENDER_DIR="$(mktemp -d)"
+      cp k8s/log-service.yaml "$RENDER_DIR/log-service.yaml"
+
+      cat > "$RENDER_DIR/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+        - log-service.yaml
+      images:
+        - name: ${EXTERNAL_REGISTRY_IMAGE}/log-service
+          newName: ${EXTERNAL_REGISTRY_IMAGE}/log-service
+          digest: ${IMAGE_DIGEST}
+      EOF
+
+      kubectl kustomize "$RENDER_DIR" > /tmp/log-service-rendered.yaml
+
+      if ! grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/log-service@${IMAGE_DIGEST}" /tmp/log-service-rendered.yaml; then
+        echo "La référence de l'image ne correspond pas à l'image publiée."
+        exit 1
+      fi
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        get secret gitlab-com-registry flowershop-logstore -o name
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply --dry-run=server -f k8s/logstore.yaml -f k8s/kafka.yaml
+
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply -f k8s/logstore.yaml -f k8s/kafka.yaml
+    - |
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        deployment/flowershop-logstore --timeout=300s
+
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        deployment/flowershop-kafka --timeout=300s
+    - |
+      for topic in logs logs-dlt; do
+        kubectl -n "$KUBE_NAMESPACE" exec deployment/flowershop-kafka -- \
+          /opt/kafka/bin/kafka-topics.sh \
+          --bootstrap-server flowershop-kafka:9092 \
+          --create \
+          --if-not-exists \
+          --topic "$topic" \
+          --partitions 1 \
+          --replication-factor 1
+      done
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply --dry-run=server -f /tmp/log-service-rendered.yaml
+
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply -f /tmp/log-service-rendered.yaml
+
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        deployment/flowershop-log-service --timeout=300s
