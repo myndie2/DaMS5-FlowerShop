@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 @SpringBootTest(properties = {
         "flowershop.kafka.logs-topic=logs-test",
         "spring.kafka.consumer.group-id=log-service-test",
@@ -53,6 +55,9 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     KafkaListenerEndpointRegistry listenerRegistry;
+
+    @Autowired
+    MeterRegistry registry;
 
     @Test
     void savesValidKafkaLogInPostgres() throws Exception {
@@ -132,6 +137,9 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     void sendsInvalidLogToDeadLetterTopic() throws Exception {
+        var invalid = registry.get("flowershop.logs.invalid").counter();
+        double invalidBefore = invalid.count();
+
         UUID id = UUID.randomUUID();
 
         String json = """
@@ -180,6 +188,7 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
             assertEquals(id.toString(), rejected.key());
             assertEquals(json, rejected.value());
             assertFalse(logRepository.existsById(id));
+            assertEquals(invalidBefore + 4, invalid.count()); // Premier traitement et trois nouvelles tentatives avant la DLT.
         }
     }
 

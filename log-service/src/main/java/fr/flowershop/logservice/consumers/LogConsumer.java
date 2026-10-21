@@ -2,10 +2,15 @@ package fr.flowershop.logservice.consumers;
 
 import fr.flowershop.logservice.models.LogEntity;
 import fr.flowershop.logservice.services.LogService;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
+import org.springframework.dao.DataAccessException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionException;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -14,28 +19,50 @@ public class LogConsumer {
     private final ObjectMapper objectMapper;
     private final Validator validator;
     private final LogService logService;
+    private final Counter invalidLogs;
+    private final Counter storageFailures;
 
-    public LogConsumer(ObjectMapper objectMapper, Validator validator, LogService logService) {
+    public LogConsumer(ObjectMapper objectMapper, Validator validator, LogService logService, MeterRegistry registry) {
         this.objectMapper = objectMapper;
         this.validator = validator;
         this.logService = logService;
+        this.invalidLogs = Counter.builder("flowershop.logs.invalid")
+                .description("Invalid log processing attempts")
+                .register(registry);
+        this.storageFailures = Counter.builder("flowershop.logs.storage.failures")
+                .description("Failed log storage attempts")
+                .register(registry);
     }
 
     // Convertit, valide et enregistre un événement reçu de Kafka.
     @KafkaListener(topics = "${flowershop.kafka.logs-topic}")
     public void consume(String json) {
-        LogEntity log = objectMapper.readValue(json, LogEntity.class);
+        LogEntity log;
 
-        if (log == null) {
-            throw new IllegalArgumentException("Log event must not be null");
+        try {
+            log = objectMapper.readValue(json, LogEntity.class);
+
+            if (log == null) {
+                throw new IllegalArgumentException("Log event must not be null");
+            }
+
+            var violations = validator.validate(log);
+
+            if (!violations.isEmpty()) {
+                throw new ConstraintViolationException("Invalid log event", violations);
+            }
+        } catch (JacksonException | ConstraintViolationException | IllegalArgumentException exception) {
+            // Compte cette tentative invalide puis laisse Kafka gérer l'échec.
+            invalidLogs.increment();
+            throw exception;
         }
 
-        var violations = validator.validate(log);
-
-        if (!violations.isEmpty()) {
-            throw new ConstraintViolationException("Invalid log event", violations);
+        try {
+            logService.save(log);
+        } catch (DataAccessException | TransactionException exception) {
+            // Le retour de save() inclut le commit de la transaction.
+            storageFailures.increment();
+            throw exception;
         }
-
-        logService.save(log);
     }
 }
