@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-log-service
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-log-service
+  template:
+    metadata:
+      labels:
+        app: flowershop-log-service
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: gitlab-com-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: log-service
+          # La CI remplace ce tag par le digest publié avant application.
+          image: registry.gitlab.com/laysa66/flowershop-images/log-service:ci-managed
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://flowershop-logstore:5432/logstore
+            - name: DB_USER
+              value: logservice
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-logstore
+                  key: password
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: flowershop-kafka:9092
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=60"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-log-service
+  namespace: polytech-dams5-02
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-log-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
