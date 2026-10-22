@@ -1,0 +1,13 @@
+{
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "retry": "Try again"
+  },
+  "states": {
+    "loading": "Loading…"
+  },
+  "language": {
+    "label": "Language"
+  }
+}

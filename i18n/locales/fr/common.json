@@ -1,0 +1,13 @@
+{
+  "actions": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "retry": "Réessayer"
+  },
+  "states": {
+    "loading": "Chargement…"
+  },
+  "language": {
+    "label": "Langue"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "actions": {
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "retry": "Reintentar"
+  },
+  "states": {
+    "loading": "Cargando…"
+  },
+  "language": {
+    "label": "Idioma"
+  }
+}
