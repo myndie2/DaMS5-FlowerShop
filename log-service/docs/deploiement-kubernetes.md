@@ -129,3 +129,41 @@ et le message `Kubernetes deployment test`.
 Si le consommateur n'a pas encore terminé, relancer la requête.
 Cette vérification teste Kafka, le LogService et PostgreSQL ;
 elle ne remplace pas l'intégration de la bibliothèque dans un microservice.
+
+## Collecte des métriques avec Prometheus
+
+Le Prometheus fourni par le professeur collecte les métriques du LogService.
+
+Le fichier `k8s/log-service-monitor.yaml` configure la collecte :
+
+- Service sélectionné par le label `app: flowershop-log-service` ;
+- port nommé `http` ;
+- chemin `/actuator/prometheus` ;
+- intervalle de 30 secondes ;
+- délai maximal de réponse de 10 secondes.
+
+Le job `deploy_log_service` applique ce manifeste après le déploiement
+du LogService.
+
+### Vérifier la collecte
+
+Dans Grafana, ouvrir Explore et sélectionner la source Prometheus.
+
+Exécuter :
+
+```promql
+up{service="flowershop-log-service"}
+```
+
+- `1` : la collecte fonctionne ;
+- `0` : la cible est détectée, mais la collecte échoue ;
+
+Vérifier ensuite une métrique applicative :
+
+```promql
+flowershop_logs_stored_total{service="flowershop-log-service"}
+```
+
+Publier un nouvel événement Kafka selon la procédure de vérification
+du déploiement, puis relancer la requête après 30 à 60 secondes.
+Sans redémarrage ni autre événement, le compteur doit augmenter de 1.

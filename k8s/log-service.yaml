@@ -81,6 +81,8 @@ kind: Service
 metadata:
   name: flowershop-log-service
   namespace: polytech-dams5-02
+  labels:
+    app: flowershop-log-service
 spec:
   type: ClusterIP
   selector:
