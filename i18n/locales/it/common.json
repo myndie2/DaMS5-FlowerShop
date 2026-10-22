@@ -1,0 +1,13 @@
+{
+  "actions": {
+    "save": "Salva",
+    "cancel": "Annulla",
+    "retry": "Riprova"
+  },
+  "states": {
+    "loading": "Caricamento…"
+  },
+  "language": {
+    "label": "Lingua"
+  }
+}
