@@ -1,5 +1,6 @@
 stages:
   - validate
+  - lint
   - test
   - build
   - scan
@@ -27,7 +28,8 @@ validate_yaml:
       from pathlib import Path
       import yaml
 
-      for path in [Path(".gitlab-ci.yml"), *Path("k8s").glob("*.yaml")]:
+      for path in [Path(".gitlab-ci.yml"), *Path("k8s").glob("*.yaml"),
+                   *Path("api-gateway/src/main/resources").glob("*.yml")]:
           documents = list(yaml.safe_load_all(path.read_text()))
           assert documents and all(isinstance(d, dict) for d in documents)
           print(f"Syntaxe YAML valide : {path}")
@@ -688,3 +690,53 @@ publish_product_service_image:
     paths:
       - product-service-image-digest.txt
     expire_in: 30 days
+
+# Ticket 23 : socle WebFlux, controles et JAR (sans publication/deploiement).
+lint_api_gateway:
+  stage: lint
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-api-gateway"
+  script:
+    - cd api-gateway
+    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest
+  artifacts:
+    when: always
+    paths:
+      - api-gateway/build/reports/checkstyle/
+    expire_in: 7 days
+
+test_api_gateway:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-api-gateway"
+  script:
+    - cd api-gateway
+    - sh ./gradlew --no-daemon --console=plain test
+  artifacts:
+    when: always
+    reports:
+      junit: api-gateway/build/test-results/test/TEST-*.xml
+    paths:
+      - api-gateway/build/reports/tests/test/
+    expire_in: 7 days
+
+build_api_gateway:
+  stage: build
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-api-gateway"
+  script:
+    - cd api-gateway
+    - sh ./gradlew --no-daemon --console=plain bootJar
+  artifacts:
+    paths:
+      - api-gateway/build/libs/app.jar
+    expire_in: 7 days
