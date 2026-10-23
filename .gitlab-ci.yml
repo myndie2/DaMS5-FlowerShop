@@ -519,8 +519,17 @@ test_product_service:
   image: eclipse-temurin:21-jdk
   timeout: 20m
   dependencies: []
+  services:
+    - name: postgres:17.6
+      alias: postgres
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-product-service"
+    PRODUCTSERVICE_TEST_DB: "gitlab"
+    POSTGRES_DB: "productservice_ci"
+    POSTGRES_USER: "productservice_ci"
+    # Identifiant fictif réservé à la base temporaire de ce job.
+    # Ne jamais réutiliser pour un environnement déployé.
+    POSTGRES_PASSWORD: "ci-only-disposable-database"
   script:
     - cd product-service
     - sh ./gradlew --no-daemon --console=plain test bootJar

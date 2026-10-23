@@ -7,8 +7,10 @@ import org.springframework.context.ApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import fr.flowershop.productservice.support.PostgresIntegrationTest;
+
 @SpringBootTest
-class ProductServiceApplicationTest {
+class ProductServiceApplicationTest extends PostgresIntegrationTest {
 
     @Autowired
     private ApplicationContext applicationContext;

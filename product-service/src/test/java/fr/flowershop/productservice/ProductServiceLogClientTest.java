@@ -1,8 +1,11 @@
 package fr.flowershop.productservice;
 
 import fr.flowershop.logclient.LogClient;
+import fr.flowershop.logclient.LogClientAutoConfiguration;
 import fr.flowershop.logclient.LogServiceAppender;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -12,7 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProductServiceLogClientTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(ProductServiceApplication.class);
+            .withConfiguration(AutoConfigurations.of(
+                    KafkaAutoConfiguration.class,
+                    LogClientAutoConfiguration.class
+            ));
 
     @Test
     void logClientIsConfiguredWhenEnabled() {
@@ -20,11 +26,7 @@ class ProductServiceLogClientTest {
                 "spring.application.name=product-service",
                 "flowershop.logs.enabled=true",
                 "flowershop.logs.topic=logs",
-                "spring.kafka.bootstrap-servers=127.0.0.1:9092",
-                "spring.autoconfigure.exclude="
-                        + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
-                        + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
-                        + "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"
+                "spring.kafka.bootstrap-servers=127.0.0.1:9092"
         ).run(context -> {
             assertNull(context.getStartupFailure(), "Context startup should succeed");
             assertNotNull(context.getBean(LogClient.class), "LogClient bean should be present");
