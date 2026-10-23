@@ -1,0 +1,72 @@
+plugins {
+	id 'java'
+	id 'checkstyle'
+	id 'org.springframework.boot' version '4.1.1'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'fr.flowershop'
+version = '0.0.1-SNAPSHOT'
+
+// Correctifs de sécurité des dépendances signalées par Trivy.
+// Versions alignées sur log-service pour garantir la cohérence du scan.
+ext['tomcat.version'] = '11.0.26'
+ext['jackson-bom.version'] = '3.1.7'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	// Socle web : API REST des variantes, attributs et stocks.
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+
+	// Persistence : entités JPA des variantes, attributs, valeurs, stocks.
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.postgresql:postgresql'
+	runtimeOnly 'org.postgresql:postgresql'
+
+	// Migrations du schéma de base de données.
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+
+	// Validation des DTO et des entités (@NotNull, @Size, etc.).
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+	// Kafka : producteur pour l'événement StockUpdated,
+	// et prérequis de la bibliothèque log-client (KafkaTemplate).
+	implementation 'org.springframework.boot:spring-boot-starter-kafka'
+
+	// Correctif Kafka sous Java 21 : identique à log-service.
+	implementation 'at.yawk.lz4:lz4-java:1.11.4'
+
+	// Bibliothèque interne de logs techniques (résolution via includeBuild).
+	implementation 'fr.flowershop:log-client:0.0.1-SNAPSHOT'
+
+	// Sondes Kubernetes et exposition des métriques Prometheus.
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+
+	// Tests
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+	testImplementation 'org.testcontainers:testcontainers-postgresql'
+	testImplementation 'org.springframework.boot:spring-boot-starter-kafka-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+// Nom stable pour le transfert du JAR entre les jobs CI.
+tasks.named('bootJar') {
+	archiveFileName.set('app.jar')
+}

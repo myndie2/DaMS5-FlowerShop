@@ -1,0 +1,6 @@
+rootProject.name = 'product-service'
+
+// Résolution de la bibliothèque interne log-client depuis les sources locales.
+// Gradle traitera log-client comme un build composite : la dépendance
+// fr.flowershop:log-client:0.0.1-SNAPSHOT sera résolue sans publication Maven.
+includeBuild('../log-client')
