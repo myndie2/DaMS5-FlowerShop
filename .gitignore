@@ -1,3 +1,12 @@
 .idea/
 *.iml
 node_modules/
+
+# Gradle
+.gradle/
+**/build/
+
+# IDE et fichiers locaux
+.vscode/
+*.swp
+.DS_Store
