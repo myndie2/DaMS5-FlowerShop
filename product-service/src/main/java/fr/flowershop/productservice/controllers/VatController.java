@@ -1,18 +1,25 @@
 package fr.flowershop.productservice.controllers;
 
 import fr.flowershop.productservice.dto.VatResponse;
+import fr.flowershop.productservice.dto.VatRequest;
 import fr.flowershop.productservice.models.Vat;
 import fr.flowershop.productservice.services.VatService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/vats")
@@ -36,6 +43,23 @@ public class VatController {
     @GetMapping("/{vatId}")
     public VatResponse findById(@PathVariable UUID vatId) {
         Vat vat = vatService.findById(vatId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "VAT rate not found"
+                ));
+        return toResponse(vat);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public VatResponse create(@Valid @RequestBody VatRequest request) {
+        Vat vat = vatService.create(request);
+        return toResponse(vat);
+    }
+
+    @PutMapping("/{vatId}")
+    public VatResponse update(@PathVariable UUID vatId, @Valid @RequestBody VatRequest request) {
+        Vat vat = vatService.update(vatId, request)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "VAT rate not found"

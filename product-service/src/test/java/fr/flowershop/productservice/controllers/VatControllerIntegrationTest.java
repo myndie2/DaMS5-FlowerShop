@@ -14,6 +14,12 @@ import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+import org.springframework.http.MediaType;
+
+import jakarta.persistence.EntityManager;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -25,6 +31,9 @@ class VatControllerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Test
     void returnsVatRatesOrderedByCountryAndRate() throws Exception {
@@ -61,6 +70,97 @@ class VatControllerIntegrationTest extends PostgresIntegrationTest {
     void returnsNotFoundForUnknownVatRate() throws Exception {
         mockMvc.perform(get("/vats/{vatId}", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void createsVatRate() throws Exception {
+        mockMvc.perform(post("/vats")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "label": "Creation test rate",
+                                  "rate": 12.50,
+                                  "country": "FR"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vatId").isNotEmpty())
+                .andExpect(jsonPath("$.label").value("Creation test rate"))
+                .andExpect(jsonPath("$.rate").value(12.50))
+                .andExpect(jsonPath("$.country").value("FR"));
+
+        entityManager.flush();
+
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM vats WHERE label = ?",
+                Integer.class,
+                "Creation test rate"
+        );
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, count);
+    }
+
+    @Test
+    void updatesVatRateWithoutChangingId() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        insertVat(id, "Original test rate", "5.00", "FR");
+
+        mockMvc.perform(put("/vats/{vatId}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "label": "Updated test rate",
+                                  "rate": 12.50,
+                                  "country": "IT"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vatId").value(id.toString()))
+                .andExpect(jsonPath("$.label").value("Updated test rate"))
+                .andExpect(jsonPath("$.rate").value(12.50))
+                .andExpect(jsonPath("$.country").value("IT"));
+
+        entityManager.flush();
+
+        BigDecimal savedRate = jdbcTemplate.queryForObject(
+                "SELECT rate FROM vats WHERE vat_id = ?",
+                BigDecimal.class,
+                id
+        );
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                new BigDecimal("12.50"),
+                savedRate
+        );
+    }
+
+    @Test
+    void returnsNotFoundWhenUpdatingUnknownVatRate() throws Exception {
+        mockMvc.perform(put("/vats/{vatId}", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "label": "Unknown test rate",
+                                  "rate": 12.50,
+                                  "country": "FR"
+                                }
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsNegativeRateOnCreation() throws Exception {
+        mockMvc.perform(post("/vats")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "label": "Invalid test rate",
+                                  "rate": -1.00,
+                                  "country": "FR"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
     }
 
     private void insertVat(
