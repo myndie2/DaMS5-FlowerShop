@@ -2,6 +2,8 @@ package fr.flowershop.productservice.controllers;
 
 import fr.flowershop.productservice.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -160,6 +162,58 @@ class VatControllerIntegrationTest extends PostgresIntegrationTest {
                                   "country": "FR"
                                 }
                                 """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            """
+            {"label": null, "rate": 12.50, "country": "FR"}
+            """,
+            """
+            {"label": "", "rate": 12.50, "country": "FR"}
+            """,
+            """
+            {"label": "   ", "rate": 12.50, "country": "FR"}
+            """,
+            """
+            {"label": "Test rate", "rate": null, "country": "FR"}
+            """,
+            """
+            {"label": "Test rate", "rate": -1.00, "country": "FR"}
+            """,
+            """
+            {"label": "Test rate", "rate": 12.555, "country": "FR"}
+            """,
+            """
+            {"label": "Test rate", "rate": 1000.00, "country": "FR"}
+            """,
+            """
+            {"label": "Test rate", "rate": 12.50, "country": null}
+            """,
+            """
+            {"label": "Test rate", "rate": 12.50, "country": ""}
+            """,
+            """
+            {"label": "Test rate", "rate": 12.50, "country": "   "}
+            """,
+            """
+            {"label": "Test rate", "rate": 12.50, "country": "France"}
+            """
+    })
+    void rejectsInvalidVatOnCreationAndUpdate(String json) throws Exception {
+        UUID id = UUID.randomUUID();
+
+        insertVat(id, "Original test rate", "5.00", "FR");
+
+        mockMvc.perform(post("/vats")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/vats/{vatId}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
                 .andExpect(status().isBadRequest());
     }
 
