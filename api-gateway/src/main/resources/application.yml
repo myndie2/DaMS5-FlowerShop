@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: classpath:routes/routes.yml
   application:
     name: api-gateway
   profiles:

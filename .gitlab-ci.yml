@@ -28,7 +28,8 @@ validate_yaml:
       import yaml
 
       for path in [Path(".gitlab-ci.yml"), *Path("k8s").glob("*.yaml"),
-                   *Path("api-gateway/src/main/resources").glob("*.yml")]:
+                   *Path("api-gateway/src/main/resources").rglob("*.yml"),
+                   *Path("api-gateway/src/test/resources").rglob("*.yml")]:
           documents = list(yaml.safe_load_all(path.read_text()))
           assert documents and all(isinstance(d, dict) for d in documents)
           print(f"Syntaxe YAML valide : {path}")

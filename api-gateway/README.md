@@ -1,9 +1,11 @@
-# API Gateway — ticket 23
+# API Gateway — initialisation et conventions de routage
 
 Ce service initialise le point d'entrée Spring Cloud Gateway WebFlux de FlowerShop.
 Il démarre avec Netty, sans base de données et sans dépendre des autres microservices.
-Ce ticket prépare le démarrage, les profils et les contrôles de santé. Les routes métier,
-la sécurité JWT/Keycloak, l'image et le déploiement feront l'objet des tickets suivants.
+Le ticket 23 prépare le démarrage, les profils et les contrôles de santé. Le ticket 25
+ajoute les [conventions de routage et le guide de contribution](docs/routing.md), une
+[fiche de route à compléter](docs/route-template.md) et une démonstration dans les tests.
+Les routes métier, la sécurité JWT/Keycloak, l'image et le déploiement restent à intégrer.
 
 ## Prérequis
 
@@ -55,8 +57,10 @@ java -jar build/libs/app.jar
 
 Les tests démarrent réellement l'application sur un port aléatoire pour les profils
 `local` et `kubernetes`. Ils vérifient la santé, les sondes, l'absence de détails
-techniques exposés et l'absence de routes métier. Ils ne nécessitent ni Keycloak,
-ni Kafka, ni PostgreSQL, ni Docker.
+techniques exposés et l'absence des routes de démonstration. Un autre contexte, réservé
+aux tests, vérifie le routage HTTP vers un serveur simulé : chemin, paramètres, corps,
+réponses et refus des chemins/méthodes non déclarés. Ils ne nécessitent ni Keycloak,
+ni Kafka, ni PostgreSQL, ni Docker. La configuration de démonstration n'est pas dans le JAR.
 
 Rapports locaux :
 
@@ -76,7 +80,8 @@ ressource dans le cluster.
 
 Seul l'endpoint Actuator `health` et ses groupes liveness/readiness sont exposés,
 sans détails. L'API d'administration de la Gateway est désactivée. La découverte
-automatique des services est désactivée : les futures routes seront explicites.
+automatique des services est désactivée : les futures routes seront explicites et
+centralisées dans `src/main/resources/routes/routes.yml`, importé par `application.yml`.
 La sécurité JWT n'est pas encore implémentée ; elle devra accompagner l'ouverture
 des routes protégées. La Gateway ne remplace pas les autorisations métier des services.
 
@@ -89,17 +94,19 @@ Les jobs suivants sont ajoutés aux pipelines de branches, de merge requests et 
 2. `test_api_gateway` : tests et rapport JUnit visible dans GitLab.
 3. `build_api_gateway` : construction du JAR, disponible comme artefact pendant 7 jours.
 
-La validation YAML vérifie aussi les fichiers de configuration de la Gateway.
+La validation YAML vérifie aussi les fichiers de configuration de la Gateway, y compris
+le répertoire des routes et les configurations de test.
 Ces jobs utilisent Java 21 et les runners ordinaires ; le runner `buildah` sera utile
 au futur ticket de construction d'image. Aucun job Gateway ne publie d'image ni ne
 déploie sur Kubernetes dans ce ticket. Les jobs des autres services restent présents.
 
 ## Organisation de l'équipe
 
-Après cette initialisation, convenir d'un préfixe de route par microservice et d'une
-variable pour son URL. Chaque responsable pourra proposer ses routes et leurs tests
-dans une merge request. Les routes publiques/protégées et les rôles seront définis
-avec la personne qui configure Keycloak avant leur exposition.
+La convention proposée est `/api/v1/<domaine>/<ressource>`, à valider avec l'équipe.
+Chaque responsable propose sa fiche, ses routes explicites et leurs tests dans une MR,
+avec une destination configurable par environnement et une revue de Lysa, responsable
+Gateway. Suivre [la procédure complète](docs/routing.md). Les routes publiques/protégées
+et les rôles sont définis avec la personne qui configure Keycloak avant leur exposition.
 
 ## Références
 
