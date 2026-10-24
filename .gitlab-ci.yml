@@ -1,6 +1,5 @@
 stages:
   - validate
-  - lint
   - test
   - build
   - scan
@@ -692,8 +691,8 @@ publish_product_service_image:
     expire_in: 30 days
 
 # Ticket 23 : socle WebFlux, controles et JAR (sans publication/deploiement).
-lint_api_gateway:
-  stage: lint
+validate_api_gateway:
+  stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
   dependencies: []

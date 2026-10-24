@@ -85,7 +85,7 @@ des routes protégées. La Gateway ne remplace pas les autorisations métier des
 Les jobs suivants sont ajoutés aux pipelines de branches, de merge requests et de
 `main`, selon le workflow existant :
 
-1. `lint_api_gateway` : Checkstyle sur le code et les tests.
+1. `validate_api_gateway` : Checkstyle sur le code et les tests.
 2. `test_api_gateway` : tests et rapport JUnit visible dans GitLab.
 3. `build_api_gateway` : construction du JAR, disponible comme artefact pendant 7 jours.
 
