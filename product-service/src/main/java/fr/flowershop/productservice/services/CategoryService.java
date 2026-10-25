@@ -231,4 +231,21 @@ public class CategoryService {
 
         return true;
     }
+
+    @Transactional
+    public boolean delete(UUID categoryId) {
+        Optional<Category> result = categoryRepository.findById(categoryId);
+
+        if (result.isEmpty()) {
+            return false;
+        }
+
+        // Supprime les traductions avant la catégorie qu'elles référencent.
+        translationRepository.deleteAllByIdCategoryId(categoryId);
+        translationRepository.flush();
+
+        categoryRepository.delete(result.get());
+
+        return true;
+    }
 }

@@ -491,4 +491,47 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
 
         return languageId;
     }
+
+    @Test
+    void deletesCategoryAndItsTranslationsWithoutDeletingOtherCategories() {
+        CategoryCreatedResponse toDelete = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        CategoryCreatedResponse toKeep = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        boolean deleted = categoryService.delete(toDelete.categoryId());
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(deleted);
+        assertFalse(categoryRepository.existsById(toDelete.categoryId()));
+
+        assertTrue(
+                translationRepository
+                        .findAllByIdCategoryId(toDelete.categoryId())
+                        .isEmpty()
+        );
+
+        // L'autre catégorie et toutes ses traductions sont conservées.
+        assertTrue(categoryRepository.existsById(toKeep.categoryId()));
+
+        assertEquals(4, translationRepository.findAllByIdCategoryId(toKeep.categoryId()).size());
+
+        assertTranslation(toKeep.categoryId(), FRENCH_ID, "Plantes");
+        assertTranslation(toKeep.categoryId(), ENGLISH_ID, "Plants");
+        assertTranslation(toKeep.categoryId(), SPANISH_ID, "Plantas");
+        assertTranslation(toKeep.categoryId(), ITALIAN_ID, "Piante");
+    }
+
+    @Test
+    void returnsFalseWhenDeletingUnknownCategory() {
+        assertFalse(categoryService.delete(UUID.randomUUID()));
+    }
 }
