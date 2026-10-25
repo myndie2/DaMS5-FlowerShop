@@ -371,4 +371,70 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
                 )
         );
     }
+
+    @Test
+    void deactivatesCategoryWithoutDeletingTranslations() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        boolean updated = categoryService.setActive(
+                created.categoryId(), false
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Category stored = categoryRepository.findById(
+                created.categoryId()
+        ).orElseThrow();
+
+        assertTrue(updated);
+        assertFalse(stored.isActive());
+
+        assertTranslation(created.categoryId(), FRENCH_ID, "Plantes");
+        assertTranslation(created.categoryId(), ENGLISH_ID, "Plants");
+        assertTranslation(created.categoryId(), SPANISH_ID, "Plantas");
+        assertTranslation(created.categoryId(), ITALIAN_ID, "Piante");
+
+        // La catégorie disparaît de la boutique, mais reste gérable.
+        assertTrue(categoryService.findById(created.categoryId(), "fr", false).isEmpty());
+
+        assertTrue(categoryService.findById(created.categoryId(), "fr", true).isPresent());
+    }
+
+    @Test
+    void reactivatesCategory() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        categoryService.setActive(created.categoryId(), false);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        boolean updated = categoryService.setActive(
+                created.categoryId(), true
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Category stored = categoryRepository.findById(
+                created.categoryId()
+        ).orElseThrow();
+
+        assertTrue(updated);
+        assertTrue(stored.isActive());
+
+        assertTrue(categoryService.findById(
+                created.categoryId(), "fr", false
+        ).isPresent());
+    }
+
+    @Test
+    void returnsFalseWhenChangingStateOfUnknownCategory() {
+        assertFalse(categoryService.setActive(UUID.randomUUID(), false));
+    }
 }

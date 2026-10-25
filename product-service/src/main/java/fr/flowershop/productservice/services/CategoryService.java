@@ -217,4 +217,18 @@ public class CategoryService {
                 translation.getName()
         ));
     }
+
+    @Transactional
+    public boolean setActive(UUID categoryId, boolean active) {
+        Optional<Category> result = categoryRepository.findById(categoryId);
+
+        if (result.isEmpty()) {
+            return false;
+        }
+
+        Category category = result.get();
+        category.setActive(active);
+
+        return true;
+    }
 }
