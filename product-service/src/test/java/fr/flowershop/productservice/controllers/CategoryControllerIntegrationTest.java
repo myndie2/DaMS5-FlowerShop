@@ -6,12 +6,16 @@ import fr.flowershop.productservice.dto.CategoryTranslationRequest;
 import fr.flowershop.productservice.services.CategoryService;
 import fr.flowershop.productservice.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +41,9 @@ class CategoryControllerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private CategoryService categoryService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     void createsCategoryAndReturnsItsId() throws Exception {
@@ -138,5 +145,185 @@ class CategoryControllerIntegrationTest extends PostgresIntegrationTest {
         );
 
         return response.categoryId();
+    }
+
+    @Test
+    void rejectsCreationWithMissingTranslation() throws Exception {
+        CategoryRequest request = new CategoryRequest(List.of(
+                new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                new CategoryTranslationRequest(SPANISH_ID, "Plantas")
+        ));
+
+        mockMvc.perform(post("/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsCreationWithDuplicateLanguage() throws Exception {
+        CategoryRequest request = new CategoryRequest(List.of(
+                new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                new CategoryTranslationRequest(SPANISH_ID, "Plantas"),
+                new CategoryTranslationRequest(FRENCH_ID, "Autre nom")
+        ));
+
+        mockMvc.perform(post("/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsCreationWithUnknownLanguage() throws Exception {
+        CategoryRequest request = new CategoryRequest(List.of(
+                new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                new CategoryTranslationRequest(SPANISH_ID, "Plantas"),
+                new CategoryTranslationRequest(UUID.randomUUID(), "Piante")
+        ));
+
+        mockMvc.perform(post("/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void rejectsInvalidNameOnCreationAndUpdate(String name) throws Exception {
+        CategoryRequest request = new CategoryRequest(List.of(
+                new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                new CategoryTranslationRequest(SPANISH_ID, "Plantas"),
+                new CategoryTranslationRequest(ITALIAN_ID, name)
+        ));
+
+        mockMvc.perform(post("/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+
+        UUID categoryId = createTestCategory();
+
+        CategoryTranslationRequest update =
+                new CategoryTranslationRequest(ITALIAN_ID, name);
+
+        mockMvc.perform(put("/categories/{categoryId}/translations", categoryId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(update)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsCreationWithoutTranslations() throws Exception {
+        mockMvc.perform(post("/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"translations": []}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updatesOneTranslation() throws Exception {
+        UUID categoryId = createTestCategory();
+
+        CategoryTranslationRequest request =
+                new CategoryTranslationRequest(ITALIAN_ID, "Piante da interno");
+
+        mockMvc.perform(put("/categories/{categoryId}/translations", categoryId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoryId").value(categoryId.toString()))
+                .andExpect(jsonPath("$.languageId").value(ITALIAN_ID.toString()))
+                .andExpect(jsonPath("$.name").value("Piante da interno"));
+
+        // Le nom français reste inchangé.
+        mockMvc.perform(get("/categories/{categoryId}", categoryId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Plantes"));
+    }
+
+    @Test
+    void deactivatesAndReactivatesCategory() throws Exception {
+        UUID categoryId = createTestCategory();
+
+        mockMvc.perform(patch("/categories/{categoryId}/active", categoryId)
+                        .param("active", "false"))
+                .andExpect(status().isNoContent());
+
+        // La catégorie est masquée dans la boutique.
+        mockMvc.perform(get("/categories/{categoryId}", categoryId))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/categories"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // Elle reste accessible pour sa gestion.
+        mockMvc.perform(get("/categories/{categoryId}", categoryId)
+                        .param("includeInactive", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+
+        mockMvc.perform(get("/categories")
+                        .param("includeInactive", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].active").value(false));
+
+        mockMvc.perform(patch("/categories/{categoryId}/active", categoryId)
+                        .param("active", "true"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/categories/{categoryId}", categoryId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void deletesCategory() throws Exception {
+        UUID categoryId = createTestCategory();
+
+        mockMvc.perform(delete("/categories/{categoryId}", categoryId))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/categories/{categoryId}", categoryId)
+                        .param("includeInactive", "true"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void returnsNotFoundWhenUpdatingUnknownCategory() throws Exception {
+        CategoryTranslationRequest request =
+                new CategoryTranslationRequest(ITALIAN_ID, "Piante");
+
+        mockMvc.perform(put(
+                        "/categories/{categoryId}/translations",
+                        UUID.randomUUID()
+                )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void returnsNotFoundWhenChangingStateOfUnknownCategory() throws Exception {
+        mockMvc.perform(patch(
+                        "/categories/{categoryId}/active",
+                        UUID.randomUUID()
+                ).param("active", "false"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void returnsNotFoundWhenDeletingUnknownCategory() throws Exception {
+        mockMvc.perform(delete("/categories/{categoryId}", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
     }
 }
