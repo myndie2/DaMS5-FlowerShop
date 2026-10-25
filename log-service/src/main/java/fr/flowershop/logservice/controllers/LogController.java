@@ -3,6 +3,7 @@ package fr.flowershop.logservice.controllers;
 import fr.flowershop.logservice.models.LogEntity;
 import fr.flowershop.logservice.services.LogService;
 import fr.flowershop.logservice.models.LogLevel;
+import fr.flowershop.logservice.dto.LogResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.dao.DataAccessException;
@@ -13,6 +14,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.Map;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @RestController
 @RequestMapping("/logs")
@@ -54,8 +57,15 @@ public class LogController {
 
         try {
             Page<LogEntity> result = logService.search(service, level, traceId, startDate, endDate, page, size);
+
+            List<LogResponse> responses = new ArrayList<>();
+
+            for (LogEntity log : result.getContent()) {
+                responses.add(toResponse(log));
+            }
+
             return Map.of(
-                    "logs", result.getContent(),
+                    "logs", responses,
                     "page", result.getNumber(),
                     "size", result.getSize(),
                     "totalElements", result.getTotalElements(),
@@ -64,5 +74,18 @@ public class LogController {
         } catch (DataAccessException | TransactionException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Log storage is unavailable");
         }
+    }
+
+    // Convertit l'entité stockée en réponse destinée au client.
+    private LogResponse toResponse(LogEntity log) {
+        return new LogResponse(
+                log.getId(),
+                log.getTimestamp(),
+                log.getService(),
+                log.getLevel(),
+                log.getMessage(),
+                log.getEnvironment(),
+                log.getTraceId()
+        );
     }
 }
