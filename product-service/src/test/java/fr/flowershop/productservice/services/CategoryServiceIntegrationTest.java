@@ -1,0 +1,137 @@
+package fr.flowershop.productservice.services;
+
+import fr.flowershop.productservice.dto.CategoryCreatedResponse;
+import fr.flowershop.productservice.dto.CategoryRequest;
+import fr.flowershop.productservice.dto.CategoryTranslationRequest;
+import fr.flowershop.productservice.models.Category;
+import fr.flowershop.productservice.models.CategoryTranslation;
+import fr.flowershop.productservice.models.CategoryTranslationId;
+import fr.flowershop.productservice.repositories.CategoryRepository;
+import fr.flowershop.productservice.repositories.CategoryTranslationRepository;
+import fr.flowershop.productservice.support.PostgresIntegrationTest;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@Transactional
+class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
+
+    private static final UUID FRENCH_ID = UUID.fromString("00000000-0000-4000-8000-000000000001");
+
+    private static final UUID ENGLISH_ID = UUID.fromString("00000000-0000-4000-8000-000000000002");
+
+    private static final UUID SPANISH_ID = UUID.fromString("00000000-0000-4000-8000-000000000003");
+
+    private static final UUID ITALIAN_ID = UUID.fromString("00000000-0000-4000-8000-000000000004");
+
+    @Autowired
+    private CategoryService categoryService;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
+    private CategoryTranslationRepository translationRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    void createsActiveCategoryWithAllTranslations() {
+        CategoryCreatedResponse response = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Category category = categoryRepository.findById(
+                response.categoryId()
+        ).orElseThrow();
+
+        assertTrue(category.isActive());
+
+        assertEquals(4, translationRepository.findAllByIdCategoryId(response.categoryId()).size());
+
+        assertTranslation(response.categoryId(), FRENCH_ID, "Plantes");
+        assertTranslation(response.categoryId(), ENGLISH_ID, "Plants");
+        assertTranslation(response.categoryId(), SPANISH_ID, "Plantas");
+        assertTranslation(response.categoryId(), ITALIAN_ID, "Piante");
+    }
+
+    @Test
+    void rejectsMissingTranslation() {
+        CategoryRequest request = new CategoryRequest(List.of(
+                new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                new CategoryTranslationRequest(SPANISH_ID, "Plantas")
+        ));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> categoryService.create(request)
+        );
+    }
+
+    @Test
+    void rejectsDuplicateLanguage() {
+        // Quatre traductions, mais deux françaises et aucune italienne.
+        CategoryRequest request = new CategoryRequest(List.of(
+                new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                new CategoryTranslationRequest(SPANISH_ID, "Plantas"),
+                new CategoryTranslationRequest(FRENCH_ID, "Autre nom")
+        ));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> categoryService.create(request)
+        );
+    }
+
+    @Test
+    void rejectsUnknownLanguage() {
+        // Une langue inconnue ne peut pas remplacer une langue obligatoire.
+        CategoryRequest request = new CategoryRequest(List.of(
+                new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                new CategoryTranslationRequest(SPANISH_ID, "Plantas"),
+                new CategoryTranslationRequest(UUID.randomUUID(), "Piante")
+        ));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> categoryService.create(request)
+        );
+    }
+
+    private List<CategoryTranslationRequest> validTranslations() {
+        return List.of(
+                new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                new CategoryTranslationRequest(SPANISH_ID, "Plantas"),
+                new CategoryTranslationRequest(ITALIAN_ID, "Piante")
+        );
+    }
+
+    // Vérifie le nom enregistré pour une catégorie et une langue précises.
+    private void assertTranslation(
+            UUID categoryId,
+            UUID languageId,
+            String expectedName
+    ) {
+        CategoryTranslation translation = translationRepository.findById(
+                new CategoryTranslationId(categoryId, languageId)
+        ).orElseThrow();
+
+        assertEquals(expectedName, translation.getName());
+    }
+}
