@@ -60,4 +60,10 @@ abstract class GatewayHealthContract {
     void businessRoutesAreNotYetAvailable() {
         client.get().uri("/api/products").exchange().expectStatus().isNotFound();
     }
+
+    @Test
+    void demonstrationRoutesAreNotExposed() {
+        client.post().uri("/api/v1/demo/messages").exchange().expectStatus().isNotFound();
+        client.get().uri("/api/v1/demo/messages/42").exchange().expectStatus().isNotFound();
+    }
 }

@@ -1,0 +1,21 @@
+# Exclusivement dans src/test : cette demonstration n'est pas embarquee dans app.jar.
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: demo-messages-create-v1
+              uri: ${flowershop.services.demo.url}
+              predicates:
+                - Path=/api/v1/demo/messages
+                - Method=POST
+              filters:
+                - StripPrefix=3
+            - id: demo-messages-read-v1
+              uri: ${flowershop.services.demo.url}
+              predicates:
+                - Path=/api/v1/demo/messages/{messageId}
+                - Method=GET
+              filters:
+                - StripPrefix=3
