@@ -183,4 +183,38 @@ public class CategoryService {
 
         return responses;
     }
+
+    @Transactional
+    public Optional<CategoryResponse> updateTranslation(UUID categoryId, CategoryTranslationRequest request) {
+        Optional<Category> result = categoryRepository.findById(categoryId);
+
+        if (result.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Category category = result.get();
+
+        // La langue indiquée doit exister dans le référentiel.
+        if (!languageRepository.existsById(request.languageId())) {
+            throw new IllegalArgumentException("Unknown language");
+        }
+
+        CategoryTranslationId id = new CategoryTranslationId(categoryId, request.languageId());
+
+        // Chaque catégorie doit déjà posséder toutes ses traductions.
+        CategoryTranslation translation = translationRepository.findById(id)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Required category translation is missing"
+                ));
+
+        // Seul le nom dans cette langue est modifié.
+        translation.setName(request.name());
+
+        return Optional.of(new CategoryResponse(
+                category.getCategoryId(),
+                category.isActive(),
+                request.languageId(),
+                translation.getName()
+        ));
+    }
 }

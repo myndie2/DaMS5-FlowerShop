@@ -297,4 +297,78 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
 
         throw new AssertionError("Missing category " + categoryId);
     }
+
+    @Test
+    void updatesOneTranslationWithoutChangingOtherLanguages() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        CategoryResponse response = categoryService.updateTranslation(
+                created.categoryId(),
+                new CategoryTranslationRequest(ITALIAN_ID, "Piante da interno")
+        ).orElseThrow();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(created.categoryId(), response.categoryId());
+        assertEquals(ITALIAN_ID, response.languageId());
+        assertEquals("Piante da interno", response.name());
+
+        // Seul le nom italien doit avoir changé.
+        assertTranslation(created.categoryId(), FRENCH_ID, "Plantes");
+        assertTranslation(created.categoryId(), ENGLISH_ID, "Plants");
+        assertTranslation(created.categoryId(), SPANISH_ID, "Plantas");
+        assertTranslation(created.categoryId(), ITALIAN_ID, "Piante da interno");
+
+        // La modification ne doit pas créer de traduction supplémentaire.
+        assertEquals(4, translationRepository.findAllByIdCategoryId(created.categoryId()).size());
+    }
+
+    @Test
+    void returnsEmptyWhenUpdatingUnknownCategory() {
+        assertTrue(categoryService.updateTranslation(
+                UUID.randomUUID(),
+                new CategoryTranslationRequest(ITALIAN_ID, "Piante")
+        ).isEmpty());
+    }
+
+    @Test
+    void rejectsUnknownLanguageWhenUpdatingTranslation() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> categoryService.updateTranslation(
+                        created.categoryId(),
+                        new CategoryTranslationRequest(UUID.randomUUID(), "Name")
+                )
+        );
+    }
+
+    @Test
+    void rejectsUpdateWhenRequiredTranslationIsMissing() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        // Simule une anomalie dans les données existantes.
+        translationRepository.deleteById(new CategoryTranslationId(
+                created.categoryId(), ITALIAN_ID
+        ));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> categoryService.updateTranslation(
+                        created.categoryId(),
+                        new CategoryTranslationRequest(ITALIAN_ID, "Piante")
+                )
+        );
+    }
 }
