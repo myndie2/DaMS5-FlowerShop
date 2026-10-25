@@ -3,6 +3,7 @@ package fr.flowershop.productservice.services;
 import fr.flowershop.productservice.dto.CategoryCreatedResponse;
 import fr.flowershop.productservice.dto.CategoryRequest;
 import fr.flowershop.productservice.dto.CategoryTranslationRequest;
+import fr.flowershop.productservice.dto.CategoryResponse;
 import fr.flowershop.productservice.models.Category;
 import fr.flowershop.productservice.models.CategoryTranslation;
 import fr.flowershop.productservice.models.CategoryTranslationId;
@@ -133,5 +134,70 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
         ).orElseThrow();
 
         assertEquals(expectedName, translation.getName());
+    }
+
+    @Test
+    void returnsCategoryInRequestedLanguage() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        CategoryResponse response = categoryService.findById(
+                created.categoryId(), "it", false
+        ).orElseThrow();
+
+        assertEquals(created.categoryId(), response.categoryId());
+        assertTrue(response.active());
+        assertEquals(ITALIAN_ID, response.languageId());
+        assertEquals("Piante", response.name());
+    }
+
+    @Test
+    void returnsEmptyForUnknownCategory() {
+        assertTrue(categoryService.findById(
+                UUID.randomUUID(), "fr", false
+        ).isEmpty());
+    }
+
+    @Test
+    void rejectsUnsupportedLanguage() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> categoryService.findById(
+                        created.categoryId(), "zz", false
+                )
+        );
+    }
+
+    @Test
+    void hidesInactiveCategoryUnlessExplicitlyIncluded() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        // Prépare une catégorie inactive pour tester sa consultation.
+        Category category = categoryRepository.findById(
+                created.categoryId()
+        ).orElseThrow();
+
+        category.setActive(false);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(categoryService.findById(
+                created.categoryId(), "fr", false
+        ).isEmpty());
+
+        CategoryResponse response = categoryService.findById(
+                created.categoryId(), "fr", true
+        ).orElseThrow();
+
+        assertFalse(response.active());
+        assertEquals("Plantes", response.name());
     }
 }

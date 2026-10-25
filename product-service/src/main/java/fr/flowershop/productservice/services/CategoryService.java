@@ -7,6 +7,7 @@ import fr.flowershop.productservice.models.Category;
 import fr.flowershop.productservice.models.CategoryTranslation;
 import fr.flowershop.productservice.models.CategoryTranslationId;
 import fr.flowershop.productservice.dto.CategoryCreatedResponse;
+import fr.flowershop.productservice.dto.CategoryResponse;
 import fr.flowershop.productservice.models.Language;
 import fr.flowershop.productservice.repositories.CategoryRepository;
 import fr.flowershop.productservice.repositories.CategoryTranslationRepository;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.Optional;
 
 @Service
 public class CategoryService {
@@ -86,5 +88,46 @@ public class CategoryService {
         }
 
         return new CategoryCreatedResponse(category.getCategoryId());
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CategoryResponse> findById(UUID categoryId, String languageCode, boolean includeInactive) {
+        Optional<Category> result = categoryRepository.findById(categoryId);
+
+        if (result.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Category category = result.get();
+
+        // La boutique ne doit pas afficher une catégorie désactivée.
+        if (!includeInactive && !category.isActive()) {
+            return Optional.empty();
+        }
+
+        // Retrouve la langue demandée dans notre référentiel.
+        Language language = languageRepository.findByCode(languageCode)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unsupported language"
+                ));
+
+        CategoryTranslationId translationId = new CategoryTranslationId(
+                categoryId,
+                language.getLanguageId()
+        );
+
+        // Une traduction obligatoire absente constitue une anomalie.
+        CategoryTranslation translation = translationRepository
+                .findById(translationId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Required category translation is missing"
+                ));
+
+        return Optional.of(new CategoryResponse(
+                category.getCategoryId(),
+                category.isActive(),
+                language.getLanguageId(),
+                translation.getName()
+        ));
     }
 }
