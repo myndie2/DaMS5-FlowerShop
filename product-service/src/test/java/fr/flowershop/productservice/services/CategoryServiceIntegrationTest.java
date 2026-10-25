@@ -15,9 +15,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,6 +46,9 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void createsActiveCategoryWithAllTranslations() {
@@ -436,5 +441,54 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
     @Test
     void returnsFalseWhenChangingStateOfUnknownCategory() {
         assertFalse(categoryService.setActive(UUID.randomUUID(), false));
+    }
+
+    @Test
+    void requiresTranslationForNewLanguageAddedToReferenceData() {
+        insertTestLanguage("de", "Deutsch");
+
+        // Les quatre traductions initiales ne suffisent plus.
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> categoryService.create(
+                        new CategoryRequest(validTranslations())
+                )
+        );
+    }
+
+    @Test
+    void acceptsCreationWithTranslationForNewLanguage() {
+        UUID germanId = insertTestLanguage("de", "Deutsch");
+
+        List<CategoryTranslationRequest> translations = new ArrayList<>(validTranslations());
+
+        translations.add(
+                new CategoryTranslationRequest(germanId, "Pflanzen")
+        );
+
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(translations)
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(5, translationRepository.findAllByIdCategoryId(created.categoryId()).size());
+
+        assertTranslation(created.categoryId(), germanId, "Pflanzen");
+    }
+
+    // Ajoute une langue dans la base temporaire du test.
+    private UUID insertTestLanguage(String code, String name) {
+        UUID languageId = UUID.randomUUID();
+
+        jdbcTemplate.update(
+                "INSERT INTO languages (language_id, code, name) VALUES (?, ?, ?)",
+                languageId,
+                code,
+                name
+        );
+
+        return languageId;
     }
 }
