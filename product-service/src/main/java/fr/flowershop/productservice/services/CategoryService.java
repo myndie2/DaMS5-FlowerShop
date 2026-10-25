@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.Optional;
+import java.util.ArrayList;
 
 @Service
 public class CategoryService {
@@ -129,5 +130,57 @@ public class CategoryService {
                 language.getLanguageId(),
                 translation.getName()
         ));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CategoryResponse> findAll(String languageCode, boolean includeInactive) {
+        Language language = languageRepository.findByCode(languageCode)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unsupported language"
+                ));
+
+        List<Category> categories;
+
+        if (includeInactive) {
+            categories = categoryRepository.findAllByOrderByCategoryIdAsc();
+        } else {
+            categories = categoryRepository.findAllByActiveTrueOrderByCategoryIdAsc();
+        }
+
+        // Charge les noms de la langue demandée.
+        List<CategoryTranslation> translations =
+                translationRepository.findAllByIdLanguageId(
+                        language.getLanguageId()
+                );
+
+        Map<UUID, String> namesByCategory = new HashMap<>();
+
+        for (CategoryTranslation translation : translations) {
+            namesByCategory.put(
+                    translation.getId().getCategoryId(),
+                    translation.getName()
+            );
+        }
+
+        List<CategoryResponse> responses = new ArrayList<>();
+
+        for (Category category : categories) {
+            String name = namesByCategory.get(category.getCategoryId());
+
+            if (name == null) {
+                throw new IllegalStateException(
+                        "Required category translation is missing"
+                );
+            }
+
+            responses.add(new CategoryResponse(
+                    category.getCategoryId(),
+                    category.isActive(),
+                    language.getLanguageId(),
+                    name
+            ));
+        }
+
+        return responses;
     }
 }

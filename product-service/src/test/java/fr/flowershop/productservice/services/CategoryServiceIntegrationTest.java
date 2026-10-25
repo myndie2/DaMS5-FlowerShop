@@ -200,4 +200,101 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
         assertFalse(response.active());
         assertEquals("Plantes", response.name());
     }
+
+    @Test
+    void listsCategoriesInRequestedLanguage() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        List<CategoryResponse> responses = categoryService.findAll("es", false);
+
+        assertEquals(1, responses.size());
+
+        CategoryResponse response = responses.get(0);
+
+        assertEquals(created.categoryId(), response.categoryId());
+        assertTrue(response.active());
+        assertEquals(SPANISH_ID, response.languageId());
+        assertEquals("Plantas", response.name());
+    }
+
+    @Test
+    void listsInactiveCategoriesOnlyWhenRequested() {
+        CategoryCreatedResponse active = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        CategoryCreatedResponse inactive = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        // Prépare une catégorie inactive.
+        Category category = categoryRepository.findById(
+                inactive.categoryId()
+        ).orElseThrow();
+
+        category.setActive(false);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<CategoryResponse> storefront = categoryService.findAll("fr", false);
+
+        assertEquals(1, storefront.size());
+        assertEquals(active.categoryId(), storefront.get(0).categoryId());
+
+        List<CategoryResponse> management = categoryService.findAll("fr", true);
+
+        assertEquals(2, management.size());
+
+        CategoryResponse inactiveResponse = findResponse(
+                management, inactive.categoryId()
+        );
+
+        assertFalse(inactiveResponse.active());
+        assertEquals("Plantes", inactiveResponse.name());
+    }
+
+    @Test
+    void rejectsUnsupportedLanguageWhenListingCategories() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> categoryService.findAll("zz", false)
+        );
+    }
+
+    @Test
+    void rejectsMissingTranslationWhenListingCategories() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
+        );
+
+        // Simule une anomalie : le nom italien obligatoire a disparu.
+        translationRepository.deleteById(new CategoryTranslationId(
+                created.categoryId(), ITALIAN_ID
+        ));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> categoryService.findAll("it", false)
+        );
+    }
+
+    // Recherche une catégorie précise dans la réponse, sans dépendre de son ordre.
+    private CategoryResponse findResponse(
+            List<CategoryResponse> responses,
+            UUID categoryId
+    ) {
+        for (CategoryResponse response : responses) {
+            if (response.categoryId().equals(categoryId)) {
+                return response;
+            }
+        }
+
+        throw new AssertionError("Missing category " + categoryId);
+    }
 }
