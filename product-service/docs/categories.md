@@ -114,14 +114,15 @@ La réponse contient :
 Les consultations masquent les catégories inactives par défaut.
 Le détail d’une catégorie masquée retourne 404.
 
-Le paramètre `includeInactive=true` permet de consulter également
-les catégories inactives pour leur gestion.
+Le paramètre `includeInactive=true` permet de consulter les catégories
+inactives pour leur gestion, mais jamais les catégories supprimées.
 
-Désactiver conserve les traductions.
-Supprimer retire la catégorie et ses traductions dans une même transaction.
+Désactiver conserve la catégorie et permet de la réactiver.
 
-Le contrôle interdisant de supprimer une catégorie utilisée par des produits
-reste à ajouter lorsque cette association sera disponible.
+Supprimer désactive la catégorie et renseigne `deleted_at`.
+La catégorie et ses traductions restent en base, mais ne sont plus
+accessibles par les consultations et modifications courantes.
+Aucune restauration n’est prévue.
 
 ## Ajouter une langue
 

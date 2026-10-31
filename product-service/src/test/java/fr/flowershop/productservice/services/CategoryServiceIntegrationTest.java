@@ -493,7 +493,7 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void deletesCategoryAndItsTranslationsWithoutDeletingOtherCategories() {
+    void logicallyDeletesCategoryAndPreservesItsTranslations() {
         CategoryCreatedResponse toDelete = categoryService.create(
                 new CategoryRequest(validTranslations())
         );
@@ -511,23 +511,63 @@ class CategoryServiceIntegrationTest extends PostgresIntegrationTest {
         entityManager.clear();
 
         assertTrue(deleted);
-        assertFalse(categoryRepository.existsById(toDelete.categoryId()));
 
-        assertTrue(
-                translationRepository
-                        .findAllByIdCategoryId(toDelete.categoryId())
-                        .isEmpty()
+        // La catégorie reste en base avec sa date de suppression.
+        Category stored = categoryRepository.findById(toDelete.categoryId()).orElseThrow();
+
+        assertFalse(stored.isActive());
+        assertNotNull(stored.getDeletedAt());
+
+        // Toutes ses traductions restent présentes.
+        assertTranslation(toDelete.categoryId(), FRENCH_ID, "Plantes");
+        assertTranslation(toDelete.categoryId(), ENGLISH_ID, "Plants");
+        assertTranslation(toDelete.categoryId(), SPANISH_ID, "Plantas");
+        assertTranslation(toDelete.categoryId(), ITALIAN_ID, "Piante");
+
+        // Elle n'est plus consultable, même en incluant les inactives.
+        assertTrue(categoryService.findById(toDelete.categoryId(), "fr", false).isEmpty());
+
+        assertTrue(categoryService.findById(toDelete.categoryId(), "fr", true).isEmpty());
+
+        // Les listes ne retournent que l'autre catégorie.
+        List<CategoryResponse> storefront = categoryService.findAll("fr", false);
+        List<CategoryResponse> management = categoryService.findAll("fr", true);
+
+        assertEquals(1, storefront.size());
+        assertEquals(toKeep.categoryId(), storefront.get(0).categoryId());
+
+        assertEquals(1, management.size());
+        assertEquals(toKeep.categoryId(), management.get(0).categoryId());
+
+        Category kept = categoryRepository.findById(
+                toKeep.categoryId()
+        ).orElseThrow();
+
+        assertTrue(kept.isActive());
+        assertNull(kept.getDeletedAt());
+    }
+
+    @Test
+    void refusesChangesToDeletedCategory() {
+        CategoryCreatedResponse created = categoryService.create(
+                new CategoryRequest(validTranslations())
         );
 
-        // L'autre catégorie et toutes ses traductions sont conservées.
-        assertTrue(categoryRepository.existsById(toKeep.categoryId()));
+        categoryService.delete(created.categoryId());
 
-        assertEquals(4, translationRepository.findAllByIdCategoryId(toKeep.categoryId()).size());
+        entityManager.flush();
+        entityManager.clear();
 
-        assertTranslation(toKeep.categoryId(), FRENCH_ID, "Plantes");
-        assertTranslation(toKeep.categoryId(), ENGLISH_ID, "Plants");
-        assertTranslation(toKeep.categoryId(), SPANISH_ID, "Plantas");
-        assertTranslation(toKeep.categoryId(), ITALIAN_ID, "Piante");
+        // Aucune réactivation ni correction après suppression.
+        assertFalse(categoryService.setActive(created.categoryId(), true));
+
+        assertTrue(categoryService.updateTranslation(
+                created.categoryId(),
+                new CategoryTranslationRequest(FRENCH_ID, "Nouveau nom")
+        ).isEmpty());
+
+        // Une deuxième suppression ne retrouve plus de catégorie disponible.
+        assertFalse(categoryService.delete(created.categoryId()));
     }
 
     @Test

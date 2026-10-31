@@ -1,7 +1,6 @@
 package fr.flowershop.productservice.services;
 
 import fr.flowershop.productservice.dto.CategoryRequest;
-import fr.flowershop.productservice.dto.CategoryResponse;
 import fr.flowershop.productservice.dto.CategoryTranslationRequest;
 import fr.flowershop.productservice.models.Category;
 import fr.flowershop.productservice.models.CategoryTranslation;
@@ -23,6 +22,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.Optional;
 import java.util.ArrayList;
+import java.time.Instant;
 
 @Service
 public class CategoryService {
@@ -93,7 +93,7 @@ public class CategoryService {
 
     @Transactional(readOnly = true)
     public Optional<CategoryResponse> findById(UUID categoryId, String languageCode, boolean includeInactive) {
-        Optional<Category> result = categoryRepository.findById(categoryId);
+        Optional<Category> result = categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
 
         if (result.isEmpty()) {
             return Optional.empty();
@@ -142,9 +142,9 @@ public class CategoryService {
         List<Category> categories;
 
         if (includeInactive) {
-            categories = categoryRepository.findAllByOrderByCategoryIdAsc();
+            categories = categoryRepository.findAllByDeletedAtIsNullOrderByCategoryIdAsc();
         } else {
-            categories = categoryRepository.findAllByActiveTrueOrderByCategoryIdAsc();
+            categories = categoryRepository.findAllByActiveTrueAndDeletedAtIsNullOrderByCategoryIdAsc();
         }
 
         // Charge les noms de la langue demandée.
@@ -186,7 +186,7 @@ public class CategoryService {
 
     @Transactional
     public Optional<CategoryResponse> updateTranslation(UUID categoryId, CategoryTranslationRequest request) {
-        Optional<Category> result = categoryRepository.findById(categoryId);
+        Optional<Category> result = categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
 
         if (result.isEmpty()) {
             return Optional.empty();
@@ -220,7 +220,7 @@ public class CategoryService {
 
     @Transactional
     public boolean setActive(UUID categoryId, boolean active) {
-        Optional<Category> result = categoryRepository.findById(categoryId);
+        Optional<Category> result = categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
 
         if (result.isEmpty()) {
             return false;
@@ -232,20 +232,23 @@ public class CategoryService {
         return true;
     }
 
+    // Retire la catégorie du catalogue sans effacer ses données.
     @Transactional
     public boolean delete(UUID categoryId) {
-        Optional<Category> result = categoryRepository.findById(categoryId);
+        Optional<Category> result =
+                categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
 
         if (result.isEmpty()) {
             return false;
         }
 
-        // Supprime les traductions avant la catégorie qu'elles référencent.
-        translationRepository.deleteAllByIdCategoryId(categoryId);
-        translationRepository.flush();
+        Category category = result.get();
 
-        categoryRepository.delete(result.get());
+        category.setActive(false);
+        category.setDeletedAt(Instant.now());
 
+        // La catégorie et ses traductions restent en base.
+        // JPA enregistre ces modifications à la validation de la transaction.
         return true;
     }
 }

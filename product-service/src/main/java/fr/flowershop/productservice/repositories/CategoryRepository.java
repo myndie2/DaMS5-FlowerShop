@@ -4,13 +4,17 @@ import fr.flowershop.productservice.models.Category;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface CategoryRepository extends JpaRepository<Category, UUID> {
 
-    // Toutes les catégories, pour leur gestion.
-    List<Category> findAllByOrderByCategoryIdAsc();
+    // Recherche une catégorie non supprimée, active ou inactive.
+    Optional<Category> findByCategoryIdAndDeletedAtIsNull(UUID categoryId);
 
-    // Uniquement les catégories actives, pour la boutique.
-    List<Category> findAllByActiveTrueOrderByCategoryIdAsc();
+    // Liste de gestion : catégories non supprimées, actives ou inactives.
+    List<Category> findAllByDeletedAtIsNullOrderByCategoryIdAsc();
+
+    // Liste boutique : catégories actives et non supprimées.
+    List<Category> findAllByActiveTrueAndDeletedAtIsNullOrderByCategoryIdAsc();
 }
