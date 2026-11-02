@@ -1,0 +1,90 @@
+spring:
+  config:
+    import: classpath:routes/routes.yml
+  application:
+    name: api-gateway
+  profiles:
+    default: local
+  main:
+    web-application-type: reactive
+  reactor:
+    context-propagation: auto
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+        request.timeout.ms: 10000
+        delivery.timeout.ms: 30000
+  cloud:
+    gateway:
+      server:
+        webflux:
+          metrics:
+            enabled: false
+          discovery:
+            locator:
+              enabled: false
+
+server:
+  shutdown: graceful
+
+management:
+  # Jaeger recoit les traces uniquement ; les logs utilisent Kafka et les metriques Prometheus.
+  logging:
+    export:
+      otlp:
+        enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:9090}
+    address: 127.0.0.1
+  tracing:
+    export:
+      otlp:
+        enabled: ${TRACING_EXPORT_ENABLED:false}
+    propagation:
+      type: w3c
+    sampling:
+      probability: 0.1
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+        add-additional-paths: true
+    gateway:
+      access: none
+
+flowershop:
+  logs:
+    enabled: ${FLOWERSHOP_LOGS_ENABLED:false}
+    environment: ${APP_ENVIRONMENT:dev}
+    topic: logs
+    queue-capacity: 1000
+    batch-size: 50
+    send-interval: 2s
+
+logging:
+  level:
+    # Le logger par defaut inclut l'URL brute dans les erreurs 500.
+    # GatewayAccessFilter conserve route, statut, type d'erreur et correlation.
+    org.springframework.boot.webflux.autoconfigure.error.AbstractErrorWebExceptionHandler: "OFF"
+    org.springframework.web.HttpLogging: "OFF"
+  structured:
+    format:
+      console: ecs
