@@ -46,6 +46,9 @@ dependencies {
 	// Correctif Kafka sous Java 21 : identique à log-service.
 	implementation 'at.yawk.lz4:lz4-java:1.11.4'
 
+	// Correctif de sécurité Snappy utilisé par le client Kafka.
+	implementation 'org.xerial.snappy:snappy-java:1.1.10.9'
+
 	// Bibliothèque interne de logs techniques (résolution via includeBuild).
 	implementation 'fr.flowershop:log-client:0.0.1-SNAPSHOT'
 
