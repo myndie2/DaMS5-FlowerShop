@@ -3,21 +3,21 @@
 ## Périmètre et état
 
 Cette première partie permet de relier les logs d'une requête et de consulter les
-métriques de la Gateway sans attendre Keycloak ou un collecteur de traces.
+métriques de la Gateway sans attendre Keycloak. Jaeger est retenu pour la collecte des traces ;
+le [guide Jaeger](jaeger.md) décrit la démonstration locale et la configuration OTLP.
 
 | Élément | Disponible dans ce changement | Reste à faire |
 | --- | --- | --- |
 | Corrélation HTTP | Création/reprise du contexte W3C et propagation vers un serveur de test | Instrumenter chaque service réel pour poursuivre la chaîne |
 | Logs | Console JSON et intégration de la bibliothèque commune `log-client`, vérifiée avec Kafka simulé | Activer et vérifier la livraison au LogService lors du déploiement |
 | Métriques | Endpoint Prometheus privé et compteur/durée par route | Configurer une collecte protégée et le tableau de bord du cluster |
-| Traces distribuées | Micrometer Tracing / OpenTelemetry produit les identifiants et spans | Choisir un collecteur, exporter les spans et vérifier leur consultation |
+| Traces distribuées | Export OTLP vers Jaeger, démonstration locale Gateway → service simulé | Déployer Jaeger et instrumenter les microservices réels |
 
-**Aucun collecteur Tempo/Jaeger, endpoint OTLP ou exportateur de spans n'est configuré.**
-Un `trace_id` dans un log permet de retrouver des événements liés ; il ne constitue
-pas à lui seul une trace distribuée consultable avec une chronologie des appels.
-Le ticket initial ne doit donc pas être déclaré entièrement terminé : conserver
-la collecte des traces comme travail restant, ou convenir avec l'équipe d'un ticket
-séparé. Cette préparation n'affirme pas que le professeur a imposé un outil particulier.
+**Jaeger est choisi.** L'export reste désactivé en lancement ordinaire ; le profil
+additionnel `jaeger` l'active. Il utilise OTLP/HTTP et une file d'export bornée.
+Un `trace_id` dans les logs et une trace stockée dans Jaeger sont deux choses distinctes :
+les services doivent transmettre leurs spans au collecteur pour apparaître dans sa chronologie.
+La démonstration locale ne prouve pas encore le déploiement complet dans Kubernetes.
 
 ## Convention commune de corrélation
 
@@ -88,8 +88,9 @@ prévoit 1 000 événements, des lots de 50 et un intervalle de 2 secondes.
 Si la file est pleine ou l'envoi échoue, la bibliothèque peut **perdre des logs**
 et écrit un diagnostic sur la console. La file est en mémoire et n'est pas durable ;
 il ne s'agit pas d'un journal d'audit garanti. Les demandes métier continuent.
-Les délais du producteur Kafka sont bornés. Une panne du futur collecteur de traces
-reste à tester lorsqu'un exportateur aura effectivement été ajouté.
+Les délais du producteur Kafka sont bornés. Un test OTLP vérifie aussi que les requêtes métier continuent lorsque le collecteur
+de traces renvoie une erreur. L'export des traces est asynchrone, avec des délais
+et une file bornés ; des spans peuvent être perdus pendant une panne.
 
 L'envoi Kafka est désactivé par défaut pour permettre le développement autonome.
 Pour un environnement où Kafka est accessible :
@@ -192,10 +193,11 @@ Avant de fermer le périmètre complet du ticket 38 :
 1. Faire relire la convention W3C/MDC par la responsable de `log-client` et les services.
 2. Déployer la Gateway, activer Kafka et vérifier un log réellement reçu et stocké.
 3. Configurer la collecte privée des métriques et vérifier leur affichage dans Grafana.
-4. Décider si la collecte de traces distribuées fait partie de cette livraison, puis
-   choisir le collecteur, son endpoint, son protocole et ses règles d'accès/rétention.
-5. Ajouter l'exportateur adapté, vérifier une trace de bout en bout et simuler une
-   panne du collecteur. Préserver la disponibilité métier et l'absence de données sensibles.
+4. Déployer Jaeger avec un accès interne OTLP et une consultation protégée de son interface.
+   Choisir la rétention et le stockage adaptés au cluster ; le mode local utilise la mémoire.
+5. Instrumenter les microservices réels et vérifier une trace complète dans le cluster.
+   Les tests locaux couvrent l'export et la panne du collecteur ; conserver ces contrôles
+   lors de l'intégration réelle.
 
 ## Références
 

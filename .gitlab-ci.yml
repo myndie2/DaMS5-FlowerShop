@@ -27,7 +27,8 @@ validate_yaml:
       from pathlib import Path
       import yaml
 
-      for path in [Path(".gitlab-ci.yml"), *Path("k8s").glob("*.yaml"),
+      for path in [Path(".gitlab-ci.yml"), Path("api-gateway/compose.jaeger.yml"),
+                   *Path("k8s").glob("*.yaml"),
                    *Path("api-gateway/src/main/resources").rglob("*.yml"),
                    *Path("api-gateway/src/test/resources").rglob("*.yml")]:
           documents = list(yaml.safe_load_all(path.read_text()))

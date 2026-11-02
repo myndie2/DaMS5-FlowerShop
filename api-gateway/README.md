@@ -6,7 +6,8 @@ Le ticket 23 prépare le démarrage, les profils et les contrôles de santé. Le
 ajoute les [conventions de routage et le guide de contribution](docs/routing.md), une
 [fiche de route à compléter](docs/route-template.md) et une démonstration dans les tests.
 Le ticket 38 ajoute la [corrélation, les logs et les métriques](docs/observability.md).
-La collecte et la visualisation des traces distribuées restent à décider avec l'équipe.
+La collecte et la visualisation des traces utilisent désormais [Jaeger](docs/jaeger.md),
+vérifiable localement avec un service simulé. Le déploiement de Jaeger dans le cluster reste à réaliser.
 Les routes métier, la sécurité JWT/Keycloak, l'image et le déploiement restent à intégrer.
 
 ## Prérequis
@@ -43,6 +44,22 @@ Chaque réponse doit contenir `"status":"UP"`. Arrêter avec Ctrl+C.
 Pour changer de port : `SERVER_PORT=8086 sh ./gradlew bootRun`.
 Une réponse 404 sur `/` ou `/api/products` est attendue à ce stade : aucune route métier
 n'est configurée.
+
+## Voir une trace dans Jaeger
+
+Démarrer Docker/OrbStack, puis depuis `api-gateway/` :
+
+```sh
+docker compose -f compose.jaeger.yml up -d
+sh ./gradlew jaegerDemo
+```
+
+Arrêter d'abord une éventuelle Gateway déjà lancée sur les ports 8085/9090.
+Ouvrir `http://localhost:8085/api/v1/demo/messages/42`, puis
+`http://localhost:16686` et rechercher le service `api-gateway`.
+La tâche démarre un service simulé instrumenté en plus de la Gateway ; elle est
+réservée au développement. Voir le [guide Jaeger](docs/jaeger.md) pour les détails,
+l'arrêt et la configuration des services réels.
 
 ## Vérifier et construire
 
