@@ -4,6 +4,8 @@ import fr.flowershop.productservice.dto.ProductCreatedResponse;
 import fr.flowershop.productservice.dto.ProductRequest;
 import fr.flowershop.productservice.dto.ProductTranslationRequest;
 import fr.flowershop.productservice.dto.ProductResponse;
+import fr.flowershop.productservice.dto.ProductCategoriesUpdateRequest;
+import fr.flowershop.productservice.dto.ProductVatUpdateRequest;
 import fr.flowershop.productservice.models.Language;
 import fr.flowershop.productservice.models.Product;
 import fr.flowershop.productservice.models.ProductCategory;
@@ -311,5 +313,66 @@ public class ProductService {
         translation.setDescription(request.description());
 
         return findById(productId, language.getCode(), true);
+    }
+
+    // Modifie la TVA d'un produit non supprimé.
+    @Transactional
+    public boolean updateVat(UUID productId, ProductVatUpdateRequest request) {
+        Optional<Product> result =
+                productRepository.findByProductIdAndDeletedAtIsNull(productId);
+
+        if (result.isEmpty()) {
+            return false;
+        }
+
+        if (!vatRepository.existsById(request.vatId())) {
+            throw new IllegalArgumentException("Unknown VAT rate");
+        }
+
+        result.get().setVatId(request.vatId());
+
+        return true;
+    }
+
+    // Remplace les catégories
+    @Transactional
+    public boolean updateCategories(
+            UUID productId,
+            ProductCategoriesUpdateRequest request
+    ) {
+        if (productRepository
+                .findByProductIdAndDeletedAtIsNull(productId).isEmpty()) {
+            return false;
+        }
+
+        Set<UUID> categoryIds = new HashSet<>();
+
+        // Vérifie toutes les références avant de modifier les associations.
+        for (UUID categoryId : request.categoryIds()) {
+            if (!categoryIds.add(categoryId)) {
+                throw new IllegalArgumentException(
+                        "A category cannot appear more than once"
+                );
+            }
+
+            categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Unknown or deleted category"
+                    ));
+        }
+
+        productCategoryRepository.deleteAllByIdProductId(productId);
+        productCategoryRepository.flush();
+
+        for (UUID categoryId : categoryIds) {
+            ProductCategoryId id = new ProductCategoryId(
+                    productId,
+                    categoryId
+            );
+
+            productCategoryRepository.save(new ProductCategory(id));
+        }
+
+        return true;
     }
 }

@@ -4,6 +4,8 @@ import fr.flowershop.productservice.dto.ProductCreatedResponse;
 import fr.flowershop.productservice.dto.ProductRequest;
 import fr.flowershop.productservice.dto.ProductTranslationRequest;
 import fr.flowershop.productservice.dto.ProductResponse;
+import fr.flowershop.productservice.dto.ProductCategoriesUpdateRequest;
+import fr.flowershop.productservice.dto.ProductVatUpdateRequest;
 import fr.flowershop.productservice.models.Category;
 import fr.flowershop.productservice.models.Product;
 import fr.flowershop.productservice.models.ProductTranslation;
@@ -809,6 +811,258 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
                                 ITALIAN_ID, "Candela", null
                         )
                 )
+        );
+    }
+
+    @Test
+    void updatesVatWithoutChangingCategoriesOrTranslations() {
+        Category category = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(category.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        UUID newVatId = UUID.randomUUID();
+
+        vatRepository.saveAndFlush(new Vat(
+                newVatId,
+                "TVA réduite",
+                new BigDecimal("5.50"),
+                "FR"
+        ));
+
+        assertTrue(productService.updateVat(
+                created.productId(),
+                new ProductVatUpdateRequest(newVatId)
+        ));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        ProductResponse response = productService.findById(
+                created.productId(), "fr", true
+        ).orElseThrow();
+
+        assertEquals(newVatId, response.vatId());
+        assertEquals(List.of(category.getCategoryId()), response.categoryIds());
+        assertFalse(response.active());
+
+        assertTranslation(created.productId(), FRENCH_ID, "Bougie", "Cire végétale");
+        assertTranslation(created.productId(), ENGLISH_ID, "Candle", "Plant-based wax");
+    }
+
+    @Test
+    void rejectsUnknownVatWithoutChangingProduct() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.updateVat(
+                        created.productId(),
+                        new ProductVatUpdateRequest(UUID.randomUUID())
+                )
+        );
+
+        assertEquals(
+                vatId,
+                productRepository.findById(created.productId())
+                        .orElseThrow().getVatId()
+        );
+    }
+
+    @Test
+    void replacesCategoriesWithoutChangingVatOrTranslations() {
+        Category removed = createCategory();
+        Category kept = createCategory();
+        Category added = createCategory();
+
+        // Une catégorie désactivée reste associable.
+        added.setActive(false);
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(removed.getCategoryId(), kept.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(productService.updateCategories(
+                created.productId(),
+                new ProductCategoriesUpdateRequest(
+                        List.of(kept.getCategoryId(), added.getCategoryId())
+                )
+        ));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        ProductResponse response = productService.findById(
+                created.productId(), "fr", true
+        ).orElseThrow();
+
+        assertEquals(
+                Set.of(kept.getCategoryId(), added.getCategoryId()),
+                new HashSet<>(response.categoryIds())
+        );
+
+        assertEquals(2, response.categoryIds().size());
+        assertEquals(vatId, response.vatId());
+        assertFalse(response.active());
+
+        assertTranslation(created.productId(), FRENCH_ID, "Bougie", "Cire végétale");
+        assertTranslation(created.productId(), ENGLISH_ID, "Candle", "Plant-based wax");
+
+        // Retirer une association ne supprime pas la catégorie.
+        assertTrue(categoryRepository.existsById(removed.getCategoryId()));
+    }
+
+    @Test
+    void removesAllCategoriesWithoutDeletingProduct() {
+        Category category = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(category.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        assertTrue(productService.updateCategories(
+                created.productId(),
+                new ProductCategoriesUpdateRequest(List.of())
+        ));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        ProductResponse response = productService.findById(
+                created.productId(), "fr", true
+        ).orElseThrow();
+
+        assertTrue(response.categoryIds().isEmpty());
+        assertEquals(vatId, response.vatId());
+        assertTrue(categoryRepository.existsById(category.getCategoryId()));
+    }
+
+    @Test
+    void rejectsUnknownCategoryWithoutRemovingExistingAssociation() {
+        assertCategoryUpdateRejected(List.of(UUID.randomUUID()));
+    }
+
+    @Test
+    void rejectsDuplicateCategoriesWithoutRemovingExistingAssociation() {
+        Category category = createCategory();
+
+        assertCategoryUpdateRejected(
+                List.of(category.getCategoryId(), category.getCategoryId())
+        );
+    }
+
+    @Test
+    void rejectsDeletedCategoryWithoutRemovingExistingAssociation() {
+        Category category = createCategory();
+        category.setActive(false);
+        category.setDeletedAt(Instant.now());
+
+        entityManager.flush();
+
+        assertCategoryUpdateRejected(List.of(category.getCategoryId()));
+    }
+
+    @Test
+    void returnsFalseWhenUpdatingUnknownProductReferences() {
+        UUID unknownId = UUID.randomUUID();
+
+        assertFalse(productService.updateVat(
+                unknownId,
+                new ProductVatUpdateRequest(vatId)
+        ));
+
+        assertFalse(productService.updateCategories(
+                unknownId,
+                new ProductCategoriesUpdateRequest(List.of())
+        ));
+    }
+
+    @Test
+    void refusesReferenceUpdatesForDeletedProduct() {
+        Category category = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(category.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        Product product = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        product.setDeletedAt(Instant.now());
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertFalse(productService.updateVat(
+                created.productId(),
+                new ProductVatUpdateRequest(vatId)
+        ));
+
+        assertFalse(productService.updateCategories(
+                created.productId(),
+                new ProductCategoriesUpdateRequest(List.of())
+        ));
+
+        assertEquals(
+                1,
+                productCategoryRepository
+                        .findAllByIdProductId(created.productId()).size()
+        );
+    }
+
+    // Une demande invalide doit conserver les associations existantes.
+    private void assertCategoryUpdateRejected(List<UUID> requestedCategoryIds) {
+        Category original = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(original.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.updateCategories(
+                        created.productId(),
+                        new ProductCategoriesUpdateRequest(requestedCategoryIds)
+                )
+        );
+
+        var associations = productCategoryRepository
+                .findAllByIdProductId(created.productId());
+
+        assertEquals(1, associations.size());
+        assertEquals(
+                original.getCategoryId(),
+                associations.get(0).getId().getCategoryId()
         );
     }
 }
