@@ -89,6 +89,8 @@ spec:
                 secretKeyRef:
                   name: flowershop-config-access
                   key: password
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: flowershop-kafka:9092
           volumeMounts:
             - name: ssh-home
               mountPath: /config-home

@@ -466,30 +466,16 @@ deploy_log_service:
       fi
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        get secret gitlab-com-registry flowershop-logstore -o name
+        get secret gitlab-com-registry flowershop-logstore flowershop-config-access -o name
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply --dry-run=server -f k8s/logstore.yaml -f k8s/kafka.yaml
+        apply --dry-run=server -f k8s/logstore.yaml
 
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply -f k8s/logstore.yaml -f k8s/kafka.yaml
-    - |
+        apply -f k8s/logstore.yaml
+
       kubectl -n "$KUBE_NAMESPACE" rollout status \
         deployment/flowershop-logstore --timeout=300s
-
-      kubectl -n "$KUBE_NAMESPACE" rollout status \
-        deployment/flowershop-kafka --timeout=300s
-    - |
-      for topic in logs logs-dlt; do
-        kubectl -n "$KUBE_NAMESPACE" exec deployment/flowershop-kafka -- \
-          /opt/kafka/bin/kafka-topics.sh \
-          --bootstrap-server flowershop-kafka:9092 \
-          --create \
-          --if-not-exists \
-          --topic "$topic" \
-          --partitions 1 \
-          --replication-factor 1
-      done
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
         apply --dry-run=server -f /tmp/log-service-rendered.yaml
@@ -943,10 +929,49 @@ publish_config_server_image:
       - config-server-image-digest.txt
     expire_in: 30 days
 
+deploy_kafka:
+  stage: deploy
+  dependencies: []
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script: *kubectl_setup
+  script:
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply --dry-run=server -f k8s/kafka.yaml
+
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply -f k8s/kafka.yaml
+
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        deployment/flowershop-kafka --timeout=300s
+    - |
+      for topic in logs logs-dlt flowershop-config-bus; do
+        kubectl -n "$KUBE_NAMESPACE" exec deployment/flowershop-kafka -- \
+          /opt/kafka/bin/kafka-topics.sh \
+          --bootstrap-server flowershop-kafka:9092 \
+          --create \
+          --if-not-exists \
+          --topic "$topic" \
+          --partitions 1 \
+          --replication-factor 1
+      done
+
 deploy_config_server:
   stage: deploy
-  dependencies:
-    - publish_config_server_image
+  needs:
+    - job: publish_config_server_image
+      artifacts: true
+    - job: deploy_kafka
+      artifacts: false
   image: alpine:3.22.1
   resource_group: production
   timeout: 20m
