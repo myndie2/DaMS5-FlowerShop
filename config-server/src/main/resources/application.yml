@@ -15,12 +15,19 @@ spring:
         git:
           uri: ${CONFIG_GIT_URI}
           default-label: main
+    bus:
+      destination: flowershop-config-bus
+    stream:
+      kafka:
+        binder:
+          brokers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+          auto-create-topics: false
 
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,busrefresh
   endpoint:
     health:
       probes:

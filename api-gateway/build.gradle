@@ -41,6 +41,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-micrometer-metrics-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     implementation 'org.springframework.cloud:spring-cloud-starter-config'
+    implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
 }
 
 checkstyle {
@@ -58,6 +59,7 @@ tasks.named('test') {
 
     // Les tests ne dépendent pas d'un Config Server externe.
     systemProperty 'spring.cloud.config.enabled', 'false'
+    systemProperty 'spring.cloud.bus.enabled', 'false'
 }
 
 tasks.named('bootJar') {

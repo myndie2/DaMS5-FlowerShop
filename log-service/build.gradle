@@ -42,6 +42,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 	implementation 'org.springframework.cloud:spring-cloud-starter-config'
+	implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
 }
 
 tasks.named('test') {
@@ -50,6 +51,7 @@ tasks.named('test') {
 	// Les tests fonctionnent sans serveur de configuration.
 	systemProperty 'spring.profiles.active', 'test'
 	systemProperty 'spring.cloud.config.enabled', 'false'
+	systemProperty 'spring.cloud.bus.enabled', 'false'
 }
 
 // Nom stable pour le transfert du JAR entre les jobs CI.

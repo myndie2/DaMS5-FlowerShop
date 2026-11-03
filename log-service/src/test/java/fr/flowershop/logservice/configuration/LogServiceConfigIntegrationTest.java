@@ -1,4 +1,4 @@
-package fr.flowershop.logservice;
+package fr.flowershop.logservice.configuration;
 
 import fr.flowershop.logservice.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;

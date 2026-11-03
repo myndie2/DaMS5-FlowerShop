@@ -65,6 +65,7 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
 	implementation 'org.springframework.cloud:spring-cloud-starter-config'
+	implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
 }
 
 tasks.named('test') {
@@ -73,6 +74,7 @@ tasks.named('test') {
 	// Les tests restent indépendants de Config Server.
 	systemProperty 'spring.profiles.active', 'test'
 	systemProperty 'spring.cloud.config.enabled', 'false'
+	systemProperty 'spring.cloud.bus.enabled', 'false'
 }
 
 // Nom stable pour le transfert du JAR entre les jobs CI.

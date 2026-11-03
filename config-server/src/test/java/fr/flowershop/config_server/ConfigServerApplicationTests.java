@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -43,5 +44,20 @@ class ConfigServerApplicationTests {
 	@Test
 	void allowsLivenessProbeWithoutAuthentication() throws Exception {
 		mockMvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
+	}
+
+	// Une demande de rechargement anonyme doit être refusée.
+	@Test
+	void rejectsBusRefreshWithoutAuthentication() throws Exception {
+		mockMvc.perform(post("/actuator/busrefresh"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	// Un mot de passe incorrect ne permet pas de lire la configuration.
+	@Test
+	void rejectsConfigurationRequestWithInvalidPassword() throws Exception {
+		mockMvc.perform(get("/log-service/default")
+						.with(httpBasic("config-test", "incorrect-password")))
+				.andExpect(status().isUnauthorized());
 	}
 }

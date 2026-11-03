@@ -17,15 +17,22 @@ public class ConfigServerApplication {
 		SpringApplication.run(ConfigServerApplication.class, args);
 	}
 
-	// Autorise les sondes et protège la lecture de la configuration.
+	// Autorise les sondes et protège la configuration et son rechargement.
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		return http
+				.csrf(csrf -> csrf
+						.ignoringRequestMatchers("/actuator/busrefresh")
+				)
 				.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers(
 								"/actuator/health",
 								"/actuator/health/**"
 						).permitAll()
+						.requestMatchers(
+								HttpMethod.POST,
+								"/actuator/busrefresh"
+						).authenticated()
 						.requestMatchers(
 								HttpMethod.GET,
 								"/{application}/{profile}",
