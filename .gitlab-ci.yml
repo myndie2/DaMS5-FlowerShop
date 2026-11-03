@@ -749,3 +749,178 @@ build_api_gateway:
     paths:
       - api-gateway/build/libs/app.jar
     expire_in: 7 days
+
+validate_promotion_service:
+  stage: validate
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-promotion-service"
+  script:
+    - cd promotion-service
+    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest
+  artifacts:
+    when: always
+    paths:
+      - promotion-service/build/reports/checkstyle/
+    expire_in: 7 days
+
+test_promotion_service:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  services:
+    - name: postgres:17.6
+      alias: postgres
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-promotion-service"
+    PROMOTIONSERVICE_TEST_DB: "gitlab"
+    POSTGRES_DB: "promotionservice_ci"
+    POSTGRES_USER: "promotionservice_ci"
+    POSTGRES_PASSWORD: "ci-only-disposable-database"
+  script:
+    - cd promotion-service
+    - sh ./gradlew --no-daemon --console=plain test bootJar
+  artifacts:
+    when: always
+    reports:
+      junit: promotion-service/build/test-results/test/TEST-*.xml
+    paths:
+      - promotion-service/build/reports/tests/test/
+      - promotion-service/build/libs/app.jar
+    expire_in: 7 days
+
+build_promotion_service_image:
+  stage: build
+  tags:
+    - buildah
+  image:
+    name: quay.io/buildah/stable:v1.41.5
+    entrypoint: [""]
+  timeout: 20m
+  dependencies:
+    - test_promotion_service
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_FORMAT: docker
+    BUILDAH_ISOLATION: chroot
+  script:
+    - test -s promotion-service/build/libs/app.jar
+    - |
+      test -n "${CI_REGISTRY:-}" && test -n "${CI_REGISTRY_IMAGE:-}"
+      test -n "${CI_REGISTRY_USER:-}" && test -n "${CI_REGISTRY_PASSWORD:-}"
+      umask 077
+      printf '%s' "$CI_REGISTRY_PASSWORD" |
+        buildah login --authfile /tmp/promotion-service-auth.json \
+          --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - |
+      CANDIDATE_IMAGE="${CI_REGISTRY_IMAGE}/ci/promotion-service:${CI_COMMIT_SHA}-${CI_JOB_ID}"
+      buildah build --isolation=chroot --platform=linux/amd64 --pull=always \
+        --format=docker --file promotion-service/Dockerfile --tag "$CANDIDATE_IMAGE" \
+        promotion-service
+      buildah push --authfile /tmp/promotion-service-auth.json \
+        --digestfile /tmp/promotion-service-source-digest.txt "$CANDIDATE_IMAGE" \
+        "docker://$CANDIDATE_IMAGE"
+      IMAGE_DIGEST="$(cat /tmp/promotion-service-source-digest.txt)"
+      printf '%s@%s\n' "${CI_REGISTRY_IMAGE}/ci/promotion-service" "$IMAGE_DIGEST" \
+        > promotion-service-source-image.txt
+  artifacts:
+    paths:
+      - promotion-service-source-image.txt
+    expire_in: 1 day
+
+scan_promotion_service_image:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.69.3
+    entrypoint: [""]
+  timeout: 20m
+  dependencies:
+    - build_promotion_service_image
+  script:
+    - |
+      test -s promotion-service-source-image.txt
+      IMAGE_REF="$(cat promotion-service-source-image.txt)"
+      test -n "${CI_REGISTRY_USER:-}" && test -n "${CI_REGISTRY_PASSWORD:-}"
+      export DOCKER_CONFIG="$(mktemp -d)"
+      AUTH="$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')"
+      printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$CI_REGISTRY" "$AUTH" > "$DOCKER_CONFIG/config.json"
+      trivy image --image-src remote --scanners vuln --severity HIGH,CRITICAL \
+        --exit-code 1 --timeout 10m --no-progress --format table \
+        --output trivy-promotion-service-report.txt "$IMAGE_REF"
+  artifacts:
+    when: always
+    paths:
+      - trivy-promotion-service-report.txt
+    expire_in: 7 days
+
+publish_promotion_service_image:
+  stage: publish
+  image: alpine:3.22.1
+  timeout: 20m
+  dependencies:
+    - build_promotion_service_image
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script:
+    - apk add --no-cache skopeo ca-certificates
+  script:
+    - |
+      test -s promotion-service-source-image.txt
+      IMAGE_REF="$(cat promotion-service-source-image.txt)"
+      test -n "${CI_REGISTRY_USER:-}" && test -n "${CI_REGISTRY_PASSWORD:-}"
+      test -n "${EXTERNAL_REGISTRY_USER:-}" && test -n "${EXTERNAL_REGISTRY_PASSWORD:-}"
+      umask 077
+      printf '%s' "$CI_REGISTRY_PASSWORD" | skopeo login \
+        --authfile /tmp/promotion-service-auth.json --username "$CI_REGISTRY_USER" \
+        --password-stdin "$CI_REGISTRY"
+      printf '%s' "$EXTERNAL_REGISTRY_PASSWORD" | skopeo login \
+        --authfile /tmp/promotion-service-auth.json --username "$EXTERNAL_REGISTRY_USER" \
+        --password-stdin "$EXTERNAL_REGISTRY"
+      skopeo copy --authfile /tmp/promotion-service-auth.json --preserve-digests \
+        --digestfile promotion-service-image-digest.txt "docker://${IMAGE_REF}" \
+        "docker://${EXTERNAL_REGISTRY_IMAGE}/promotion-service:${CI_COMMIT_SHA}"
+  artifacts:
+    paths:
+      - promotion-service-image-digest.txt
+    expire_in: 30 days
+
+deploy_promotion_service:
+  stage: deploy
+  image: alpine:3.22.1
+  timeout: 20m
+  dependencies:
+    - publish_promotion_service_image
+  resource_group: production
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+  before_script:
+    - apk add --no-cache curl ca-certificates
+    - curl --fail --location "https://dl.k8s.io/release/v1.36.4/bin/linux/amd64/kubectl" -o /usr/local/bin/kubectl
+    - chmod +x /usr/local/bin/kubectl
+    - test -n "${KUBECONFIG:-}" && test -f "$KUBECONFIG"
+  script:
+    - test -s promotion-service-image-digest.txt
+    - IMAGE_DIGEST="$(cat promotion-service-image-digest.txt)"
+    - printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'
+    - RENDER_DIR="$(mktemp -d)"
+    - cp k8s/promotion-service.yaml "$RENDER_DIR/"
+    - |
+      cat > "$RENDER_DIR/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+        - promotion-service.yaml
+      images:
+        - name: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service
+          newName: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service
+          digest: ${IMAGE_DIGEST}
+      EOF
+    - kubectl kustomize "$RENDER_DIR" > /tmp/promotion-service-rendered.yaml
+    - kubectl -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/promotion-service-rendered.yaml
+    - kubectl -n "$KUBE_NAMESPACE" apply -f /tmp/promotion-service-rendered.yaml
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-promotion-service --timeout=600s
