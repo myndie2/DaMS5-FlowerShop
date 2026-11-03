@@ -50,6 +50,8 @@ spec:
               value: flowershop-kafka:9092
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=60"
+            - name: SPRING_PROFILES_ACTIVE
+              value: kubernetes
             - name: CONFIG_SERVER_USERNAME
               valueFrom:
                 secretKeyRef:

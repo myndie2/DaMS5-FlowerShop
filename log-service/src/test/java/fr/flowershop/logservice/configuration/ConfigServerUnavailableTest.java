@@ -42,7 +42,7 @@ class ConfigServerUnavailableTest {
                     () -> new SpringApplicationBuilder(ConfigProbe.class)
                             .web(WebApplicationType.NONE)
                             .run(
-                                    "--spring.profiles.active=default",
+                                    "--spring.profiles.active=kubernetes",
                                     "--spring.cloud.config.enabled=true",
                                     "--CONFIG_SERVER_URL=" + serverUrl,
                                     "--CONFIG_SERVER_USERNAME=config-test",
