@@ -667,4 +667,148 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
                 () -> productService.findAll("it", true)
         );
     }
+
+    @Test
+    void updatesOneTranslationWithoutChangingOtherLanguages() {
+        Category category = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(category.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        ProductResponse response = productService.updateTranslation(
+                created.productId(),
+                new ProductTranslationRequest(
+                        ITALIAN_ID,
+                        "Candela profumata",
+                        "Cera vegetale profumata"
+                )
+        ).orElseThrow();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(created.productId(), response.productId());
+        assertEquals(ITALIAN_ID, response.languageId());
+        assertEquals("Candela profumata", response.name());
+        assertEquals("Cera vegetale profumata", response.description());
+
+        // La modification reste possible sur un produit inactif.
+        assertFalse(response.active());
+        assertEquals(vatId, response.vatId());
+        assertEquals(List.of(category.getCategoryId()), response.categoryIds());
+
+        assertTranslation(created.productId(), FRENCH_ID, "Bougie", "Cire végétale");
+        assertTranslation(created.productId(), ENGLISH_ID, "Candle", "Plant-based wax");
+        assertTranslation(created.productId(), SPANISH_ID, "Vela", "Cera vegetal");
+        assertTranslation(
+                created.productId(),
+                ITALIAN_ID,
+                "Candela profumata",
+                "Cera vegetale profumata"
+        );
+
+        Long translationCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM product_translations WHERE product_id = ?",
+                Long.class,
+                created.productId()
+        );
+
+        assertEquals(4L, translationCount.longValue());
+    }
+
+    @Test
+    void removesDescriptionWhenNullIsProvided() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        ProductResponse response = productService.updateTranslation(
+                created.productId(),
+                new ProductTranslationRequest(FRENCH_ID, "Bougie", null)
+        ).orElseThrow();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNull(response.description());
+        assertTranslation(created.productId(), FRENCH_ID, "Bougie", null);
+        assertTranslation(created.productId(), ENGLISH_ID, "Candle", "Plant-based wax");
+    }
+
+    @Test
+    void returnsEmptyWhenUpdatingUnknownProduct() {
+        assertTrue(productService.updateTranslation(
+                UUID.randomUUID(),
+                new ProductTranslationRequest(FRENCH_ID, "Bougie", null)
+        ).isEmpty());
+    }
+
+    @Test
+    void refusesTranslationUpdateForDeletedProduct() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        Product product = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        product.setDeletedAt(Instant.now());
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(productService.updateTranslation(
+                created.productId(),
+                new ProductTranslationRequest(FRENCH_ID, "Autre nom", null)
+        ).isEmpty());
+
+        assertTranslation(created.productId(), FRENCH_ID, "Bougie", "Cire végétale");
+    }
+
+    @Test
+    void rejectsUnknownLanguageWhenUpdatingProductTranslation() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.updateTranslation(
+                        created.productId(),
+                        new ProductTranslationRequest(
+                                UUID.randomUUID(), "Unknown", null
+                        )
+                )
+        );
+    }
+
+    @Test
+    void rejectsUpdateWhenRequiredProductTranslationIsMissing() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        translationRepository.deleteById(new ProductTranslationId(
+                created.productId(), ITALIAN_ID
+        ));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> productService.updateTranslation(
+                        created.productId(),
+                        new ProductTranslationRequest(
+                                ITALIAN_ID, "Candela", null
+                        )
+                )
+        );
+    }
 }

@@ -280,4 +280,36 @@ public class ProductService {
 
         return responses;
     }
+
+    // Modifie le nom et la description dans une seule langue.
+    @Transactional
+    public Optional<ProductResponse> updateTranslation(
+            UUID productId,
+            ProductTranslationRequest request
+    ) {
+        if (productRepository
+                .findByProductIdAndDeletedAtIsNull(productId).isEmpty()) {
+            return Optional.empty();
+        }
+
+        Language language = languageRepository.findById(request.languageId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unknown language"
+                ));
+
+        ProductTranslationId id = new ProductTranslationId(
+                productId,
+                request.languageId()
+        );
+
+        ProductTranslation translation = translationRepository.findById(id)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Required product translation is missing"
+                ));
+
+        translation.setName(request.name());
+        translation.setDescription(request.description());
+
+        return findById(productId, language.getCode(), true);
+    }
 }
