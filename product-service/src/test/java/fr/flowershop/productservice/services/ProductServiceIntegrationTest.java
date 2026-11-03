@@ -1065,4 +1065,100 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
                 associations.get(0).getId().getCategoryId()
         );
     }
+
+    @Test
+    void logicallyDeletesProductAndPreservesItsData() {
+        Category category = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(category.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        // Vérifie aussi qu'un produit actif devient inactif à la suppression.
+        Product product = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        product.setActive(true);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(productService.delete(created.productId()));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Product stored = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        assertFalse(stored.isActive());
+        assertNotNull(stored.getDeletedAt());
+        assertEquals(vatId, stored.getVatId());
+
+        // Les traductions restent disponibles en base.
+        assertTranslation(created.productId(), FRENCH_ID, "Bougie", "Cire végétale");
+        assertTranslation(created.productId(), ENGLISH_ID, "Candle", "Plant-based wax");
+        assertTranslation(created.productId(), SPANISH_ID, "Vela", "Cera vegetal");
+        assertTranslation(created.productId(), ITALIAN_ID, "Candela", "Cera vegetale");
+
+        // L'association historique à la catégorie est conservée.
+        var associations = productCategoryRepository
+                .findAllByIdProductId(created.productId());
+
+        assertEquals(1, associations.size());
+        assertEquals(
+                category.getCategoryId(),
+                associations.get(0).getId().getCategoryId()
+        );
+
+        // Le produit disparaît des consultations, même de gestion.
+        assertTrue(productService.findById(
+                created.productId(), "fr", false
+        ).isEmpty());
+
+        assertTrue(productService.findById(
+                created.productId(), "fr", true
+        ).isEmpty());
+
+        assertTrue(productService.findAll("fr", false).isEmpty());
+        assertTrue(productService.findAll("fr", true).isEmpty());
+    }
+
+    @Test
+    void doesNotDeleteProductTwiceOrChangeItsDeletionDate() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        assertTrue(productService.delete(created.productId()));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Instant deletedAt = productRepository.findById(
+                created.productId()
+        ).orElseThrow().getDeletedAt();
+
+        assertFalse(productService.delete(created.productId()));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(
+                deletedAt,
+                productRepository.findById(created.productId())
+                        .orElseThrow().getDeletedAt()
+        );
+    }
+
+    @Test
+    void returnsFalseWhenDeletingUnknownProduct() {
+        assertFalse(productService.delete(UUID.randomUUID()));
+    }
 }

@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Optional;
 import java.util.HashMap;
 import java.util.Map;
+import java.time.Instant;
 
 @Service
 public class ProductService {
@@ -372,6 +373,23 @@ public class ProductService {
 
             productCategoryRepository.save(new ProductCategory(id));
         }
+
+        return true;
+    }
+
+    // Retire le produit du catalogue en conservant ses données historiques.
+    @Transactional
+    public boolean delete(UUID productId) {
+        Optional<Product> result =
+                productRepository.findByProductIdAndDeletedAtIsNull(productId);
+
+        if (result.isEmpty()) {
+            return false;
+        }
+
+        Product product = result.get();
+        product.setActive(false);
+        product.setDeletedAt(Instant.now());
 
         return true;
     }
