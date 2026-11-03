@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest(properties = {
         "spring.cloud.config.enabled=true",
         "spring.config.import=configserver:${CONFIG_SERVER_URL}",
+        "spring.cloud.config.username=${CONFIG_SERVER_USERNAME}",
+        "spring.cloud.config.password=${CONFIG_SERVER_PASSWORD}",
         "spring.kafka.listener.auto-startup=false"
 })
 @EnabledIfEnvironmentVariable(named = "CONFIG_SERVER_URL", matches = ".+")

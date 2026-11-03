@@ -993,7 +993,7 @@ deploy_config_server:
       fi
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        get secret gitlab-com-registry flowershop-config-git -o name
+        get secret gitlab-com-registry flowershop-config-git flowershop-config-access -o name
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
         apply --dry-run=server -f /tmp/config-server-rendered.yaml

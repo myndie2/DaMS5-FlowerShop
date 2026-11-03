@@ -79,6 +79,16 @@ spec:
               value: /config-home
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=60 -Duser.home=/config-home"
+            - name: CONFIG_SERVER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: username
+            - name: CONFIG_SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: password
           volumeMounts:
             - name: ssh-home
               mountPath: /config-home
