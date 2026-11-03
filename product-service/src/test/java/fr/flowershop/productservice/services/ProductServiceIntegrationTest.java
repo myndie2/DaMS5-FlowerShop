@@ -532,4 +532,139 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
                 )
         );
     }
+
+    @Test
+    void listsActiveProductsInRequestedLanguageWithTheirCategories() {
+        Category category = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(category.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        Product product = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        product.setActive(true);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<ProductResponse> responses = productService.findAll("es", false);
+
+        assertEquals(1, responses.size());
+
+        ProductResponse response = responses.get(0);
+
+        assertEquals(created.productId(), response.productId());
+        assertEquals(vatId, response.vatId());
+        assertTrue(response.active());
+        assertEquals(SPANISH_ID, response.languageId());
+        assertEquals("Vela", response.name());
+        assertEquals("Cera vegetal", response.description());
+        assertEquals(List.of(category.getCategoryId()), response.categoryIds());
+    }
+
+    @Test
+    void listsInactiveProductsOnlyWhenRequested() {
+        ProductCreatedResponse active = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        ProductCreatedResponse inactive = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        Product product = productRepository.findById(
+                active.productId()
+        ).orElseThrow();
+
+        product.setActive(true);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<ProductResponse> storefront = productService.findAll("fr", false);
+
+        assertEquals(1, storefront.size());
+        assertEquals(active.productId(), storefront.get(0).productId());
+
+        List<ProductResponse> management = productService.findAll("fr", true);
+
+        assertEquals(2, management.size());
+
+        Set<UUID> returnedIds = new HashSet<>();
+
+        for (ProductResponse response : management) {
+            returnedIds.add(response.productId());
+
+            if (response.productId().equals(inactive.productId())) {
+                assertFalse(response.active());
+                assertTrue(response.categoryIds().isEmpty());
+            }
+        }
+
+        assertEquals(
+                Set.of(active.productId(), inactive.productId()),
+                returnedIds
+        );
+    }
+
+    @Test
+    void neverListsDeletedProducts() {
+        ProductCreatedResponse deleted = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        Product product = productRepository.findById(
+                deleted.productId()
+        ).orElseThrow();
+
+        product.setDeletedAt(Instant.now());
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(productService.findAll("fr", false).isEmpty());
+        assertTrue(productService.findAll("fr", true).isEmpty());
+
+        assertTrue(productRepository.existsById(deleted.productId()));
+    }
+
+    @Test
+    void returnsEmptyListWhenThereAreNoProducts() {
+        assertTrue(productService.findAll("fr", false).isEmpty());
+        assertTrue(productService.findAll("fr", true).isEmpty());
+    }
+
+    @Test
+    void rejectsUnsupportedLanguageWhenListingProducts() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.findAll("zz", false)
+        );
+    }
+
+    @Test
+    void rejectsMissingTranslationWhenListingProducts() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        translationRepository.deleteById(new ProductTranslationId(
+                created.productId(), ITALIAN_ID
+        ));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> productService.findAll("it", true)
+        );
+    }
 }

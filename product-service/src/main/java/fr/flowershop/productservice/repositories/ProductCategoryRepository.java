@@ -12,5 +12,7 @@ public interface ProductCategoryRepository
 
     List<ProductCategory> findAllByIdProductId(UUID productId);
 
+    List<ProductCategory> findAllByIdProductIdIn(List<UUID> productIds);
+
     void deleteAllByIdProductId(UUID productId);
 }
