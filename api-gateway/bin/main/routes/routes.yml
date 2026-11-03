@@ -1,8 +1,0 @@
-# Liste unique des routes metier. Voir docs/routing.md avant toute contribution.
-# Aucune route metier n'est ouverte tant que son contrat et son acces ne sont pas valides.
-spring:
-  cloud:
-    gateway:
-      server:
-        webflux:
-          routes: []
