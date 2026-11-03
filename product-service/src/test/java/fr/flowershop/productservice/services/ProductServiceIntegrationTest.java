@@ -75,6 +75,9 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private CategoryService categoryService;
+
     private UUID vatId;
 
     // Prépare une TVA existante pour chaque test.
@@ -1160,5 +1163,118 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
     @Test
     void returnsFalseWhenDeletingUnknownProduct() {
         assertFalse(productService.delete(UUID.randomUUID()));
+    }
+
+    @Test
+    void deletingCategoryDetachesOnlyNonDeletedProducts() {
+        Category removedCategory = createCategory();
+        Category keptCategory = createCategory();
+
+        List<UUID> categoryIds = List.of(
+                removedCategory.getCategoryId(),
+                keptCategory.getCategoryId()
+        );
+
+        ProductCreatedResponse active = productService.create(
+                new ProductRequest(vatId, categoryIds, validTranslations())
+        );
+
+        ProductCreatedResponse inactive = productService.create(
+                new ProductRequest(vatId, categoryIds, validTranslations())
+        );
+
+        ProductCreatedResponse deleted = productService.create(
+                new ProductRequest(vatId, categoryIds, validTranslations())
+        );
+
+        productRepository.findById(active.productId())
+                .orElseThrow().setActive(true);
+
+        productService.delete(deleted.productId());
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Instant productDeletedAt = productRepository.findById(
+                deleted.productId()
+        ).orElseThrow().getDeletedAt();
+
+        assertTrue(categoryService.delete(removedCategory.getCategoryId()));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        // Les produits non supprimés perdent uniquement cette catégorie.
+        ProductResponse activeResponse = productService.findById(
+                active.productId(), "fr", false
+        ).orElseThrow();
+
+        ProductResponse inactiveResponse = productService.findById(
+                inactive.productId(), "fr", true
+        ).orElseThrow();
+
+        assertEquals(
+                List.of(keptCategory.getCategoryId()),
+                activeResponse.categoryIds()
+        );
+
+        assertEquals(
+                List.of(keptCategory.getCategoryId()),
+                inactiveResponse.categoryIds()
+        );
+
+        // Leur état et leur TVA restent inchangés.
+        assertTrue(activeResponse.active());
+        assertFalse(inactiveResponse.active());
+        assertEquals(vatId, activeResponse.vatId());
+        assertEquals(vatId, inactiveResponse.vatId());
+
+        // Le produit supprimé conserve ses deux associations historiques.
+        Set<UUID> historicalCategoryIds = new HashSet<>();
+
+        for (var association : productCategoryRepository
+                .findAllByIdProductId(deleted.productId())) {
+            historicalCategoryIds.add(association.getId().getCategoryId());
+        }
+
+        assertEquals(
+                Set.of(
+                        removedCategory.getCategoryId(),
+                        keptCategory.getCategoryId()
+                ),
+                historicalCategoryIds
+        );
+
+        Product storedDeletedProduct = productRepository.findById(
+                deleted.productId()
+        ).orElseThrow();
+
+        assertEquals(productDeletedAt, storedDeletedProduct.getDeletedAt());
+
+        // La catégorie supprimée reste en base, inactive et datée.
+        Category storedCategory = categoryRepository.findById(
+                removedCategory.getCategoryId()
+        ).orElseThrow();
+
+        assertFalse(storedCategory.isActive());
+        assertNotNull(storedCategory.getDeletedAt());
+
+        // L'autre catégorie reste disponible.
+        Category kept = categoryRepository.findById(
+                keptCategory.getCategoryId()
+        ).orElseThrow();
+
+        assertTrue(kept.isActive());
+        assertNull(kept.getDeletedAt());
+
+        // Aucun produit ni ses traductions ne sont effacés.
+        for (UUID productId : List.of(
+                active.productId(),
+                inactive.productId(),
+                deleted.productId()
+        )) {
+            assertTrue(productRepository.existsById(productId));
+            assertTranslation(productId, FRENCH_ID, "Bougie", "Cire végétale");
+        }
     }
 }
