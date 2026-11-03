@@ -14,6 +14,7 @@ abstract class GatewayHealthContract {
     private Environment environment;
 
     private WebTestClient client;
+    private WebTestClient management;
 
     @BeforeEach
     void connectToRunningServer() {
@@ -21,11 +22,14 @@ abstract class GatewayHealthContract {
         client = WebTestClient.bindToServer()
                 .baseUrl("http://127.0.0.1:" + port)
                 .build();
+        management = WebTestClient.bindToServer()
+                .baseUrl("http://127.0.0.1:" + environment.getRequiredProperty("local.management.port"))
+                .build();
     }
 
     @Test
     void healthExposesOnlyStatus() {
-        client.get().uri("/actuator/health").exchange()
+        management.get().uri("/actuator/health").exchange()
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.status").isEqualTo("UP")
@@ -35,14 +39,20 @@ abstract class GatewayHealthContract {
 
     @Test
     void livenessIsUp() {
-        client.get().uri("/actuator/health/liveness").exchange()
+        client.get().uri("/livez").exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("UP")
+                .jsonPath("$.components").doesNotExist();
+        management.get().uri("/actuator/health/liveness").exchange()
                 .expectStatus().isOk()
                 .expectBody().jsonPath("$.status").isEqualTo("UP");
     }
 
     @Test
     void readinessIsUp() {
-        client.get().uri("/actuator/health/readiness").exchange()
+        client.get().uri("/readyz").exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("UP")
+                .jsonPath("$.components").doesNotExist();
+        management.get().uri("/actuator/health/readiness").exchange()
                 .expectStatus().isOk()
                 .expectBody().jsonPath("$.status").isEqualTo("UP");
     }
@@ -50,9 +60,12 @@ abstract class GatewayHealthContract {
     @Test
     void technicalEndpointsAreNotExposed() {
         for (String path : new String[] {
-                "/actuator", "/actuator/env", "/actuator/configprops",
-                "/actuator/gateway/routes", "/actuator/metrics", "/actuator/heapdump"}) {
+                "/actuator", "/actuator/health", "/actuator/env", "/actuator/configprops",
+                "/actuator/gateway/routes", "/actuator/metrics", "/actuator/heapdump", "/actuator/prometheus"}) {
             client.get().uri(path).exchange().expectStatus().isNotFound();
+        }
+        for (String path : new String[] {"/actuator/env", "/actuator/configprops", "/actuator/gateway/routes"}) {
+            management.get().uri(path).exchange().expectStatus().isNotFound();
         }
     }
 
