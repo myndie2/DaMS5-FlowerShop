@@ -1,0 +1,133 @@
+package fr.flowershop.productservice.services;
+
+import fr.flowershop.productservice.dto.ProductCreatedResponse;
+import fr.flowershop.productservice.dto.ProductRequest;
+import fr.flowershop.productservice.dto.ProductTranslationRequest;
+import fr.flowershop.productservice.models.Language;
+import fr.flowershop.productservice.models.Product;
+import fr.flowershop.productservice.models.ProductCategory;
+import fr.flowershop.productservice.models.ProductCategoryId;
+import fr.flowershop.productservice.models.ProductTranslation;
+import fr.flowershop.productservice.models.ProductTranslationId;
+import fr.flowershop.productservice.repositories.CategoryRepository;
+import fr.flowershop.productservice.repositories.LanguageRepository;
+import fr.flowershop.productservice.repositories.ProductCategoryRepository;
+import fr.flowershop.productservice.repositories.ProductRepository;
+import fr.flowershop.productservice.repositories.ProductTranslationRepository;
+import fr.flowershop.productservice.repositories.VatRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+@Service
+public class ProductService {
+
+    private final ProductRepository productRepository;
+    private final ProductTranslationRepository translationRepository;
+    private final ProductCategoryRepository productCategoryRepository;
+    private final CategoryRepository categoryRepository;
+    private final LanguageRepository languageRepository;
+    private final VatRepository vatRepository;
+
+    public ProductService(
+            ProductRepository productRepository,
+            ProductTranslationRepository translationRepository,
+            ProductCategoryRepository productCategoryRepository,
+            CategoryRepository categoryRepository,
+            LanguageRepository languageRepository,
+            VatRepository vatRepository
+    ) {
+        this.productRepository = productRepository;
+        this.translationRepository = translationRepository;
+        this.productCategoryRepository = productCategoryRepository;
+        this.categoryRepository = categoryRepository;
+        this.languageRepository = languageRepository;
+        this.vatRepository = vatRepository;
+    }
+
+    // Crée un produit inactif avec ses traductions et ses catégories.
+    @Transactional
+    public ProductCreatedResponse create(ProductRequest request) {
+        if (!vatRepository.existsById(request.vatId())) {
+            throw new IllegalArgumentException("Unknown VAT rate");
+        }
+
+        Set<UUID> categoryIds = new HashSet<>();
+
+        // Refuse les doublons et les catégories inconnues ou supprimées.
+        for (UUID categoryId : request.categoryIds()) {
+            if (!categoryIds.add(categoryId)) {
+                throw new IllegalArgumentException(
+                        "A category cannot appear more than once"
+                );
+            }
+
+            categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Unknown or deleted category"
+                    ));
+        }
+
+        List<Language> languages = languageRepository.findAllByOrderByCodeAsc();
+
+        if (languages.isEmpty()) {
+            throw new IllegalStateException("No languages configured");
+        }
+
+        Set<UUID> requiredLanguageIds = new HashSet<>();
+
+        // Toutes les langues du référentiel sont obligatoires.
+        for (Language language : languages) {
+            requiredLanguageIds.add(language.getLanguageId());
+        }
+
+        Set<UUID> providedLanguageIds = new HashSet<>();
+
+        // Refuse plusieurs traductions pour une même langue.
+        for (ProductTranslationRequest translation : request.translations()) {
+            if (!providedLanguageIds.add(translation.languageId())) {
+                throw new IllegalArgumentException(
+                        "A language cannot appear more than once"
+                );
+            }
+        }
+
+        // Refuse les langues manquantes et les langues inconnues.
+        if (!providedLanguageIds.equals(requiredLanguageIds)) {
+            throw new IllegalArgumentException(
+                    "Provide one translation for every available language"
+            );
+        }
+
+        Product product = new Product(UUID.randomUUID(), request.vatId());
+        productRepository.save(product);
+
+        for (ProductTranslationRequest translation : request.translations()) {
+            ProductTranslationId id = new ProductTranslationId(
+                    product.getProductId(),
+                    translation.languageId()
+            );
+
+            translationRepository.save(new ProductTranslation(
+                    id,
+                    translation.name(),
+                    translation.description()
+            ));
+        }
+
+        for (UUID categoryId : categoryIds) {
+            ProductCategoryId id = new ProductCategoryId(
+                    product.getProductId(),
+                    categoryId
+            );
+
+            productCategoryRepository.save(new ProductCategory(id));
+        }
+
+        return new ProductCreatedResponse(product.getProductId());
+    }
+}

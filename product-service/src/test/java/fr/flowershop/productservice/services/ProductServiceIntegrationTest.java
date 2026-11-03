@@ -1,0 +1,399 @@
+package fr.flowershop.productservice.services;
+
+import fr.flowershop.productservice.dto.ProductCreatedResponse;
+import fr.flowershop.productservice.dto.ProductRequest;
+import fr.flowershop.productservice.dto.ProductTranslationRequest;
+import fr.flowershop.productservice.models.Category;
+import fr.flowershop.productservice.models.Product;
+import fr.flowershop.productservice.models.ProductTranslation;
+import fr.flowershop.productservice.models.ProductTranslationId;
+import fr.flowershop.productservice.models.Vat;
+import fr.flowershop.productservice.repositories.CategoryRepository;
+import fr.flowershop.productservice.repositories.ProductCategoryRepository;
+import fr.flowershop.productservice.repositories.ProductRepository;
+import fr.flowershop.productservice.repositories.ProductTranslationRepository;
+import fr.flowershop.productservice.repositories.VatRepository;
+import fr.flowershop.productservice.support.PostgresIntegrationTest;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@Transactional
+class ProductServiceIntegrationTest extends PostgresIntegrationTest {
+
+    private static final UUID FRENCH_ID =
+            UUID.fromString("00000000-0000-4000-8000-000000000001");
+
+    private static final UUID ENGLISH_ID =
+            UUID.fromString("00000000-0000-4000-8000-000000000002");
+
+    private static final UUID SPANISH_ID =
+            UUID.fromString("00000000-0000-4000-8000-000000000003");
+
+    private static final UUID ITALIAN_ID =
+            UUID.fromString("00000000-0000-4000-8000-000000000004");
+
+    @Autowired
+    private ProductService productService;
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
+    private ProductTranslationRepository translationRepository;
+
+    @Autowired
+    private ProductCategoryRepository productCategoryRepository;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
+    private VatRepository vatRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private UUID vatId;
+
+    // Prépare une TVA existante pour chaque test.
+    @BeforeEach
+    void prepareVat() {
+        vatId = UUID.randomUUID();
+
+        vatRepository.saveAndFlush(new Vat(
+                vatId,
+                "TVA standard",
+                new BigDecimal("20.00"),
+                "FR"
+        ));
+    }
+
+    @Test
+    void createsInactiveProductWithTranslationsAndMultipleCategories() {
+        Category first = createCategory();
+        Category second = createCategory();
+
+        ProductCreatedResponse response = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(first.getCategoryId(), second.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Product stored = productRepository.findById(
+                response.productId()
+        ).orElseThrow();
+
+        assertEquals(vatId, stored.getVatId());
+        assertFalse(stored.isActive());
+        assertNull(stored.getDeletedAt());
+
+        assertTranslation(response.productId(), FRENCH_ID, "Bougie", "Cire végétale");
+        assertTranslation(response.productId(), ENGLISH_ID, "Candle", "Plant-based wax");
+        assertTranslation(response.productId(), SPANISH_ID, "Vela", "Cera vegetal");
+        assertTranslation(response.productId(), ITALIAN_ID, "Candela", "Cera vegetale");
+
+        Long translationCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM product_translations WHERE product_id = ?",
+                Long.class,
+                response.productId()
+        );
+
+        assertEquals(4L, translationCount.longValue());
+
+        Set<UUID> categoryIds = new HashSet<>();
+
+        for (var association : productCategoryRepository
+                .findAllByIdProductId(response.productId())) {
+            categoryIds.add(association.getId().getCategoryId());
+        }
+
+        assertEquals(
+                Set.of(first.getCategoryId(), second.getCategoryId()),
+                categoryIds
+        );
+    }
+
+    @Test
+    void createsProductWithoutCategoryOrDescription() {
+        List<ProductTranslationRequest> translations = new ArrayList<>();
+
+        for (ProductTranslationRequest translation : validTranslations()) {
+            translations.add(new ProductTranslationRequest(
+                    translation.languageId(),
+                    translation.name(),
+                    null
+            ));
+        }
+
+        ProductCreatedResponse response = productService.create(
+                new ProductRequest(vatId, List.of(), translations)
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(productRepository.existsById(response.productId()));
+        assertTrue(productCategoryRepository
+                .findAllByIdProductId(response.productId()).isEmpty());
+
+        assertTranslation(response.productId(), FRENCH_ID, "Bougie", null);
+    }
+
+    @Test
+    void acceptsInactiveCategory() {
+        Category category = createCategory();
+        category.setActive(false);
+
+        ProductCreatedResponse response = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(category.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(
+                1,
+                productCategoryRepository
+                        .findAllByIdProductId(response.productId()).size()
+        );
+    }
+
+    @Test
+    void rejectsUnknownVat() {
+        assertRejectedWithoutSaving(new ProductRequest(
+                UUID.randomUUID(),
+                List.of(),
+                validTranslations()
+        ));
+    }
+
+    @Test
+    void rejectsUnknownCategory() {
+        assertRejectedWithoutSaving(new ProductRequest(
+                vatId,
+                List.of(UUID.randomUUID()),
+                validTranslations()
+        ));
+    }
+
+    @Test
+    void rejectsDeletedCategory() {
+        Category category = createCategory();
+        category.setActive(false);
+        category.setDeletedAt(Instant.now());
+
+        entityManager.flush();
+
+        assertRejectedWithoutSaving(new ProductRequest(
+                vatId,
+                List.of(category.getCategoryId()),
+                validTranslations()
+        ));
+    }
+
+    @Test
+    void rejectsDuplicateCategory() {
+        Category category = createCategory();
+
+        assertRejectedWithoutSaving(new ProductRequest(
+                vatId,
+                List.of(category.getCategoryId(), category.getCategoryId()),
+                validTranslations()
+        ));
+    }
+
+    @Test
+    void rejectsMissingTranslation() {
+        List<ProductTranslationRequest> translations =
+                new ArrayList<>(validTranslations());
+
+        translations.remove(translations.size() - 1);
+
+        assertRejectedWithoutSaving(new ProductRequest(
+                vatId,
+                List.of(),
+                translations
+        ));
+    }
+
+    @Test
+    void rejectsDuplicateLanguage() {
+        List<ProductTranslationRequest> translations =
+                new ArrayList<>(validTranslations());
+
+        translations.set(3, new ProductTranslationRequest(
+                FRENCH_ID,
+                "Autre bougie",
+                null
+        ));
+
+        assertRejectedWithoutSaving(new ProductRequest(
+                vatId,
+                List.of(),
+                translations
+        ));
+    }
+
+    @Test
+    void rejectsUnknownLanguage() {
+        List<ProductTranslationRequest> translations =
+                new ArrayList<>(validTranslations());
+
+        translations.set(3, new ProductTranslationRequest(
+                UUID.randomUUID(),
+                "Unknown",
+                null
+        ));
+
+        assertRejectedWithoutSaving(new ProductRequest(
+                vatId,
+                List.of(),
+                translations
+        ));
+    }
+
+    @Test
+    void requiresTranslationForNewLanguage() {
+        insertGermanLanguage();
+
+        assertRejectedWithoutSaving(new ProductRequest(
+                vatId,
+                List.of(),
+                validTranslations()
+        ));
+    }
+
+    @Test
+    void acceptsTranslationForNewLanguage() {
+        UUID germanId = insertGermanLanguage();
+
+        List<ProductTranslationRequest> translations =
+                new ArrayList<>(validTranslations());
+
+        translations.add(new ProductTranslationRequest(
+                germanId,
+                "Kerze",
+                "Pflanzenwachs"
+        ));
+
+        ProductCreatedResponse response = productService.create(
+                new ProductRequest(vatId, List.of(), translations)
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTranslation(
+                response.productId(),
+                germanId,
+                "Kerze",
+                "Pflanzenwachs"
+        );
+
+        Long translationCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM product_translations WHERE product_id = ?",
+                Long.class,
+                response.productId()
+        );
+
+        assertEquals(5L, translationCount.longValue());
+    }
+
+    // Vérifie le refus et l'absence de nouvelles données dans les trois tables.
+    private void assertRejectedWithoutSaving(ProductRequest request) {
+        long productCount = productRepository.count();
+        long translationCount = translationRepository.count();
+        long associationCount = productCategoryRepository.count();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.create(request)
+        );
+
+        assertEquals(productCount, productRepository.count());
+        assertEquals(translationCount, translationRepository.count());
+        assertEquals(associationCount, productCategoryRepository.count());
+    }
+
+    // Prépare uniquement la catégorie nécessaire au test de l'association.
+    private Category createCategory() {
+        return categoryRepository.saveAndFlush(
+                new Category(UUID.randomUUID())
+        );
+    }
+
+    // Fournit une traduction pour chaque langue initiale.
+    private List<ProductTranslationRequest> validTranslations() {
+        return List.of(
+                new ProductTranslationRequest(
+                        FRENCH_ID, "Bougie", "Cire végétale"
+                ),
+                new ProductTranslationRequest(
+                        ENGLISH_ID, "Candle", "Plant-based wax"
+                ),
+                new ProductTranslationRequest(
+                        SPANISH_ID, "Vela", "Cera vegetal"
+                ),
+                new ProductTranslationRequest(
+                        ITALIAN_ID, "Candela", "Cera vegetale"
+                )
+        );
+    }
+
+    // Vérifie les valeurs relues en base pour une traduction.
+    private void assertTranslation(
+            UUID productId,
+            UUID languageId,
+            String expectedName,
+            String expectedDescription
+    ) {
+        ProductTranslation stored = translationRepository.findById(
+                new ProductTranslationId(productId, languageId)
+        ).orElseThrow();
+
+        assertEquals(expectedName, stored.getName());
+        assertEquals(expectedDescription, stored.getDescription());
+    }
+
+    // Vérifie que les langues obligatoires proviennent du référentiel.
+    private UUID insertGermanLanguage() {
+        UUID languageId = UUID.randomUUID();
+
+        jdbcTemplate.update(
+                "INSERT INTO languages (language_id, code, name) VALUES (?, ?, ?)",
+                languageId,
+                "de",
+                "Deutsch"
+        );
+
+        return languageId;
+    }
+}
