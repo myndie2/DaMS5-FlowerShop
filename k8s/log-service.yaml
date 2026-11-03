@@ -35,6 +35,8 @@ spec:
             - name: http
               containerPort: 8080
           env:
+            - name: CONFIG_SERVER_URL
+              value: http://flowershop-config-server:8888
             - name: DB_URL
               value: jdbc:postgresql://flowershop-logstore:5432/logstore
             - name: DB_USER
