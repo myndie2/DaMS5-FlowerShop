@@ -1,0 +1,3 @@
+rootProject.name = 'promotion-service'
+
+includeBuild('../log-client')

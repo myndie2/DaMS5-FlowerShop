@@ -1,0 +1,7 @@
+.gradle
+build
+src
+gradle
+gradlew
+gradlew.bat
+*.md
