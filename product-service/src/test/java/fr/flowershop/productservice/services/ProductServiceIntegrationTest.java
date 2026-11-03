@@ -1277,4 +1277,102 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
             assertTranslation(productId, FRENCH_ID, "Bougie", "Cire végétale");
         }
     }
+
+    @Test
+    void activatesAndDeactivatesProductWithoutLosingItsData() {
+        Category category = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(category.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        assertTrue(productService.setActive(created.productId(), true));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        ProductResponse active = productService.findById(
+                created.productId(), "fr", false
+        ).orElseThrow();
+
+        assertTrue(active.active());
+        assertEquals(vatId, active.vatId());
+        assertEquals(List.of(category.getCategoryId()), active.categoryIds());
+
+        assertTrue(productService.setActive(created.productId(), false));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        // La désactivation masque le produit sans le supprimer.
+        assertTrue(productService.findById(
+                created.productId(), "fr", false
+        ).isEmpty());
+
+        ProductResponse inactive = productService.findById(
+                created.productId(), "fr", true
+        ).orElseThrow();
+
+        assertFalse(inactive.active());
+        assertEquals(vatId, inactive.vatId());
+        assertEquals(List.of(category.getCategoryId()), inactive.categoryIds());
+
+        Product stored = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        assertNull(stored.getDeletedAt());
+
+        assertTranslation(created.productId(), FRENCH_ID, "Bougie", "Cire végétale");
+        assertTranslation(created.productId(), ENGLISH_ID, "Candle", "Plant-based wax");
+
+        // Un retrait temporaire reste réversible.
+        assertTrue(productService.setActive(created.productId(), true));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(productService.findById(
+                created.productId(), "fr", false
+        ).isPresent());
+    }
+
+    @Test
+    void refusesStateChangesForDeletedProduct() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        productService.delete(created.productId());
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Instant deletedAt = productRepository.findById(
+                created.productId()
+        ).orElseThrow().getDeletedAt();
+
+        assertFalse(productService.setActive(created.productId(), true));
+        assertFalse(productService.setActive(created.productId(), false));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Product stored = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        assertFalse(stored.isActive());
+        assertEquals(deletedAt, stored.getDeletedAt());
+    }
+
+    @Test
+    void returnsFalseWhenChangingStateOfUnknownProduct() {
+        assertFalse(productService.setActive(UUID.randomUUID(), true));
+        assertFalse(productService.setActive(UUID.randomUUID(), false));
+    }
 }

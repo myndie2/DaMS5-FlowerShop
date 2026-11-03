@@ -393,4 +393,18 @@ public class ProductService {
 
         return true;
     }
+
+    // Change l'état actif.
+    @Transactional
+    public boolean setActive(UUID productId, boolean active) {
+        Optional<Product> result = productRepository.findByProductIdAndDeletedAtIsNull(productId);
+
+        if (result.isEmpty()) {
+            return false;
+        }
+
+        result.get().setActive(active);
+
+        return true;
+    }
 }
