@@ -3,6 +3,7 @@ package fr.flowershop.productservice.services;
 import fr.flowershop.productservice.dto.ProductCreatedResponse;
 import fr.flowershop.productservice.dto.ProductRequest;
 import fr.flowershop.productservice.dto.ProductTranslationRequest;
+import fr.flowershop.productservice.dto.ProductResponse;
 import fr.flowershop.productservice.models.Category;
 import fr.flowershop.productservice.models.Product;
 import fr.flowershop.productservice.models.ProductTranslation;
@@ -395,5 +396,140 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
         );
 
         return languageId;
+    }
+
+    @Test
+    void returnsProductInRequestedLanguageWithItsCategories() {
+        Category first = createCategory();
+        Category second = createCategory();
+
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(
+                        vatId,
+                        List.of(first.getCategoryId(), second.getCategoryId()),
+                        validTranslations()
+                )
+        );
+
+        // Prépare un produit actif pour la consultation publique.
+        Product product = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        product.setActive(true);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        ProductResponse response = productService.findById(
+                created.productId(), "it", false
+        ).orElseThrow();
+
+        assertEquals(created.productId(), response.productId());
+        assertEquals(vatId, response.vatId());
+        assertTrue(response.active());
+        assertEquals(ITALIAN_ID, response.languageId());
+        assertEquals("Candela", response.name());
+        assertEquals("Cera vegetale", response.description());
+
+        List<UUID> expectedCategoryIds = new ArrayList<>(
+                List.of(first.getCategoryId(), second.getCategoryId())
+        );
+
+        expectedCategoryIds.sort(UUID::compareTo);
+
+        assertEquals(expectedCategoryIds, response.categoryIds());
+    }
+
+    @Test
+    void hidesInactiveProductUnlessExplicitlyIncluded() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(productService.findById(
+                created.productId(), "fr", false
+        ).isEmpty());
+
+        ProductResponse response = productService.findById(
+                created.productId(), "fr", true
+        ).orElseThrow();
+
+        assertFalse(response.active());
+        assertEquals("Bougie", response.name());
+        assertTrue(response.categoryIds().isEmpty());
+    }
+
+    @Test
+    void returnsEmptyForUnknownProduct() {
+        assertTrue(productService.findById(
+                UUID.randomUUID(), "fr", true
+        ).isEmpty());
+    }
+
+    @Test
+    void hidesDeletedProductEvenWhenIncludingInactive() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        // Prépare une suppression pour tester uniquement la consultation.
+        Product product = productRepository.findById(
+                created.productId()
+        ).orElseThrow();
+
+        product.setDeletedAt(Instant.now());
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(productService.findById(
+                created.productId(), "fr", false
+        ).isEmpty());
+
+        assertTrue(productService.findById(
+                created.productId(), "fr", true
+        ).isEmpty());
+
+        assertTrue(productRepository.existsById(created.productId()));
+    }
+
+    @Test
+    void rejectsUnsupportedLanguageWhenReadingProduct() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.findById(
+                        created.productId(), "zz", true
+                )
+        );
+    }
+
+    @Test
+    void rejectsMissingTranslationWithoutUsingAnotherLanguage() {
+        ProductCreatedResponse created = productService.create(
+                new ProductRequest(vatId, List.of(), validTranslations())
+        );
+
+        // Simule une anomalie : la traduction italienne obligatoire a disparu.
+        translationRepository.deleteById(new ProductTranslationId(
+                created.productId(), ITALIAN_ID
+        ));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> productService.findById(
+                        created.productId(), "it", true
+                )
+        );
     }
 }

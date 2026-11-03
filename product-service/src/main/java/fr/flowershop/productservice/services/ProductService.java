@@ -3,6 +3,7 @@ package fr.flowershop.productservice.services;
 import fr.flowershop.productservice.dto.ProductCreatedResponse;
 import fr.flowershop.productservice.dto.ProductRequest;
 import fr.flowershop.productservice.dto.ProductTranslationRequest;
+import fr.flowershop.productservice.dto.ProductResponse;
 import fr.flowershop.productservice.models.Language;
 import fr.flowershop.productservice.models.Product;
 import fr.flowershop.productservice.models.ProductCategory;
@@ -22,6 +23,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.Optional;
 
 @Service
 public class ProductService {
@@ -129,5 +132,63 @@ public class ProductService {
         }
 
         return new ProductCreatedResponse(product.getProductId());
+    }
+
+    // Retourne le produit dans la langue demandée, sans traduction de secours.
+    @Transactional(readOnly = true)
+    public Optional<ProductResponse> findById(
+            UUID productId,
+            String languageCode,
+            boolean includeInactive
+    ) {
+        Optional<Product> result =
+                productRepository.findByProductIdAndDeletedAtIsNull(productId);
+
+        if (result.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Product product = result.get();
+
+        // Les produits inactifs sont masqués dans la consultation publique.
+        if (!includeInactive && !product.isActive()) {
+            return Optional.empty();
+        }
+
+        Language language = languageRepository.findByCode(languageCode)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unsupported language"
+                ));
+
+        ProductTranslationId translationId = new ProductTranslationId(
+                productId,
+                language.getLanguageId()
+        );
+
+        ProductTranslation translation = translationRepository
+                .findById(translationId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Required product translation is missing"
+                ));
+
+        List<UUID> categoryIds = new ArrayList<>();
+
+        for (ProductCategory association :
+                productCategoryRepository.findAllByIdProductId(productId)) {
+            categoryIds.add(association.getId().getCategoryId());
+        }
+
+        // Stabilise l'ordre des identifiants renvoyés.
+        categoryIds.sort(UUID::compareTo);
+
+        return Optional.of(new ProductResponse(
+                product.getProductId(),
+                product.getVatId(),
+                categoryIds,
+                product.isActive(),
+                language.getLanguageId(),
+                translation.getName(),
+                translation.getDescription()
+        ));
     }
 }
