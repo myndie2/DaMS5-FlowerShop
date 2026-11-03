@@ -362,6 +362,155 @@ class ProductControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void rejectsNullVatOnCreationAndUpdate() throws Exception {
+        ProductRequest request = new ProductRequest(
+                null, List.of(), validTranslations()
+        );
+
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+
+        UUID productId = createTestProduct();
+
+        mockMvc.perform(put("/products/{productId}/vat", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsNullCategoryListOnCreationAndUpdate() throws Exception {
+        ProductRequest request = new ProductRequest(
+                vatId, null, validTranslations()
+        );
+
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+
+        UUID productId = createTestProduct();
+
+        mockMvc.perform(put("/products/{productId}/categories", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsNullCategoryInsideListOnCreationAndUpdate() throws Exception {
+        List<UUID> categoryIds = new ArrayList<>();
+        categoryIds.add(null);
+
+        ProductRequest request = new ProductRequest(
+                vatId, categoryIds, validTranslations()
+        );
+
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+
+        UUID productId = createTestProduct();
+
+        mockMvc.perform(put("/products/{productId}/categories", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new ProductCategoriesUpdateRequest(categoryIds)
+                        )))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsNullOrEmptyTranslations() throws Exception {
+        ProductRequest nullTranslations =
+                new ProductRequest(vatId, List.of(), null);
+
+        ProductRequest emptyTranslations =
+                new ProductRequest(vatId, List.of(), List.of());
+
+        for (ProductRequest request : List.of(
+                nullTranslations,
+                emptyTranslations
+        )) {
+            mockMvc.perform(post("/products")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void rejectsNullTranslationInsideList() throws Exception {
+        List<ProductTranslationRequest> translations =
+                new ArrayList<>(validTranslations());
+
+        translations.set(3, null);
+
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new ProductRequest(vatId, List.of(), translations)
+                        )))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsNullLanguageOnCreationAndUpdate() throws Exception {
+        List<ProductTranslationRequest> translations =
+                new ArrayList<>(validTranslations());
+
+        ProductTranslationRequest invalid =
+                new ProductTranslationRequest(null, "Bougie", null);
+
+        translations.set(3, invalid);
+
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new ProductRequest(vatId, List.of(), translations)
+                        )))
+                .andExpect(status().isBadRequest());
+
+        UUID productId = createTestProduct();
+
+        mockMvc.perform(put("/products/{productId}/translations", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalid)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsNameLongerThanOneHundredCharacters() throws Exception {
+        ProductTranslationRequest invalid = new ProductTranslationRequest(
+                ITALIAN_ID,
+                "a".repeat(101),
+                null
+        );
+
+        List<ProductTranslationRequest> translations =
+                new ArrayList<>(validTranslations());
+
+        translations.set(3, invalid);
+
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new ProductRequest(vatId, List.of(), translations)
+                        )))
+                .andExpect(status().isBadRequest());
+
+        UUID productId = createTestProduct();
+
+        mockMvc.perform(put("/products/{productId}/translations", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalid)))
+                .andExpect(status().isBadRequest());
+    }
+
     // Crée un produit complet, inactif et sans catégorie.
     private UUID createTestProduct() {
         return productService.create(
