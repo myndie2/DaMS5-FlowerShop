@@ -40,6 +40,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-micrometer-tracing-test'
     testImplementation 'org.springframework.boot:spring-boot-micrometer-metrics-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    implementation 'org.springframework.cloud:spring-cloud-starter-config'
 }
 
 checkstyle {
@@ -54,6 +55,9 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
     useJUnitPlatform()
+
+    // Les tests ne dépendent pas d'un Config Server externe.
+    systemProperty 'spring.cloud.config.enabled', 'false'
 }
 
 tasks.named('bootJar') {
