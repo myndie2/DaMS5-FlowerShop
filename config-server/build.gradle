@@ -30,6 +30,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	testImplementation 'org.springframework.security:spring-security-test'
 	implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
+	implementation 'at.yawk.lz4:lz4-java:1.11.4'
+	implementation 'org.xerial.snappy:snappy-java:1.1.10.9'
 }
 
 dependencyManagement {
