@@ -25,7 +25,7 @@ import static org.awaitility.Awaitility.await;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "management.opentelemetry.tracing.export.schedule-delay=100ms"})
-@ActiveProfiles({"local", "jaeger", "routing-demo"})
+@ActiveProfiles({"test", "local", "jaeger", "routing-demo"})
 @AutoConfigureTracing
 class OtlpExportTest {
 

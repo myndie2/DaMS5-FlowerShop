@@ -41,13 +41,30 @@ dependencies {
 	implementation 'at.yawk.lz4:lz4-java:1.11.4'
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+	implementation 'org.springframework.cloud:spring-cloud-starter-config'
+	implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+
+	// Les tests fonctionnent sans serveur de configuration.
+	systemProperty 'spring.profiles.active', 'test'
+	systemProperty 'spring.cloud.config.enabled', 'false'
+	systemProperty 'spring.cloud.bus.enabled', 'false'
 }
 
 // Nom stable pour le transfert du JAR entre les jobs CI.
 tasks.named('bootJar') {
 	archiveFileName.set('app.jar')
+}
+
+ext {
+	set('springCloudVersion', '2025.1.4')
+}
+
+dependencyManagement {
+	imports {
+		mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+	}
 }
