@@ -30,7 +30,6 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-kafka'
 	implementation 'org.postgresql:postgresql'
 	implementation 'at.yawk.lz4:lz4-java:1.11.4'
-	// Correctif de sécurité Snappy utilisé par le client Kafka.
 	implementation 'org.xerial.snappy:snappy-java:1.1.10.9'
 	implementation 'fr.flowershop:log-client:0.0.1-SNAPSHOT'
 	runtimeOnly 'org.flywaydb:flyway-database-postgresql'
