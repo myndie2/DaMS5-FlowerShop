@@ -21,6 +21,10 @@ spring:
         request.timeout.ms: 10000
         delivery.timeout.ms: 30000
   cloud:
+    config:
+      enabled: false
+    bus:
+      enabled: false
     gateway:
       server:
         webflux:
@@ -29,6 +33,7 @@ spring:
           discovery:
             locator:
               enabled: false
+
 
 server:
   shutdown: graceful

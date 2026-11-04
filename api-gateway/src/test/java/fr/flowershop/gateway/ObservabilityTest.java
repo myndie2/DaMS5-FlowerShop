@@ -50,7 +50,7 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "flowershop.logs.enabled=true", "flowershop.logs.queue-capacity=64",
         "flowershop.logs.batch-size=1", "flowershop.logs.send-interval=20ms"})
-@ActiveProfiles({"local", "routing-demo"})
+@ActiveProfiles({"test", "local", "routing-demo"})
 @AutoConfigureTracing
 @AutoConfigureMetrics
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)

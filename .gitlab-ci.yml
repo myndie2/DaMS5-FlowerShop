@@ -30,7 +30,9 @@ validate_yaml:
       for path in [Path(".gitlab-ci.yml"), Path("api-gateway/compose.jaeger.yml"),
                    *Path("k8s").glob("*.yaml"),
                    *Path("api-gateway/src/main/resources").rglob("*.yml"),
-                   *Path("api-gateway/src/test/resources").rglob("*.yml")]:
+                   *Path("api-gateway/src/test/resources").rglob("*.yml"),
+                   *Path("config-server/src/main/resources").rglob("*.yml"),
+                   *Path("config-server/src/test/resources").rglob("*.yml")]:
           documents = list(yaml.safe_load_all(path.read_text()))
           assert documents and all(isinstance(d, dict) for d in documents)
           print(f"Syntaxe YAML valide : {path}")
@@ -416,8 +418,11 @@ publish_log_service_image:
 
 deploy_log_service:
   stage: deploy
-  dependencies:
-    - publish_log_service_image
+  needs:
+    - job: publish_log_service_image
+      artifacts: true
+    - job: deploy_config_server
+      artifacts: false
   image: alpine:3.22.1
   resource_group: production
   timeout: 20m
@@ -461,30 +466,16 @@ deploy_log_service:
       fi
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        get secret gitlab-com-registry flowershop-logstore -o name
+        get secret gitlab-com-registry flowershop-logstore flowershop-config-access -o name
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply --dry-run=server -f k8s/logstore.yaml -f k8s/kafka.yaml
+        apply --dry-run=server -f k8s/logstore.yaml
 
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply -f k8s/logstore.yaml -f k8s/kafka.yaml
-    - |
+        apply -f k8s/logstore.yaml
+
       kubectl -n "$KUBE_NAMESPACE" rollout status \
         deployment/flowershop-logstore --timeout=300s
-
-      kubectl -n "$KUBE_NAMESPACE" rollout status \
-        deployment/flowershop-kafka --timeout=300s
-    - |
-      for topic in logs logs-dlt; do
-        kubectl -n "$KUBE_NAMESPACE" exec deployment/flowershop-kafka -- \
-          /opt/kafka/bin/kafka-topics.sh \
-          --bootstrap-server flowershop-kafka:9092 \
-          --create \
-          --if-not-exists \
-          --topic "$topic" \
-          --partitions 1 \
-          --replication-factor 1
-      done
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
         apply --dry-run=server -f /tmp/log-service-rendered.yaml
@@ -750,3 +741,290 @@ build_api_gateway:
     paths:
       - api-gateway/build/libs/app.jar
     expire_in: 7 days
+
+
+
+
+test_config_server:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-config-server"
+  script:
+    - cd config-server
+    - sh ./gradlew --no-daemon --console=plain test bootJar
+  artifacts:
+    when: always
+    reports:
+      junit: config-server/build/test-results/test/TEST-*.xml
+    paths:
+      - config-server/build/reports/tests/test/
+      - config-server/build/libs/app.jar
+    expire_in: 7 days
+
+build_config_server_image:
+  stage: build
+  tags:
+    - buildah
+  image:
+    name: quay.io/buildah/stable:v1.41.5
+    entrypoint: [""]
+  timeout: 20m
+  dependencies:
+    - test_config_server
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_FORMAT: docker
+    BUILDAH_ISOLATION: chroot
+  script:
+    - test -s config-server/build/libs/app.jar
+    - |
+      test -n "${CI_REGISTRY:-}"
+      test -n "${CI_REGISTRY_IMAGE:-}"
+      test -n "${CI_REGISTRY_USER:-}"
+      test -n "${CI_REGISTRY_PASSWORD:-}"
+
+      umask 077
+      printf '%s' "$CI_REGISTRY_PASSWORD" |
+        buildah login \
+          --authfile /tmp/config-server-registry-auth.json \
+          --username "$CI_REGISTRY_USER" \
+          --password-stdin "$CI_REGISTRY"
+    - |
+      CANDIDATE_IMAGE="${CI_REGISTRY_IMAGE}/ci/config-server:${CI_COMMIT_SHA}-${CI_JOB_ID}"
+
+      buildah build \
+        --isolation=chroot \
+        --platform=linux/amd64 \
+        --pull=always \
+        --format=docker \
+        --file config-server/Dockerfile \
+        --tag "$CANDIDATE_IMAGE" \
+        config-server
+
+      buildah push \
+        --authfile /tmp/config-server-registry-auth.json \
+        --digestfile /tmp/config-server-source-digest.txt \
+        "$CANDIDATE_IMAGE" "docker://$CANDIDATE_IMAGE"
+
+      IMAGE_DIGEST="$(cat /tmp/config-server-source-digest.txt)"
+
+      if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Digest de l'image temporaire invalide."
+        exit 1
+      fi
+
+      printf '%s@%s\n' \
+        "${CI_REGISTRY_IMAGE}/ci/config-server" \
+        "$IMAGE_DIGEST" > config-server-source-image.txt
+  artifacts:
+    paths:
+      - config-server-source-image.txt
+    expire_in: 7 days
+
+scan_config_server_image:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.69.3
+    entrypoint: [""]
+  timeout: 20m
+  dependencies:
+    - build_config_server_image
+  script:
+    - |
+      test -s config-server-source-image.txt
+      IMAGE_REF="$(cat config-server-source-image.txt)"
+      IMAGE_DIGEST="${IMAGE_REF##*@}"
+
+      if [ "$IMAGE_REF" != "${CI_REGISTRY_IMAGE}/ci/config-server@${IMAGE_DIGEST}" ] ||
+         ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Référence de l'image temporaire invalide."
+        exit 1
+      fi
+
+      test -n "${CI_REGISTRY_USER:-}"
+      test -n "${CI_REGISTRY_PASSWORD:-}"
+
+      umask 077
+      export DOCKER_CONFIG="$(mktemp -d)"
+      AUTH="$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')"
+      printf '{"auths":{"%s":{"auth":"%s"}}}\n' \
+        "$CI_REGISTRY" "$AUTH" > "$DOCKER_CONFIG/config.json"
+      unset AUTH
+
+      trivy image \
+        --image-src remote \
+        --scanners vuln \
+        --severity HIGH,CRITICAL \
+        --exit-code 1 \
+        --timeout 10m \
+        --no-progress \
+        --format table \
+        --output trivy-config-server-report.txt \
+        "$IMAGE_REF"
+  after_script:
+    - |
+      if [ -f trivy-config-server-report.txt ]; then
+        cat trivy-config-server-report.txt
+      fi
+  artifacts:
+    when: always
+    paths:
+      - trivy-config-server-report.txt
+    expire_in: 7 days
+
+publish_config_server_image:
+  stage: publish
+  image: alpine:3.22.1
+  timeout: 20m
+  dependencies:
+    - build_config_server_image
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script:
+    - apk add --no-cache skopeo ca-certificates
+  script:
+    - |
+      test -s config-server-source-image.txt
+      IMAGE_REF="$(cat config-server-source-image.txt)"
+      IMAGE_DIGEST="${IMAGE_REF##*@}"
+
+      if [ "$IMAGE_REF" != "${CI_REGISTRY_IMAGE}/ci/config-server@${IMAGE_DIGEST}" ] ||
+         ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Référence de l'image scannée invalide."
+        exit 1
+      fi
+    - |
+      test -n "${CI_REGISTRY_USER:-}"
+      test -n "${CI_REGISTRY_PASSWORD:-}"
+      test -n "${EXTERNAL_REGISTRY_USER:-}"
+      test -n "${EXTERNAL_REGISTRY_PASSWORD:-}"
+
+      umask 077
+
+      printf '%s' "$CI_REGISTRY_PASSWORD" |
+        skopeo login \
+          --authfile /tmp/config-server-auth.json \
+          --username "$CI_REGISTRY_USER" \
+          --password-stdin "$CI_REGISTRY"
+
+      printf '%s' "$EXTERNAL_REGISTRY_PASSWORD" |
+        skopeo login \
+          --authfile /tmp/config-server-auth.json \
+          --username "$EXTERNAL_REGISTRY_USER" \
+          --password-stdin "$EXTERNAL_REGISTRY"
+    - |
+      skopeo copy \
+        --authfile /tmp/config-server-auth.json \
+        --preserve-digests \
+        --digestfile config-server-image-digest.txt \
+        "docker://${IMAGE_REF}" \
+        "docker://${EXTERNAL_REGISTRY_IMAGE}/config-server:${CI_COMMIT_SHA}"
+
+      test "$(cat config-server-image-digest.txt)" = "$IMAGE_DIGEST"
+  artifacts:
+    paths:
+      - config-server-image-digest.txt
+    expire_in: 30 days
+
+deploy_kafka:
+  stage: deploy
+  dependencies: []
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script: *kubectl_setup
+  script:
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply --dry-run=server -f k8s/kafka.yaml
+
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply -f k8s/kafka.yaml
+
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        deployment/flowershop-kafka --timeout=300s
+    - |
+      for topic in logs logs-dlt flowershop-config-bus; do
+        kubectl -n "$KUBE_NAMESPACE" exec deployment/flowershop-kafka -- \
+          /opt/kafka/bin/kafka-topics.sh \
+          --bootstrap-server flowershop-kafka:9092 \
+          --create \
+          --if-not-exists \
+          --topic "$topic" \
+          --partitions 1 \
+          --replication-factor 1
+      done
+
+deploy_config_server:
+  stage: deploy
+  needs:
+    - job: publish_config_server_image
+      artifacts: true
+    - job: deploy_kafka
+      artifacts: false
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script: *kubectl_setup
+  script:
+    - |
+      test -s config-server-image-digest.txt
+      IMAGE_DIGEST="$(cat config-server-image-digest.txt)"
+
+      if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Digest absent ou invalide : déploiement annulé."
+        exit 1
+      fi
+
+      RENDER_DIR="$(mktemp -d)"
+      cp k8s/config-server.yaml "$RENDER_DIR/config-server.yaml"
+
+      cat > "$RENDER_DIR/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+        - config-server.yaml
+      images:
+        - name: ${EXTERNAL_REGISTRY_IMAGE}/config-server
+          newName: ${EXTERNAL_REGISTRY_IMAGE}/config-server
+          digest: ${IMAGE_DIGEST}
+      EOF
+
+      kubectl kustomize "$RENDER_DIR" > /tmp/config-server-rendered.yaml
+
+      # Vérifie les images du conteneur d'initialisation et de l'application.
+      IMAGE_COUNT="$(grep -Fc "image: ${EXTERNAL_REGISTRY_IMAGE}/config-server@${IMAGE_DIGEST}" /tmp/config-server-rendered.yaml || true)"
+
+      if [ "$IMAGE_COUNT" != "2" ]; then
+        echo "Les deux conteneurs doivent utiliser l'image publiée."
+        exit 1
+      fi
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        get secret gitlab-com-registry flowershop-config-git flowershop-config-access -o name
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply --dry-run=server -f /tmp/config-server-rendered.yaml
+
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply -f /tmp/config-server-rendered.yaml
+
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        deployment/flowershop-config-server --timeout=300s
