@@ -35,8 +35,6 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            - name: CONFIG_SERVER_URL
-              value: http://flowershop-config-server:8888
             - name: DB_URL
               value: jdbc:postgresql://flowershop-logstore:5432/logstore
             - name: DB_USER
@@ -51,17 +49,7 @@ spec:
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=60"
             - name: SPRING_PROFILES_ACTIVE
-              value: kubernetes
-            - name: CONFIG_SERVER_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: flowershop-config-access
-                  key: username
-            - name: CONFIG_SERVER_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: flowershop-config-access
-                  key: password
+              value: standalone
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
