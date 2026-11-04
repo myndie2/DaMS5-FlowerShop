@@ -18,12 +18,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @RestController
 @RequestMapping("/categories")
 public class CategoryController {
 
     private final CategoryService categoryService;
     private final LanguageService languageService;
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(CategoryController.class);
 
     public CategoryController(
             CategoryService categoryService,
@@ -36,8 +41,19 @@ public class CategoryController {
     // Crée une catégorie avec toutes ses traductions et retourne son identifiant.
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CategoryCreatedResponse create(@Valid @RequestBody CategoryRequest request) {
-        return categoryService.create(request);
+    public CategoryCreatedResponse create(
+            @Valid @RequestBody CategoryRequest request
+    ) {
+        try {
+            CategoryCreatedResponse response = categoryService.create(request);
+            LOGGER.info("Category created: categoryId={}", response.categoryId());
+            return response;
+        } catch (IllegalArgumentException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            LOGGER.error("Category creation failed: errorType={}", exception.getClass().getSimpleName());
+            throw exception;
+        }
     }
 
     // Liste les catégories dans la langue demandée, en masquant les inactives par défaut.
@@ -141,6 +157,7 @@ public class CategoryController {
     public Map<String, String> handleInvalidRequest(
             IllegalArgumentException exception
     ) {
+        LOGGER.warn("Category request rejected: invalid request");
         return Map.of("error", exception.getMessage());
     }
 }
