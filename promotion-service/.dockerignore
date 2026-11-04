@@ -1,7 +1,5 @@
-.gradle
-build
-src
-gradle
-gradlew
-gradlew.bat
-*.md
+**
+!Dockerfile
+!build/
+!build/libs/
+!build/libs/app.jar
