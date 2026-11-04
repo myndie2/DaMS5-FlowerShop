@@ -418,10 +418,15 @@ publish_log_service_image:
 
 deploy_log_service:
   stage: deploy
+#  needs:
+#    - job: publish_log_service_image
+#      artifacts: true
+#    - job: deploy_config_server
+#      artifacts: false
   needs:
     - job: publish_log_service_image
       artifacts: true
-    - job: deploy_config_server
+    - job: deploy_kafka
       artifacts: false
   image: alpine:3.22.1
   resource_group: production
@@ -466,7 +471,7 @@ deploy_log_service:
       fi
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        get secret gitlab-com-registry flowershop-logstore flowershop-config-access -o name
+        get secret gitlab-com-registry flowershop-logstore -o name
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
         apply --dry-run=server -f k8s/logstore.yaml
@@ -981,7 +986,8 @@ deploy_config_server:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+#    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
   before_script: *kubectl_setup
   script:
     - |
