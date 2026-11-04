@@ -10,3 +10,7 @@ node_modules/
 .vscode/
 *.swp
 .DS_Store
+
+# Sorties de compilation generees par l IDE
+/api-gateway/bin/
+/product-service/bin/

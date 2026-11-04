@@ -1,15 +1,19 @@
-# API Gateway — initialisation et conventions de routage
+# API Gateway — routage et observabilité
 
 Ce service initialise le point d'entrée Spring Cloud Gateway WebFlux de FlowerShop.
 Il démarre avec Netty, sans base de données et sans dépendre des autres microservices.
 Le ticket 23 prépare le démarrage, les profils et les contrôles de santé. Le ticket 25
 ajoute les [conventions de routage et le guide de contribution](docs/routing.md), une
 [fiche de route à compléter](docs/route-template.md) et une démonstration dans les tests.
+Le ticket 38 ajoute la [corrélation, les logs et les métriques](docs/observability.md).
+La collecte et la visualisation des traces utilisent désormais [Jaeger](docs/jaeger.md),
+vérifiable localement avec un service simulé. Le déploiement de Jaeger dans le cluster reste à réaliser.
 Les routes métier, la sécurité JWT/Keycloak, l'image et le déploiement restent à intégrer.
 
 ## Prérequis
 
-- JDK 21 disponible ; vérifier avec `java -version`.
+- JDK 21 adapté au poste (ARM64 sur Apple Silicon) ; vérifier avec `java -version`.
+- Conserver `api-gateway/` et `log-client/` côte à côte dans le dépôt : Gradle inclut la bibliothèque commune.
 - Utiliser le wrapper Gradle fourni : aucune installation globale de Gradle requise.
 - Premier lancement : accès à Internet pour télécharger Gradle et les dépendances.
 
@@ -30,15 +34,32 @@ Le profil `local` est choisi par défaut et écoute sur `127.0.0.1:8085`.
 Dans un deuxième terminal :
 
 ```sh
-curl --fail http://127.0.0.1:8085/actuator/health
-curl --fail http://127.0.0.1:8085/actuator/health/liveness
-curl --fail http://127.0.0.1:8085/actuator/health/readiness
+curl --fail http://127.0.0.1:9090/actuator/health
+curl --fail http://127.0.0.1:9090/actuator/health/liveness
+curl --fail http://127.0.0.1:9090/actuator/health/readiness
 ```
 
-Chaque réponse doit contenir `{"status":"UP"}`. Arrêter avec Ctrl+C.
+La santé est maintenant sur le port de gestion `9090`, distinct du port des routes `8085`.
+Chaque réponse doit contenir `"status":"UP"`. Arrêter avec Ctrl+C.
 Pour changer de port : `SERVER_PORT=8086 sh ./gradlew bootRun`.
 Une réponse 404 sur `/` ou `/api/products` est attendue à ce stade : aucune route métier
 n'est configurée.
+
+## Voir une trace dans Jaeger
+
+Démarrer Docker/OrbStack, puis depuis `api-gateway/` :
+
+```sh
+docker compose -f compose.jaeger.yml up -d
+sh ./gradlew jaegerDemo
+```
+
+Arrêter d'abord une éventuelle Gateway déjà lancée sur les ports 8085/9090.
+Ouvrir `http://localhost:8085/api/v1/demo/messages/42`, puis
+`http://localhost:16686` et rechercher le service `api-gateway`.
+La tâche démarre un service simulé instrumenté en plus de la Gateway ; elle est
+réservée au développement. Voir le [guide Jaeger](docs/jaeger.md) pour les détails,
+l'arrêt et la configuration des services réels.
 
 ## Vérifier et construire
 
@@ -60,7 +81,11 @@ Les tests démarrent réellement l'application sur un port aléatoire pour les p
 techniques exposés et l'absence des routes de démonstration. Un autre contexte, réservé
 aux tests, vérifie le routage HTTP vers un serveur simulé : chemin, paramètres, corps,
 réponses et refus des chemins/méthodes non déclarés. Ils ne nécessitent ni Keycloak,
-ni Kafka, ni PostgreSQL, ni Docker. La configuration de démonstration n'est pas dans le JAR.
+ni Kafka, ni PostgreSQL, ni Docker. Les tests d'observabilité vérifient aussi la propagation
+W3C, le contrat JSON de `log-client`, les requêtes concurrentes, les erreurs, l'exclusion
+des données sensibles et le fonctionnement lorsque l'envoi Kafka échoue ou reste bloqué.
+Kafka est simulé ; ces tests ne prouvent pas une livraison au LogService du cluster.
+La configuration de démonstration n'est pas dans le JAR.
 
 Rapports locaux :
 
@@ -78,8 +103,12 @@ Le futur déploiement devra définir `SPRING_PROFILES_ACTIVE=kubernetes`.
 `SERVER_PORT` permet de remplacer le port. Le profil Kubernetes ne crée aucune
 ressource dans le cluster.
 
-Seul l'endpoint Actuator `health` et ses groupes liveness/readiness sont exposés,
-sans détails. L'API d'administration de la Gateway est désactivée. La découverte
+Les endpoints Actuator `health` (sans détails) et `prometheus` écoutent uniquement sur
+`127.0.0.1:9090`, dans les deux profils. `MANAGEMENT_SERVER_PORT` change ce port ; il doit
+rester distinct du port métier. Ils ne sont pas exposés sur le port métier.
+Les sondes minimales `/livez` et `/readyz` sont disponibles sur le port métier pour le
+futur déploiement Kubernetes. Ne pas créer de route publique vers le port de gestion.
+Pour la consultation des métriques, voir [le guide d'observabilité](docs/observability.md). L'API d'administration de la Gateway est désactivée. La découverte
 automatique des services est désactivée : les futures routes seront explicites et
 centralisées dans `src/main/resources/routes/routes.yml`, importé par `application.yml`.
 La sécurité JWT n'est pas encore implémentée ; elle devra accompagner l'ouverture
@@ -96,6 +125,7 @@ Les jobs suivants sont ajoutés aux pipelines de branches, de merge requests et 
 
 La validation YAML vérifie aussi les fichiers de configuration de la Gateway, y compris
 le répertoire des routes et les configurations de test.
+Les nouveaux tests d'observabilité sont exécutés par `test_api_gateway`, sans ajouter de stage.
 Ces jobs utilisent Java 21 et les runners ordinaires ; le runner `buildah` sera utile
 au futur ticket de construction d'image. Aucun job Gateway ne publie d'image ni ne
 déploie sur Kubernetes dans ce ticket. Les jobs des autres services restent présents.
