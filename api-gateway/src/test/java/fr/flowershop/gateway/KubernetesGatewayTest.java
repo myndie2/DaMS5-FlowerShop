@@ -2,6 +2,6 @@ package fr.flowershop.gateway;
 
 import org.springframework.test.context.ActiveProfiles;
 
-@ActiveProfiles("kubernetes")
+@ActiveProfiles({"test", "kubernetes"})
 class KubernetesGatewayTest extends GatewayHealthContract {
 }

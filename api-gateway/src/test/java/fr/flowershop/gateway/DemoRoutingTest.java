@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Modele de test HTTP reel, independant de tout microservice et de Kubernetes. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles({"local", "routing-demo"})
+@ActiveProfiles({"test", "local", "routing-demo"})
 class DemoRoutingTest {
 
     private static final Queue<ReceivedRequest> RECEIVED = new ConcurrentLinkedQueue<>();

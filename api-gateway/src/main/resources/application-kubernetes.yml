@@ -1,4 +1,10 @@
-# Profil preparatoire : aucun deploiement n'est ajoute dans le ticket 23.
-server:
-  address: 0.0.0.0
-  port: ${SERVER_PORT:8080}
+spring:
+  config:
+    import: "configserver:${CONFIG_SERVER_URL:http://flowershop-config-server:8888}"
+  cloud:
+    config:
+      enabled: true
+      username: ${CONFIG_SERVER_USERNAME}
+      password: ${CONFIG_SERVER_PASSWORD}
+    bus:
+      enabled: true
