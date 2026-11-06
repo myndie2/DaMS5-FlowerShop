@@ -1,6 +1,7 @@
 package fr.flowershop.promotionservice.services;
 
 import fr.flowershop.promotionservice.dto.DiscountRequest;
+import fr.flowershop.promotionservice.dto.DiscountItem;
 import fr.flowershop.promotionservice.dto.DiscountResponse;
 import fr.flowershop.promotionservice.dto.PromotionRequest;
 import fr.flowershop.promotionservice.dto.PromotionResponse;
@@ -16,7 +17,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -69,9 +69,10 @@ public class PromotionService {
         Promotion promotion = promotionRepository.findByCodeIgnoreCase(code.trim())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Promotion code not found"));
-        BigDecimal subtotal = money(request.subtotal());
-        boolean eligible = isEligible(promotion, request.productIds());
-        BigDecimal discount = eligible ? calculateAmount(promotion, subtotal) : money(BigDecimal.ZERO);
+        BigDecimal subtotal = calculateSubtotal(request);
+        BigDecimal eligibleSubtotal = calculateEligibleSubtotal(promotion, request);
+        boolean eligible = isPromotionActive(promotion) && eligibleSubtotal.signum() > 0;
+        BigDecimal discount = eligible ? calculateAmount(promotion, eligibleSubtotal) : money(BigDecimal.ZERO);
         BigDecimal total = money(subtotal.subtract(discount).max(BigDecimal.ZERO));
         return new DiscountResponse(promotion.getCode(), eligible, subtotal, discount, total);
     }
@@ -105,14 +106,29 @@ public class PromotionService {
         promotion.setProductIds(request.productIds());
     }
 
-    private boolean isEligible(Promotion promotion, Set<UUID> productIds) {
+    private boolean isPromotionActive(Promotion promotion) {
         OffsetDateTime now = OffsetDateTime.now();
         boolean inPeriod = !now.isBefore(promotion.getStartDate())
                 && now.isBefore(promotion.getEndDate());
-        boolean appliesToProducts = promotion.getProductIds().isEmpty()
-                || productIds != null && productIds.stream()
-                .anyMatch(promotion.getProductIds()::contains);
-        return promotion.isActive() && inPeriod && appliesToProducts;
+        return promotion.isActive() && inPeriod;
+    }
+
+    private BigDecimal calculateSubtotal(DiscountRequest request) {
+        return money(request.items().stream()
+                .map(this::calculateLineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    private BigDecimal calculateEligibleSubtotal(Promotion promotion, DiscountRequest request) {
+        return money(request.items().stream()
+                .filter(item -> promotion.getProductIds().isEmpty()
+                        || promotion.getProductIds().contains(item.productId()))
+                .map(this::calculateLineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    private BigDecimal calculateLineTotal(DiscountItem item) {
+        return item.unitPrice().multiply(BigDecimal.valueOf(item.quantity()));
     }
 
     private BigDecimal calculateAmount(Promotion promotion, BigDecimal subtotal) {

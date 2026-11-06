@@ -2,6 +2,7 @@ package fr.flowershop.promotionservice.services;
 
 import fr.flowershop.promotionservice.dto.DiscountRequest;
 import fr.flowershop.promotionservice.dto.DiscountResponse;
+import fr.flowershop.promotionservice.dto.DiscountItem;
 import fr.flowershop.promotionservice.dto.PromotionRequest;
 import fr.flowershop.promotionservice.models.DiscountType;
 import fr.flowershop.promotionservice.models.Promotion;
@@ -14,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -36,19 +38,41 @@ class PromotionServiceTest {
 
     @Test
     void calculatesPercentageDiscountForMatchingProduct() {
-        UUID productId = UUID.randomUUID();
-        Promotion promotion = promotion(
-                "SPRING25", DiscountType.PERCENTAGE, "25", Set.of(productId));
+        UUID eligibleProductId = UUID.randomUUID();
+        UUID ineligibleProductId = UUID.randomUUID();
+        Promotion promotion = promotion("SPRING25", DiscountType.PERCENTAGE, "25",
+                Set.of(eligibleProductId));
         when(promotionRepository.findByCodeIgnoreCase("spring25"))
                 .thenReturn(Optional.of(promotion));
 
         DiscountResponse result = promotionService.calculateDiscount(
                 " spring25 ",
-                new DiscountRequest(new BigDecimal("80"), Set.of(productId)));
+                new DiscountRequest(List.of(
+                        new DiscountItem(eligibleProductId, new BigDecimal("40"), 1),
+                        new DiscountItem(ineligibleProductId, new BigDecimal("60"), 1))));
 
         assertThat(result.eligible()).isTrue();
-        assertThat(result.discountAmount()).isEqualByComparingTo("20.00");
-        assertThat(result.total()).isEqualByComparingTo("60.00");
+        assertThat(result.subtotal()).isEqualByComparingTo("100.00");
+        assertThat(result.discountAmount()).isEqualByComparingTo("10.00");
+        assertThat(result.total()).isEqualByComparingTo("90.00");
+    }
+
+    @Test
+    void doesNotApplyTargetedPromotionWhenNoCartItemMatches() {
+        UUID targetedProductId = UUID.randomUUID();
+        Promotion promotion = promotion("TARGETED", DiscountType.PERCENTAGE, "25",
+                Set.of(targetedProductId));
+        when(promotionRepository.findByCodeIgnoreCase("TARGETED"))
+                .thenReturn(Optional.of(promotion));
+
+        DiscountResponse result = promotionService.calculateDiscount(
+                "TARGETED",
+                new DiscountRequest(List.of(
+                        new DiscountItem(UUID.randomUUID(), new BigDecimal("80"), 1))));
+
+        assertThat(result.eligible()).isFalse();
+        assertThat(result.discountAmount()).isEqualByComparingTo("0.00");
+        assertThat(result.total()).isEqualByComparingTo("80.00");
     }
 
     @Test
@@ -61,7 +85,8 @@ class PromotionServiceTest {
                 .thenReturn(Optional.of(promotion));
 
         DiscountResponse result = promotionService.calculateDiscount(
-                "EXPIRED", new DiscountRequest(new BigDecimal("30"), Set.of()));
+                "EXPIRED", new DiscountRequest(List.of(
+                        new DiscountItem(UUID.randomUUID(), new BigDecimal("30"), 1))));
 
         assertThat(result.eligible()).isFalse();
         assertThat(result.discountAmount()).isEqualByComparingTo("0.00");

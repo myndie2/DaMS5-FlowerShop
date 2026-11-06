@@ -42,7 +42,15 @@ class PromotionControllerIntegrationTest extends PostgresIntegrationTest {
         mockMvc.perform(post("/promotions/validate?code=spring25")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"subtotal": 80, "productIds": []}
+                                {
+                                  "items": [
+                                    {
+                                      "productId": "00000000-0000-4000-8000-000000000001",
+                                      "unitPrice": 80,
+                                      "quantity": 1
+                                    }
+                                  ]
+                                }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.eligible").value(true))

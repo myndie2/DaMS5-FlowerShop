@@ -1,14 +1,12 @@
 package fr.flowershop.promotionservice.dto;
 
 import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 
-import java.math.BigDecimal;
-import java.util.Set;
-import java.util.UUID;
+import java.util.List;
 
 public record DiscountRequest(
-        @NotNull @DecimalMin("0.00") BigDecimal subtotal,
-        Set<UUID> productIds
+        @NotEmpty List<@Valid DiscountItem> items
 ) {
 }
