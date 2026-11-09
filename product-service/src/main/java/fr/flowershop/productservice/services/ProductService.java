@@ -12,12 +12,14 @@ import fr.flowershop.productservice.models.ProductCategory;
 import fr.flowershop.productservice.models.ProductCategoryId;
 import fr.flowershop.productservice.models.ProductTranslation;
 import fr.flowershop.productservice.models.ProductTranslationId;
+import fr.flowershop.productservice.models.Variant;
 import fr.flowershop.productservice.repositories.CategoryRepository;
 import fr.flowershop.productservice.repositories.LanguageRepository;
 import fr.flowershop.productservice.repositories.ProductCategoryRepository;
 import fr.flowershop.productservice.repositories.ProductRepository;
 import fr.flowershop.productservice.repositories.ProductTranslationRepository;
 import fr.flowershop.productservice.repositories.VatRepository;
+import fr.flowershop.productservice.repositories.VariantRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +42,7 @@ public class ProductService {
     private final CategoryRepository categoryRepository;
     private final LanguageRepository languageRepository;
     private final VatRepository vatRepository;
+    private final VariantRepository variantRepository;
 
     public ProductService(
             ProductRepository productRepository,
@@ -47,7 +50,8 @@ public class ProductService {
             ProductCategoryRepository productCategoryRepository,
             CategoryRepository categoryRepository,
             LanguageRepository languageRepository,
-            VatRepository vatRepository
+            VatRepository vatRepository,
+            VariantRepository variantRepository
     ) {
         this.productRepository = productRepository;
         this.translationRepository = translationRepository;
@@ -55,6 +59,7 @@ public class ProductService {
         this.categoryRepository = categoryRepository;
         this.languageRepository = languageRepository;
         this.vatRepository = vatRepository;
+        this.variantRepository = variantRepository;
     }
 
     // Crée un produit inactif avec ses traductions et ses catégories.
@@ -387,9 +392,19 @@ public class ProductService {
             return false;
         }
 
+        Instant deletionTime = Instant.now();
         Product product = result.get();
         product.setActive(false);
-        product.setDeletedAt(Instant.now());
+        product.setDeletedAt(deletionTime);
+
+        // Supprime logiquement toutes ses variantes qui ne le sont pas encore.
+        // Les variantes déjà supprimées conservent leur date de suppression existante.
+        List<Variant> variants =
+                variantRepository.findAllByProductIdAndDeletedAtIsNullOrderBySkuAsc(productId);
+        for (Variant variant : variants) {
+            variant.setActive(false);
+            variant.setDeletedAt(deletionTime);
+        }
 
         return true;
     }

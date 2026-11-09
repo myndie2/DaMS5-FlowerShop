@@ -18,4 +18,7 @@ public interface AttributeTranslationRepository extends JpaRepository<AttributeT
 
     // Recherche d'une traduction spécifique par caractéristique et langue.
     Optional<AttributeTranslation> findByIdAttributeIdAndIdLanguageId(UUID attributeId, UUID languageId);
+
+    // Traductions d'un ensemble de caractéristiques dans une langue donnée.
+    List<AttributeTranslation> findAllByIdLanguageIdAndIdAttributeIdIn(UUID languageId, List<UUID> attributeIds);
 }

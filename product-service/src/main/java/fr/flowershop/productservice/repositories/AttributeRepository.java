@@ -23,4 +23,7 @@ public interface AttributeRepository extends JpaRepository<Attribute, UUID> {
 
     // Liste boutique : caractéristiques actives et non supprimées, triées par code.
     List<Attribute> findAllByActiveTrueAndDeletedAtIsNullOrderByCodeAsc();
+
+    // Recherche un ensemble de caractéristiques par leurs identifiants.
+    List<Attribute> findAllByAttributeIdInAndDeletedAtIsNull(List<UUID> attributeIds);
 }

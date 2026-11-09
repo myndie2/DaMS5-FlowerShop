@@ -11,6 +11,7 @@ import fr.flowershop.productservice.models.Language;
 import fr.flowershop.productservice.repositories.AttributeRepository;
 import fr.flowershop.productservice.repositories.AttributeTranslationRepository;
 import fr.flowershop.productservice.repositories.LanguageRepository;
+import fr.flowershop.productservice.repositories.VariantAttributeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,15 +31,18 @@ public class AttributeService {
     private final AttributeRepository attributeRepository;
     private final AttributeTranslationRepository translationRepository;
     private final LanguageRepository languageRepository;
+    private final VariantAttributeRepository variantAttributeRepository;
 
     public AttributeService(
             AttributeRepository attributeRepository,
             AttributeTranslationRepository translationRepository,
-            LanguageRepository languageRepository
+            LanguageRepository languageRepository,
+            VariantAttributeRepository variantAttributeRepository
     ) {
         this.attributeRepository = attributeRepository;
         this.translationRepository = translationRepository;
         this.languageRepository = languageRepository;
+        this.variantAttributeRepository = variantAttributeRepository;
     }
 
     @Transactional
@@ -298,6 +302,10 @@ public class AttributeService {
             return false;
         }
 
+        if (!active && variantAttributeRepository.existsByAttributeIdAndVariantActiveTrue(attributeId)) {
+            throw new IllegalArgumentException("Cannot deactivate attribute used by active variants");
+        }
+
         Attribute attribute = result.get();
         attribute.setActive(active);
 
@@ -312,6 +320,10 @@ public class AttributeService {
 
         if (result.isEmpty()) {
             return false;
+        }
+
+        if (variantAttributeRepository.existsByAttributeIdAndVariantActiveTrue(attributeId)) {
+            throw new IllegalArgumentException("Cannot delete attribute used by active variants");
         }
 
         Attribute attribute = result.get();
