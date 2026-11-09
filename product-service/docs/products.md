@@ -14,7 +14,9 @@ Un produit :
 - peut être désactivé temporairement ;
 - peut être supprimé logiquement.
 
-Les variantes, leurs prix et leurs stocks restent dans le périmètre P2.
+Les variantes de produits et leurs caractéristiques sont gérées via les tables
+`variants` et `variant_attributes` (voir `docs/variants.md`).
+Leurs prix et stocks restent dans le périmètre P2.
 Les commandes doivent conserver leurs propres informations d’achat.
 
 ## Stockage
@@ -338,12 +340,11 @@ Le paramètre `includeInactive` ne constitue pas une autorisation.
 L’intégration doit être coordonnée avec la configuration
 Keycloak et Gateway de l’équipe, puis testée.
 
-La méthode actuelle de changement d’état ne vérifie pas
-la présence d’une variante vendable.
-
-Les conditions d’activation doivent être définies avec P2
-et implémentées avant de considérer ce critère comme terminé.
-Elles ne doivent pas être présentées comme déjà couvertes.
+La suppression d'un produit supprime logiquement toutes ses variantes qui ne sont
+pas déjà supprimées, actives ou inactives, dans la même transaction
+(voir `docs/variants.md`).
+Les conditions d’activation avancées liées à la présence d'une variante vendable
+en stock font partie du périmètre P2.
 
 ## Tests
 
