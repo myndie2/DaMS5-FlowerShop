@@ -45,7 +45,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "flowershop.logs.enabled=true", "flowershop.logs.queue-capacity=64",
@@ -95,8 +95,10 @@ class ObservabilityTest {
     void prepare() {
         TRACE_HEADERS.clear();
         CORRELATION_HEADERS.clear();
-        when(kafka.send(anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("simulated outage")));
+        // Ne pas appeler send avec les valeurs fictives des matchers pendant que
+        // le client de logs utilise deja ce mock depuis son thread d'arriere-plan.
+        doReturn(CompletableFuture.failedFuture(new IllegalStateException("simulated outage")))
+                .when(kafka).send(anyString(), any(), any());
         client = WebTestClient.bindToServer()
                 .baseUrl("http://127.0.0.1:" + environment.getRequiredProperty("local.server.port"))
                 .responseTimeout(Duration.ofSeconds(3)).build();
@@ -140,6 +142,9 @@ class ObservabilityTest {
         await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
             ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
             verify(kafka, atLeastOnce()).send(anyString(), any(), payload.capture());
+            assertThat(payload.getAllValues()).allSatisfy(value -> assertThat(value)
+                    .as("Chaque message Kafka capture doit etre une chaine JSON non nulle")
+                    .isInstanceOf(String.class));
             assertThat(payload.getAllValues()).anySatisfy(value -> {
                 var json = JsonParserFactory.getJsonParser().parseMap((String) value);
                 assertThat(json).containsEntry("trace_id", id)
@@ -232,7 +237,7 @@ class ObservabilityTest {
     @Test
     void blockedKafkaAndFullQueueDoNotBlockBusinessRequests() {
         var neverAcknowledged = new CompletableFuture<SendResult<Object, Object>>();
-        when(kafka.send(anyString(), any(), any())).thenReturn(neverAcknowledged);
+        doReturn(neverAcknowledged).when(kafka).send(anyString(), any(), any());
         try {
             requestId(null);
             await().atMost(Duration.ofSeconds(2)).untilAsserted(() -> verify(kafka, atLeastOnce())
