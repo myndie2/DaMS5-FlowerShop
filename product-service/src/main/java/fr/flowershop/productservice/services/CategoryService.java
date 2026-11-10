@@ -11,6 +11,7 @@ import fr.flowershop.productservice.models.Language;
 import fr.flowershop.productservice.repositories.CategoryRepository;
 import fr.flowershop.productservice.repositories.CategoryTranslationRepository;
 import fr.flowershop.productservice.repositories.LanguageRepository;
+import fr.flowershop.productservice.repositories.ProductCategoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,15 +31,18 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
     private final CategoryTranslationRepository translationRepository;
     private final LanguageRepository languageRepository;
+    private final ProductCategoryRepository productCategoryRepository;
 
     public CategoryService(
             CategoryRepository categoryRepository,
             CategoryTranslationRepository translationRepository,
-            LanguageRepository languageRepository
+            LanguageRepository languageRepository,
+            ProductCategoryRepository productCategoryRepository
     ) {
         this.categoryRepository = categoryRepository;
         this.translationRepository = translationRepository;
         this.languageRepository = languageRepository;
+        this.productCategoryRepository = productCategoryRepository;
     }
 
     @Transactional
@@ -232,7 +236,7 @@ public class CategoryService {
         return true;
     }
 
-    // Retire la catégorie du catalogue sans effacer ses données.
+    // Supprime logiquement la catégorie et détache les produits non supprimés.
     @Transactional
     public boolean delete(UUID categoryId) {
         Optional<Category> result =
@@ -241,6 +245,8 @@ public class CategoryService {
         if (result.isEmpty()) {
             return false;
         }
+
+        productCategoryRepository.deleteCategoryLinksForNonDeletedProducts(categoryId);
 
         Category category = result.get();
 
