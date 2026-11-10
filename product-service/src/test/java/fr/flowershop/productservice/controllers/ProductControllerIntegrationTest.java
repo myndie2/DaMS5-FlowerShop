@@ -33,6 +33,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.time.Instant;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -674,6 +675,223 @@ class ProductControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(3))
                 .andExpect(jsonPath("$.totalPages").value(2));
     }
+
+    @Test
+    void searchesNameOnlyInSelectedLanguage() throws Exception {
+        UUID productId = createTestProduct();
+        productService.setActive(productId, true);
+
+        mockMvc.perform(get("/products")
+                        .header("Accept-Language", "en")
+                        .param("search", "  ANDL  "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(1))
+                .andExpect(jsonPath("$.products[0].productId")
+                        .value(productId.toString()))
+                .andExpect(jsonPath("$.products[0].name").value("Candle"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // Le nom français ne doit pas correspondre en anglais.
+        mockMvc.perform(get("/products")
+                        .header("Accept-Language", "en")
+                        .param("search", "Bougie"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void combinesCategoryAndNameFilters() throws Exception {
+        Category category = categoryRepository.saveAndFlush(
+                new Category(UUID.randomUUID())
+        );
+
+        UUID matchingId = createActiveProductNamed("Rose");
+
+        productService.updateCategories(
+                matchingId,
+                new ProductCategoriesUpdateRequest(
+                        List.of(category.getCategoryId())
+                )
+        );
+
+        // Même nom, mais sans la catégorie recherchée.
+        createActiveProductNamed("Rose");
+
+        mockMvc.perform(get("/products")
+                        .param("search", "ros")
+                        .param("categoryId", category.getCategoryId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(1))
+                .andExpect(jsonPath("$.products[0].productId")
+                        .value(matchingId.toString()))
+                .andExpect(jsonPath("$.products[0].categoryIds[0]")
+                        .value(category.getCategoryId().toString()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        mockMvc.perform(get("/products")
+                        .param("categoryId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void breaksEqualNameTiesByIdAcrossPages() throws Exception {
+        UUID firstId = createActiveProductNamed("Rose");
+        UUID secondId = createActiveProductNamed("Rose");
+
+        List<String> expectedIds = new ArrayList<>(List.of(
+                firstId.toString(),
+                secondId.toString()
+        ));
+        expectedIds.sort(String::compareTo);
+
+        for (int page = 0; page < expectedIds.size(); page++) {
+            mockMvc.perform(get("/products")
+                            .param("page", Integer.toString(page))
+                            .param("size", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.products.length()").value(1))
+                    .andExpect(jsonPath("$.products[0].productId")
+                            .value(expectedIds.get(page)))
+                    .andExpect(jsonPath("$.totalElements").value(2))
+                    .andExpect(jsonPath("$.totalPages").value(2));
+        }
+    }
+
+    @Test
+    void excludesInactiveAndDeletedVariantsFromSearch() throws Exception {
+        UUID productId = createActiveProductNamed("Rose");
+
+        Attribute color = attributeRepository.saveAndFlush(
+                new Attribute("COLOR")
+        );
+
+        Variant inactive = new Variant(productId, "ROSE-INACTIVE");
+        inactive.setActive(false);
+        variantRepository.saveAndFlush(inactive);
+
+        Variant deleted = new Variant(productId, "ROSE-DELETED");
+        deleted.setActive(false);
+        deleted.setDeletedAt(Instant.now());
+        variantRepository.saveAndFlush(deleted);
+
+        variantAttributeRepository.saveAllAndFlush(List.of(
+                new VariantAttribute(
+                        inactive.getVariantId(),
+                        color.getAttributeId(),
+                        "Rouge"
+                ),
+                new VariantAttribute(
+                        deleted.getVariantId(),
+                        color.getAttributeId(),
+                        "Rouge"
+                )
+        ));
+
+        // Aucun SKU masqué ne doit correspondre.
+        for (String sku : List.of("ROSE-INACTIVE", "ROSE-DELETED")) {
+            mockMvc.perform(get("/products").param("sku", sku))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.products").isEmpty());
+        }
+
+        // Les caractéristiques de variantes masquées ne comptent pas non plus.
+        mockMvc.perform(get("/products")
+                        .param("attribute", color.getAttributeId() + ":rouge"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty());
+
+        // Sans filtre de variante, le produit actif reste consultable.
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(1));
+    }
+
+    @Test
+    void excludesInactiveAndDeletedAttributesFromSearch() throws Exception {
+        UUID productId = createActiveProductNamed("Rose");
+
+        Variant variant = variantRepository.saveAndFlush(
+                new Variant(productId, "ROSE-RED")
+        );
+
+        Attribute inactive = new Attribute("COLOR");
+        inactive.setActive(false);
+        attributeRepository.saveAndFlush(inactive);
+
+        Attribute deleted = new Attribute("SIZE");
+        deleted.setActive(false);
+        deleted.setDeletedAt(Instant.now());
+        attributeRepository.saveAndFlush(deleted);
+
+        variantAttributeRepository.saveAllAndFlush(List.of(
+                new VariantAttribute(
+                        variant.getVariantId(),
+                        inactive.getAttributeId(),
+                        "Rouge"
+                ),
+                new VariantAttribute(
+                        variant.getVariantId(),
+                        deleted.getAttributeId(),
+                        "M"
+                )
+        ));
+
+        mockMvc.perform(get("/products")
+                        .param("attribute", inactive.getAttributeId() + ":rouge"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty());
+
+        mockMvc.perform(get("/products")
+                        .param("attribute", deleted.getAttributeId() + ":M"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "abc", "2147483648"})
+    void rejectsInvalidSearchPage(String page) throws Exception {
+        mockMvc.perform(get("/products").param("page", page))
+                .andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "101", "abc"})
+    void rejectsInvalidSearchSize(String size) throws Exception {
+        mockMvc.perform(get("/products").param("size", size))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsInvalidSearchCriteria() throws Exception {
+        mockMvc.perform(get("/products")
+                        .param("search", "a".repeat(101)))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/products")
+                        .param("sku", "INVALID SKU"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/products")
+                        .param("sort", "UNKNOWN"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/products")
+                        .param("categoryId", "invalid"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/products")
+                        .param("attribute", UUID.randomUUID() + ": "))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/products")
+                        .param("attribute", UUID.randomUUID() + ":" + "a".repeat(256)))
+                .andExpect(status().isBadRequest());
+    }
+
+
 
     // Crée un produit complet, inactif et sans catégorie.
     private UUID createTestProduct() {

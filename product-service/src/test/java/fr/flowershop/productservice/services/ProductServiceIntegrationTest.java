@@ -6,6 +6,8 @@ import fr.flowershop.productservice.dto.ProductTranslationRequest;
 import fr.flowershop.productservice.dto.ProductResponse;
 import fr.flowershop.productservice.dto.ProductCategoriesUpdateRequest;
 import fr.flowershop.productservice.dto.ProductVatUpdateRequest;
+import fr.flowershop.productservice.dto.ProductSearchCriteria;
+import fr.flowershop.productservice.dto.ProductSort;
 import fr.flowershop.productservice.models.Category;
 import fr.flowershop.productservice.models.Product;
 import fr.flowershop.productservice.models.ProductTranslation;
@@ -559,7 +561,7 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        List<ProductResponse> responses = productService.findAll("es", false);
+        List<ProductResponse> responses = searchProducts("es");
 
         assertEquals(1, responses.size());
 
@@ -575,48 +577,25 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void listsInactiveProductsOnlyWhenRequested() {
+    void excludesInactiveProductsFromSearch() {
         ProductCreatedResponse active = productService.create(
                 new ProductRequest(vatId, List.of(), validTranslations())
         );
 
-        ProductCreatedResponse inactive = productService.create(
+        productService.create(
                 new ProductRequest(vatId, List.of(), validTranslations())
         );
 
-        Product product = productRepository.findById(
-                active.productId()
-        ).orElseThrow();
-
-        product.setActive(true);
+        productService.setActive(active.productId(), true);
 
         entityManager.flush();
         entityManager.clear();
 
-        List<ProductResponse> storefront = productService.findAll("fr", false);
+        List<ProductResponse> responses = searchProducts("fr");
 
-        assertEquals(1, storefront.size());
-        assertEquals(active.productId(), storefront.get(0).productId());
-
-        List<ProductResponse> management = productService.findAll("fr", true);
-
-        assertEquals(2, management.size());
-
-        Set<UUID> returnedIds = new HashSet<>();
-
-        for (ProductResponse response : management) {
-            returnedIds.add(response.productId());
-
-            if (response.productId().equals(inactive.productId())) {
-                assertFalse(response.active());
-                assertTrue(response.categoryIds().isEmpty());
-            }
-        }
-
-        assertEquals(
-                Set.of(active.productId(), inactive.productId()),
-                returnedIds
-        );
+        assertEquals(1, responses.size());
+        assertEquals(active.productId(), responses.get(0).productId());
+        assertTrue(responses.get(0).active());
     }
 
     @Test
@@ -634,31 +613,29 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertTrue(productService.findAll("fr", false).isEmpty());
-        assertTrue(productService.findAll("fr", true).isEmpty());
-
+        assertTrue(searchProducts("fr").isEmpty());
         assertTrue(productRepository.existsById(deleted.productId()));
     }
 
     @Test
     void returnsEmptyListWhenThereAreNoProducts() {
-        assertTrue(productService.findAll("fr", false).isEmpty());
-        assertTrue(productService.findAll("fr", true).isEmpty());
+        assertTrue(searchProducts("fr").isEmpty());
     }
 
     @Test
     void rejectsUnsupportedLanguageWhenListingProducts() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> productService.findAll("zz", false)
+                () -> searchProducts("zz")
         );
     }
 
     @Test
-    void rejectsMissingTranslationWhenListingProducts() {
+    void excludesProductsWithoutTranslationInSelectedLanguage() {
         ProductCreatedResponse created = productService.create(
                 new ProductRequest(vatId, List.of(), validTranslations())
         );
+        productService.setActive(created.productId(), true);
 
         translationRepository.deleteById(new ProductTranslationId(
                 created.productId(), ITALIAN_ID
@@ -667,10 +644,8 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> productService.findAll("it", true)
-        );
+        assertTrue(searchProducts("it").isEmpty());
+        assertEquals(1, searchProducts("fr").size());
     }
 
     @Test
@@ -1129,8 +1104,7 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
                 created.productId(), "fr", true
         ).isEmpty());
 
-        assertTrue(productService.findAll("fr", false).isEmpty());
-        assertTrue(productService.findAll("fr", true).isEmpty());
+        assertTrue(searchProducts("fr").isEmpty());
     }
 
     @Test
@@ -1374,5 +1348,21 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
     void returnsFalseWhenChangingStateOfUnknownProduct() {
         assertFalse(productService.setActive(UUID.randomUUID(), true));
         assertFalse(productService.setActive(UUID.randomUUID(), false));
+    }
+
+    // Consulte la première page du catalogue public.
+    private List<ProductResponse> searchProducts(String languageCode) {
+        return productService.search(
+                languageCode,
+                new ProductSearchCriteria(
+                        null,
+                        null,
+                        null,
+                        List.of(),
+                        ProductSort.NAME_ASC,
+                        0,
+                        20
+                )
+        ).products();
     }
 }
