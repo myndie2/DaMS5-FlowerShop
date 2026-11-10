@@ -20,8 +20,17 @@ import fr.flowershop.productservice.repositories.ProductRepository;
 import fr.flowershop.productservice.repositories.ProductTranslationRepository;
 import fr.flowershop.productservice.repositories.VatRepository;
 import fr.flowershop.productservice.repositories.VariantRepository;
+import fr.flowershop.productservice.dto.ProductAttributeFilter;
+import fr.flowershop.productservice.dto.ProductPageResponse;
+import fr.flowershop.productservice.dto.ProductSearchCriteria;
+import fr.flowershop.productservice.repositories.ProductSpecifications;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +43,7 @@ import java.util.Map;
 import java.time.Instant;
 
 @Service
+@Validated
 public class ProductService {
 
     private final ProductRepository productRepository;
@@ -421,5 +431,106 @@ public class ProductService {
         result.get().setActive(active);
 
         return true;
+    }
+
+    // Recherche le catalogue public et prépare une réponse paginée.
+    @Transactional(readOnly = true)
+    public ProductPageResponse search(String languageCode, @NotNull @Valid ProductSearchCriteria criteria) {
+        // JPA utilise un entier pour la position du premier résultat.
+        long offset = (long) criteria.page() * criteria.size();
+
+        if (offset > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Requested page is too large");
+        }
+
+        // Une caractéristique ne peut être demandée qu'une fois.
+        Set<UUID> attributeIds = new HashSet<>();
+
+        for (ProductAttributeFilter filter : criteria.attributes()) {
+            if (!attributeIds.add(filter.attributeId())) {
+                throw new IllegalArgumentException("An attribute cannot appear more than once");
+            }
+        }
+
+        Language language = languageRepository.findByCode(languageCode)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unsupported language"
+                ));
+
+        // Le tri est défini dans la spécification, la pagination reste en base.
+        Page<Product> result = productRepository.findAll(
+                ProductSpecifications.matching(
+                        criteria,
+                        language.getLanguageId()
+                ),
+                PageRequest.of(criteria.page(), criteria.size())
+        );
+
+        List<ProductResponse> responses = new ArrayList<>();
+
+        if (result.hasContent()) {
+            List<UUID> productIds = new ArrayList<>();
+
+            for (Product product : result.getContent()) {
+                productIds.add(product.getProductId());
+            }
+
+            // Charge uniquement les traductions de la page.
+            Map<UUID, ProductTranslation> translations = new HashMap<>();
+
+            for (ProductTranslation translation :
+                    translationRepository
+                            .findAllByIdLanguageIdAndIdProductIdIn(
+                                    language.getLanguageId(),
+                                    productIds
+                            )) {
+                translations.put(
+                        translation.getId().getProductId(),
+                        translation
+                );
+            }
+
+            // Charge les associations de catégories pour toute la page.
+            Map<UUID, List<UUID>> categories = new HashMap<>();
+
+            for (ProductCategory association :
+                    productCategoryRepository
+                            .findAllByIdProductIdIn(productIds)) {
+                categories.computeIfAbsent(
+                        association.getId().getProductId(),
+                        id -> new ArrayList<>()
+                ).add(association.getId().getCategoryId());
+            }
+
+            for (Product product : result.getContent()) {
+                ProductTranslation translation =
+                        translations.get(product.getProductId());
+
+                if (translation == null) {
+                    throw new IllegalStateException("Required product translation is missing");
+                }
+
+                List<UUID> categoryIds = categories.getOrDefault(product.getProductId(), new ArrayList<>());
+                categoryIds.sort(UUID::compareTo);
+
+                responses.add(new ProductResponse(
+                        product.getProductId(),
+                        product.getVatId(),
+                        categoryIds,
+                        product.isActive(),
+                        language.getLanguageId(),
+                        translation.getName(),
+                        translation.getDescription()
+                ));
+            }
+        }
+
+        return new ProductPageResponse(
+                responses,
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
     }
 }

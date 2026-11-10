@@ -11,4 +11,6 @@ public interface ProductTranslationRepository
         extends JpaRepository<ProductTranslation, ProductTranslationId> {
 
     List<ProductTranslation> findAllByIdLanguageId(UUID languageId);
+
+    List<ProductTranslation> findAllByIdLanguageIdAndIdProductIdIn(UUID languageId, List<UUID> productIds);
 }
