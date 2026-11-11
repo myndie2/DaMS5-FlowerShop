@@ -74,4 +74,22 @@ class PromotionControllerIntegrationTest extends PostgresIntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void rejectsNullProductId() throws Exception {
+        mockMvc.perform(post("/promotions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "code": "NULL_PRODUCT",
+                                  "discountType": "FIXED_AMOUNT",
+                                  "value": 10,
+                                  "startDate": "2026-01-01T00:00:00Z",
+                                  "endDate": "2099-01-01T00:00:00Z",
+                                  "active": true,
+                                  "productIds": [null]
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+    }
 }

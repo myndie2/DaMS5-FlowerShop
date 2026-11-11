@@ -22,7 +22,7 @@ public record PromotionRequest(
         @NotNull OffsetDateTime startDate,
         @NotNull OffsetDateTime endDate,
         boolean active,
-        Set<UUID> productIds
+        Set<@NotNull UUID> productIds
 ) {
 
     @AssertTrue(message = "endDate must be after startDate")
