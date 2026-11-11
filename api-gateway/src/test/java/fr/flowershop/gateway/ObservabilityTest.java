@@ -16,7 +16,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
@@ -31,7 +30,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.convention.TestBean;
+import fr.flowershop.gateway.support.RecordingKafkaTemplate;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -41,11 +41,6 @@ import reactor.netty.http.server.HttpServer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "flowershop.logs.enabled=true", "flowershop.logs.queue-capacity=64",
@@ -78,7 +73,7 @@ class ObservabilityTest {
     @Autowired
     private ApplicationContext context;
 
-    @MockitoBean
+    @TestBean(methodName = "createKafka")
     private KafkaTemplate<Object, Object> kafka;
 
     private final Queue<ILoggingEvent> allLogs = new ConcurrentLinkedQueue<>();
@@ -91,12 +86,18 @@ class ObservabilityTest {
         registry.add("flowershop.services.demo.url", () -> "http://127.0.0.1:" + TARGET.port());
     }
 
+    static KafkaTemplate<Object, Object> createKafka() {
+        return new RecordingKafkaTemplate();
+    }
+
+    private RecordingKafkaTemplate recordedKafka() {
+        return (RecordingKafkaTemplate) kafka;
+    }
+
     @BeforeEach
     void prepare() {
         TRACE_HEADERS.clear();
         CORRELATION_HEADERS.clear();
-        when(kafka.send(anyString(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("simulated outage")));
         client = WebTestClient.bindToServer()
                 .baseUrl("http://127.0.0.1:" + environment.getRequiredProperty("local.server.port"))
                 .responseTimeout(Duration.ofSeconds(3)).build();
@@ -117,8 +118,10 @@ class ObservabilityTest {
 
     @AfterEach
     void detach() {
-        ((Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME)).detachAppender(appender);
-        appender.stop();
+        if (appender != null) {
+            ((Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME)).detachAppender(appender);
+            appender.stop();
+        }
     }
 
     @AfterAll
@@ -138,9 +141,12 @@ class ObservabilityTest {
             assertThat(event.getFormattedMessage()).contains("route=demo-messages-read-v1", "status=200", "duration_ms=");
         });
         await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
-            ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
-            verify(kafka, atLeastOnce()).send(anyString(), any(), payload.capture());
-            assertThat(payload.getAllValues()).anySatisfy(value -> {
+            var payloads = recordedKafka().messages().stream().map(RecordingKafkaTemplate.Message::payload).toList();
+            assertThat(payloads).isNotEmpty();
+            assertThat(payloads).allSatisfy(value -> assertThat(value)
+                    .as("Chaque message Kafka capture doit etre une chaine JSON non nulle")
+                    .isInstanceOf(String.class));
+            assertThat(payloads).anySatisfy(value -> {
                 var json = JsonParserFactory.getJsonParser().parseMap((String) value);
                 assertThat(json).containsEntry("trace_id", id)
                         .containsEntry("service", "api-gateway").containsKey("timestamp");
@@ -232,11 +238,11 @@ class ObservabilityTest {
     @Test
     void blockedKafkaAndFullQueueDoNotBlockBusinessRequests() {
         var neverAcknowledged = new CompletableFuture<SendResult<Object, Object>>();
-        when(kafka.send(anyString(), any(), any())).thenReturn(neverAcknowledged);
+        recordedKafka().respondWith(neverAcknowledged);
         try {
             requestId(null);
-            await().atMost(Duration.ofSeconds(2)).untilAsserted(() -> verify(kafka, atLeastOnce())
-                    .send(anyString(), any(), any()));
+            await().atMost(Duration.ofSeconds(2)).untilAsserted(() -> assertThat(recordedKafka().messages())
+                    .anySatisfy(message -> assertThat(message.result()).isSameAs(neverAcknowledged)));
             for (int index = 0; index < 80; index++) {
                 requestId(null);
             }
