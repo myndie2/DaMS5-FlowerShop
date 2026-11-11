@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/products")
@@ -73,7 +74,10 @@ public class ProductController {
             List<String> attributes,
             @RequestParam(defaultValue = "NAME_ASC") ProductSort sort,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(defaultValue = "false") boolean inStock
     ) {
         ProductSearchCriteria criteria = new ProductSearchCriteria(
                 search,
@@ -82,7 +86,10 @@ public class ProductController {
                 parseAttributes(attributes),
                 sort,
                 page,
-                size
+                size,
+                minPrice,
+                maxPrice,
+                inStock
         );
 
         return productService.search(

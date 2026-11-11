@@ -9,6 +9,9 @@ import fr.flowershop.productservice.models.ProductCategory;
 import fr.flowershop.productservice.models.ProductTranslation;
 import fr.flowershop.productservice.models.Variant;
 import fr.flowershop.productservice.models.VariantAttribute;
+import fr.flowershop.productservice.models.VariantPrice;
+import fr.flowershop.productservice.models.VariantStock;
+import fr.flowershop.productservice.models.Vat;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
@@ -17,10 +20,12 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 public final class ProductSpecifications {
 
@@ -70,7 +75,11 @@ public final class ProductSpecifications {
                 ));
             }
 
-            if (criteria.sku() != null || !criteria.attributes().isEmpty()) {
+            if (criteria.sku() != null
+                    || !criteria.attributes().isEmpty()
+                    || criteria.minPrice() != null
+                    || criteria.maxPrice() != null
+                    || criteria.inStock()) {
                 conditions.add(hasMatchingVariant(
                         product,
                         query,
@@ -137,6 +146,20 @@ public final class ProductSpecifications {
             ));
         }
 
+        if (criteria.inStock()) {
+            conditions.add(hasStock(variant, variantQuery, builder));
+        }
+
+        if (criteria.minPrice() != null || criteria.maxPrice() != null) {
+            conditions.add(hasPriceInRange(
+                    product,
+                    variant,
+                    variantQuery,
+                    builder,
+                    criteria
+            ));
+        }
+
         for (ProductAttributeFilter filter : criteria.attributes()) {
             Subquery<Integer> attributeQuery =
                     variantQuery.subquery(Integer.class);
@@ -175,6 +198,89 @@ public final class ProductSpecifications {
         variantQuery.where(conditions.toArray(new Predicate[0]));
 
         return builder.exists(variantQuery);
+    }
+
+    // Un stock absent ou nul ne correspond pas au filtre "en stock".
+    private static Predicate hasStock(
+            Root<Variant> variant,
+            Subquery<?> parentQuery,
+            CriteriaBuilder builder
+    ) {
+        Subquery<Integer> stockQuery = parentQuery.subquery(Integer.class);
+        Root<VariantStock> stock = stockQuery.from(VariantStock.class);
+
+        stockQuery.select(builder.literal(1));
+        stockQuery.where(
+                builder.equal(
+                        stock.get("variantId"),
+                        variant.get("variantId")
+                ),
+                builder.greaterThan(stock.<Integer>get("quantity"), 0)
+        );
+
+        return builder.exists(stockQuery);
+    }
+
+    // Compare les bornes au TTC arrondi à deux décimales.
+    private static Predicate hasPriceInRange(
+            Root<Product> product,
+            Root<Variant> variant,
+            Subquery<?> parentQuery,
+            CriteriaBuilder builder,
+            ProductSearchCriteria criteria
+    ) {
+        Subquery<Integer> priceQuery = parentQuery.subquery(Integer.class);
+        Root<VariantPrice> price = priceQuery.from(VariantPrice.class);
+        Root<Vat> vat = priceQuery.from(Vat.class);
+
+        // TTC = HT × (1 + taux de TVA / 100).
+        Expression<BigDecimal> vatMultiplier = builder.sum(
+                builder.literal(BigDecimal.ONE),
+                builder.prod(
+                        vat.<BigDecimal>get("rate"),
+                        builder.literal(new BigDecimal("0.01"))
+                )
+        );
+
+        Expression<BigDecimal> amountTtc = builder.function(
+                "round",
+                BigDecimal.class,
+                builder.prod(
+                        price.<BigDecimal>get("amountHt"),
+                        vatMultiplier
+                ),
+                builder.literal(2)
+        );
+
+        List<Predicate> conditions = new ArrayList<>();
+
+        conditions.add(builder.equal(
+                price.get("variantId"),
+                variant.get("variantId")
+        ));
+        conditions.add(builder.equal(
+                vat.get("vatId"),
+                product.get("vatId")
+        ));
+
+        if (criteria.minPrice() != null) {
+            conditions.add(builder.greaterThanOrEqualTo(
+                    amountTtc,
+                    criteria.minPrice()
+            ));
+        }
+
+        if (criteria.maxPrice() != null) {
+            conditions.add(builder.lessThanOrEqualTo(
+                    amountTtc,
+                    criteria.maxPrice()
+            ));
+        }
+
+        priceQuery.select(builder.literal(1));
+        priceQuery.where(conditions.toArray(new Predicate[0]));
+
+        return builder.exists(priceQuery);
     }
 
     private static void applyOrdering(

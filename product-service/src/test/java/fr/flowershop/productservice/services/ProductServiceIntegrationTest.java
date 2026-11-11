@@ -1350,7 +1350,7 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
         assertFalse(productService.setActive(UUID.randomUUID(), false));
     }
 
-    // Consulte la première page du catalogue public.
+    // Consulte la première page sans filtre de prix ni de stock.
     private List<ProductResponse> searchProducts(String languageCode) {
         return productService.search(
                 languageCode,
@@ -1361,7 +1361,10 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
                         List.of(),
                         ProductSort.NAME_ASC,
                         0,
-                        20
+                        20,
+                        null,
+                        null,
+                        false
                 )
         ).products();
     }

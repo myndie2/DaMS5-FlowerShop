@@ -28,6 +28,10 @@ import fr.flowershop.productservice.models.VariantAttribute;
 import fr.flowershop.productservice.repositories.AttributeRepository;
 import fr.flowershop.productservice.repositories.VariantRepository;
 import fr.flowershop.productservice.repositories.VariantAttributeRepository;
+import fr.flowershop.productservice.models.VariantPrice;
+import fr.flowershop.productservice.models.VariantStock;
+import fr.flowershop.productservice.repositories.VariantPriceRepository;
+import fr.flowershop.productservice.repositories.VariantStockRepository;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -78,6 +82,12 @@ class ProductControllerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private VariantAttributeRepository variantAttributeRepository;
+
+    @Autowired
+    private VariantPriceRepository variantPriceRepository;
+
+    @Autowired
+    private VariantStockRepository variantStockRepository;
 
     private UUID vatId;
 
@@ -888,6 +898,109 @@ class ProductControllerIntegrationTest extends PostgresIntegrationTest {
 
         mockMvc.perform(get("/products")
                         .param("attribute", UUID.randomUUID() + ":" + "a".repeat(256)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void filtersByInclusiveTtcPriceBounds() throws Exception {
+        UUID productId = createActiveProductNamed("Rose");
+        Variant variant = variantRepository.saveAndFlush(
+                new Variant(productId, "ROSE-PRICE")
+        );
+
+        variantPriceRepository.saveAndFlush(new VariantPrice(
+                variant.getVariantId(),
+                new BigDecimal("20.00"),
+                Instant.now()
+        ));
+
+        mockMvc.perform(get("/products")
+                        .param("minPrice", "24.00")
+                        .param("maxPrice", "24.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(1))
+                .andExpect(jsonPath("$.products[0].productId")
+                        .value(productId.toString()));
+
+        mockMvc.perform(get("/products")
+                        .param("maxPrice", "23.99"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty());
+
+        mockMvc.perform(get("/products")
+                        .param("minPrice", "24.01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty());
+    }
+
+    @Test
+    void requiresPriceAndStockOnTheSameVariant() throws Exception {
+        UUID productId = createActiveProductNamed("Rose");
+
+        Variant cheap = variantRepository.saveAndFlush(
+                new Variant(productId, "ROSE-CHEAP")
+        );
+        Variant expensive = variantRepository.saveAndFlush(
+                new Variant(productId, "ROSE-EXPENSIVE")
+        );
+
+        variantPriceRepository.saveAllAndFlush(List.of(
+                new VariantPrice(
+                        cheap.getVariantId(),
+                        new BigDecimal("10.00"),
+                        Instant.now()
+                ),
+                new VariantPrice(
+                        expensive.getVariantId(),
+                        new BigDecimal("50.00"),
+                        Instant.now()
+                )
+        ));
+
+        // Seule la variante chère est en stock.
+        variantStockRepository.saveAllAndFlush(List.of(
+                new VariantStock(cheap.getVariantId(), 0, Instant.now()),
+                new VariantStock(expensive.getVariantId(), 3, Instant.now())
+        ));
+
+        // La variante bon marché correspond si le stock n'est pas filtré.
+        mockMvc.perform(get("/products").param("maxPrice", "20.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(1));
+
+        // Le prix bas et le stock positif sont sur deux variantes différentes.
+        mockMvc.perform(get("/products")
+                        .param("maxPrice", "20.00")
+                        .param("inStock", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty());
+
+        // La variante chère satisfait bien les deux conditions.
+        mockMvc.perform(get("/products")
+                        .param("minPrice", "60.00")
+                        .param("maxPrice", "60.00")
+                        .param("inStock", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(1));
+    }
+
+    @Test
+    void rejectsInvalidPriceBounds() throws Exception {
+        mockMvc.perform(get("/products")
+                        .param("minPrice", "-1"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/products")
+                        .param("maxPrice", "10.001"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/products")
+                        .param("minPrice", "30")
+                        .param("maxPrice", "20"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/products")
+                        .param("minPrice", "invalid"))
                 .andExpect(status().isBadRequest());
     }
 
