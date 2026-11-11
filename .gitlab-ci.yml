@@ -573,3 +573,67 @@ image_promotion_service:
     IMAGE_CONTEXT: promotion-service
     IMAGE_DIGEST_FILE: promotion-service-image-digest.txt
     IMAGE_JAR: promotion-service/build/libs/app.jar
+
+deploy_promotion_service:
+  stage: deploy
+  needs:
+    - job: image_promotion_service
+      artifacts: true
+    - job: deploy_kafka
+      artifacts: false
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script: *kubectl_setup
+  script:
+    - |
+      test -s promotion-service-image-digest.txt
+      IMAGE_DIGEST="$(cat promotion-service-image-digest.txt)"
+
+      if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Digest absent ou invalide : déploiement annulé."
+        exit 1
+      fi
+
+      RENDER_DIR="$(mktemp -d)"
+      cp k8s/promotion-service.yaml "$RENDER_DIR/promotion-service.yaml"
+
+      cat > "$RENDER_DIR/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+        - promotion-service.yaml
+      images:
+        - name: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service
+          newName: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service
+          digest: ${IMAGE_DIGEST}
+      EOF
+
+      kubectl kustomize "$RENDER_DIR" > /tmp/promotion-service-rendered.yaml
+
+      if ! grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service@${IMAGE_DIGEST}" \
+          /tmp/promotion-service-rendered.yaml; then
+        echo "La référence de l'image ne correspond pas à l'image publiée."
+        exit 1
+      fi
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        get secret gitlab-com-registry flowershop-promotion-db -o name
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply --dry-run=server -f /tmp/promotion-service-rendered.yaml
+
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply -f /tmp/promotion-service-rendered.yaml
+
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        statefulset/flowershop-promotion-db --timeout=300s
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        deployment/flowershop-promotion-service --timeout=600s
