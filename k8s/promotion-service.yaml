@@ -1,0 +1,188 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-promotion-service
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-promotion-service
+  template:
+    metadata:
+      labels:
+        app: flowershop-promotion-service
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: gitlab-com-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: promotion-service
+          image: registry.gitlab.com/laysa66/flowershop-images/promotion-service:ci-managed
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://flowershop-promotion-db:5432/promotiondb
+            - name: DB_USER
+              value: promotion
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-promotion-db
+                  key: password
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: flowershop-kafka:9092
+            - name: APP_ENVIRONMENT
+              value: kubernetes
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=60"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-promotion-service
+  namespace: polytech-dams5-02
+  labels:
+    app: flowershop-promotion-service
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-promotion-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-promotion-db
+  namespace: polytech-dams5-02
+  labels:
+    app: flowershop-promotion-db
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-promotion-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: flowershop-promotion-db
+  namespace: polytech-dams5-02
+spec:
+  serviceName: flowershop-promotion-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-promotion-db
+  template:
+    metadata:
+      labels:
+        app: flowershop-promotion-db
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:17.6
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: promotiondb
+            - name: POSTGRES_USER
+              value: promotion
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-promotion-db
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          startupProbe:
+            exec:
+              command: [pg_isready, -U, promotion, -d, promotiondb]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, promotion, -d, promotiondb]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 2Gi
