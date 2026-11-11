@@ -1059,6 +1059,83 @@ class ProductControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.products[1].fromPriceTtc").value(60.00));
     }
 
+    @Test
+    void filtersAndDisplaysRoundedTtcPrice() throws Exception {
+        UUID productId = createActiveProductNamed("Rose");
+        Variant variant = variantRepository.saveAndFlush(
+                new Variant(productId, "ROSE-ROUNDING")
+        );
+
+        // TVA de 20 % : 10,03 HT donne 12,036, arrondi à 12,04 TTC.
+        variantPriceRepository.saveAndFlush(new VariantPrice(
+                variant.getVariantId(),
+                new BigDecimal("10.03"),
+                Instant.now()
+        ));
+
+        mockMvc.perform(get("/products")
+                        .param("minPrice", "12.04")
+                        .param("maxPrice", "12.04"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(1))
+                .andExpect(jsonPath("$.products[0].fromPriceTtc").value(12.04));
+
+        mockMvc.perform(get("/products").param("maxPrice", "12.03"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty());
+    }
+
+    @Test
+    void paginatesEqualPricesWithoutDuplicateProducts() throws Exception {
+        UUID firstId = createActiveProductNamed("Rose");
+        UUID secondId = createActiveProductNamed("Bouquet");
+
+        Variant first = variantRepository.saveAndFlush(
+                new Variant(firstId, "ROSE-FIRST")
+        );
+        Variant another = variantRepository.saveAndFlush(
+                new Variant(firstId, "ROSE-SECOND")
+        );
+        Variant second = variantRepository.saveAndFlush(
+                new Variant(secondId, "BOUQUET-FIRST")
+        );
+
+        // Deux variantes correspondantes du même produit ne doivent pas le dupliquer.
+        variantPriceRepository.saveAllAndFlush(List.of(
+                new VariantPrice(
+                        first.getVariantId(), new BigDecimal("10.00"), Instant.now()
+                ),
+                new VariantPrice(
+                        another.getVariantId(), new BigDecimal("10.00"), Instant.now()
+                ),
+                new VariantPrice(
+                        second.getVariantId(), new BigDecimal("10.00"), Instant.now()
+                )
+        ));
+
+        List<String> expectedIds = new ArrayList<>(List.of(
+                firstId.toString(),
+                secondId.toString()
+        ));
+        expectedIds.sort(String::compareTo);
+
+        for (String sort : List.of("PRICE_ASC", "PRICE_DESC")) {
+            for (int page = 0; page < expectedIds.size(); page++) {
+                mockMvc.perform(get("/products")
+                                .param("sort", sort)
+                                .param("page", Integer.toString(page))
+                                .param("size", "1"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.products.length()").value(1))
+                        .andExpect(jsonPath("$.products[0].productId")
+                                .value(expectedIds.get(page)))
+                        .andExpect(jsonPath("$.products[0].fromPriceTtc").value(12.00))
+                        .andExpect(jsonPath("$.totalElements").value(2))
+                        .andExpect(jsonPath("$.totalPages").value(2));
+            }
+        }
+    }
+
 
     // Crée un produit complet, inactif et sans catégorie.
     private UUID createTestProduct() {

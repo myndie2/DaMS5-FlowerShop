@@ -187,9 +187,12 @@ Accept-Language: fr
 | `categoryId` | UUID d’une catégorie associée au produit | Aucun filtre |
 | `sku` | Référence exacte d’une variante, entre 2 et 50 caractères alphanumériques, `_` ou `-` | Aucun filtre |
 | `attribute` | Caractéristique au format `UUID:valeur`, répétable jusqu’à 10 fois | Aucun filtre |
-| `sort` | `NAME_ASC` ou `NAME_DESC` | `NAME_ASC` |
+| `sort` | `NAME_ASC`, `NAME_DESC`, `PRICE_ASC` ou `PRICE_DESC` | `NAME_ASC` |
 | `page` | Numéro de page, supérieur ou égal à 0 | `0` |
 | `size` | Nombre de produits par page, entre 1 et 100 | `20` |
+| `minPrice` | Prix TTC minimum inclus, en EUR, positif ou nul, deux décimales maximum | Aucun minimum |
+| `maxPrice` | Prix TTC maximum inclus, en EUR, positif ou nul, deux décimales maximum | Aucun maximum |
+| `inStock` | Si `true`, exige un stock initialisé avec une quantité positive | `false` |
 
 Les filtres sont combinés avec ET.
 
@@ -220,18 +223,31 @@ Le SKU et toutes les caractéristiques demandées doivent correspondre
 à une même variante active et non supprimée.
 Les caractéristiques inactives ou supprimées ne correspondent pas.
 
-Sans filtre SKU ou caractéristique, la présence d’une variante active
-n’est pas exigée par cette recherche.
+Sans filtre de variante, de prix ou de stock, et avec un tri par nom,
+la présence d’une variante active n’est pas exigée.
+
+Lorsqu’un filtre de variante, de prix ou de stock est demandé, une même
+variante active et non supprimée doit satisfaire toutes ces conditions.
+Un tri par prix exige également une variante correspondante avec un prix.
 
 Les produits inactifs et supprimés sont toujours exclus de la liste.
 Le paramètre historique `includeInactive` n’est plus pris en charge
 pour cette liste ; il ne permet pas d’afficher les produits inactifs.
 
-Le tri utilise le nom traduit, sans distinction de casse, puis
-l’identifiant croissant pour départager les noms identiques.
-L’ordre reste déterministe tant que les données ne changent pas.
-Des modifications du catalogue entre deux requêtes peuvent déplacer
-les produits entre les pages.
+Les tris `NAME_ASC` et `NAME_DESC` utilisent le nom traduit sans distinction
+de casse. Les tris `PRICE_ASC` et `PRICE_DESC` utilisent le prix TTC minimal
+des variantes correspondant à tous les filtres, y compris les bornes de prix.
+
+Tous les tris départagent les valeurs identiques par identifiant de produit
+croissant. Des modifications du catalogue entre deux requêtes peuvent
+déplacer les produits entre les pages.
+
+Les prix sont exprimés en EUR TTC, calculés avec la TVA du produit
+et arrondis à deux décimales. Les bornes sont inclusives.
+Un minimum supérieur au maximum est refusé.
+
+`inStock=false` désactive le filtre de stock ; il ne sélectionne pas
+uniquement les ruptures. La consultation ne réserve aucun stock.
 
 Exemple de réponse vide :
 
@@ -245,8 +261,8 @@ Exemple de réponse vide :
 }
 ```
 
-Chaque produit contient `productId`, `vatId`, `categoryIds`, `active`,
-`languageId`, `name` et `description`.
+Chaque résultat contient `productId`, `vatId`, `categoryIds`, `active`,
+`languageId`, `name`, `description`, `fromPriceTtc` et `currency`.
 
 Une page au-delà des résultats retourne un tableau vide en conservant
 les totaux. Une référence de catégorie, de SKU ou de caractéristique
