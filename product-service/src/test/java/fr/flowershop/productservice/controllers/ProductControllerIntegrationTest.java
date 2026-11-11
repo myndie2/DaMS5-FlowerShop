@@ -1004,6 +1004,60 @@ class ProductControllerIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void sortsByMinimumMatchingTtcPrice() throws Exception {
+        UUID firstId = createActiveProductNamed("Rose");
+        UUID secondId = createActiveProductNamed("Bouquet");
+
+        Variant cheap = variantRepository.saveAndFlush(
+                new Variant(firstId, "ROSE-CHEAP")
+        );
+        Variant expensive = variantRepository.saveAndFlush(
+                new Variant(firstId, "ROSE-EXPENSIVE")
+        );
+        Variant medium = variantRepository.saveAndFlush(
+                new Variant(secondId, "BOUQUET-MEDIUM")
+        );
+
+        variantPriceRepository.saveAllAndFlush(List.of(
+                new VariantPrice(
+                        cheap.getVariantId(), new BigDecimal("10.00"), Instant.now()
+                ),
+                new VariantPrice(
+                        expensive.getVariantId(), new BigDecimal("50.00"), Instant.now()
+                ),
+                new VariantPrice(
+                        medium.getVariantId(), new BigDecimal("20.00"), Instant.now()
+                )
+        ));
+
+        // Aucun prix : ce produit est exclu uniquement du tri par prix.
+        createActiveProductNamed("Sans prix");
+
+        mockMvc.perform(get("/products").param("sort", "PRICE_ASC"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(2))
+                .andExpect(jsonPath("$.products[0].productId").value(firstId.toString()))
+                .andExpect(jsonPath("$.products[1].productId").value(secondId.toString()))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.products[0].fromPriceTtc").value(12.00))
+                .andExpect(jsonPath("$.products[1].fromPriceTtc").value(24.00))
+                .andExpect(jsonPath("$.products[0].currency").value("EUR"));
+
+        mockMvc.perform(get("/products").param("sort", "PRICE_DESC"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].productId").value(secondId.toString()))
+                .andExpect(jsonPath("$.products[1].productId").value(firstId.toString()));
+
+        mockMvc.perform(get("/products")
+                        .param("sort", "PRICE_ASC")
+                        .param("minPrice", "15.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].productId").value(secondId.toString()))
+                .andExpect(jsonPath("$.products[1].productId").value(firstId.toString()))
+                .andExpect(jsonPath("$.products[0].fromPriceTtc").value(24.00))
+                .andExpect(jsonPath("$.products[1].fromPriceTtc").value(60.00));
+    }
 
 
     // Crée un produit complet, inactif et sans catégorie.

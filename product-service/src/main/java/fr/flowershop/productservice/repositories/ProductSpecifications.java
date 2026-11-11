@@ -12,6 +12,7 @@ import fr.flowershop.productservice.models.VariantAttribute;
 import fr.flowershop.productservice.models.VariantPrice;
 import fr.flowershop.productservice.models.VariantStock;
 import fr.flowershop.productservice.models.Vat;
+import jakarta.persistence.criteria.CommonAbstractCriteria;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
@@ -75,25 +76,33 @@ public final class ProductSpecifications {
                 ));
             }
 
+            boolean priceSort = isPriceSort(criteria.sort());
+
             if (criteria.sku() != null
                     || !criteria.attributes().isEmpty()
+                    || criteria.inStock()
                     || criteria.minPrice() != null
                     || criteria.maxPrice() != null
-                    || criteria.inStock()) {
+                    || priceSort) {
                 conditions.add(hasMatchingVariant(
                         product,
                         query,
                         builder,
-                        criteria
+                        criteria,
+                        priceSort
                 ));
             }
 
             if (!Long.class.equals(query.getResultType())) {
-                applyOrdering(query, builder, product, translation, criteria.sort());
+                applyOrdering(query, builder, product, translation, criteria);
             }
 
             return builder.and(conditions.toArray(new Predicate[0]));
         };
+    }
+
+    private static boolean isPriceSort(ProductSort sort) {
+        return sort == ProductSort.PRICE_ASC || sort == ProductSort.PRICE_DESC;
     }
 
     private static Predicate hasCategory(
@@ -125,11 +134,39 @@ public final class ProductSpecifications {
             Root<Product> product,
             CriteriaQuery<?> query,
             CriteriaBuilder builder,
-            ProductSearchCriteria criteria
+            ProductSearchCriteria criteria,
+            boolean requirePrice
     ) {
         Subquery<Integer> variantQuery = query.subquery(Integer.class);
         Root<Variant> variant = variantQuery.from(Variant.class);
 
+        List<Predicate> conditions = matchingVariantConditions(
+                product, variant, variantQuery, builder, criteria
+        );
+
+        // Un tri par prix exclut les variantes sans prix initialisé.
+        if (requirePrice
+                || criteria.minPrice() != null
+                || criteria.maxPrice() != null) {
+            conditions.add(hasPriceInRange(
+                    product, variant, variantQuery, builder, criteria
+            ));
+        }
+
+        variantQuery.select(builder.literal(1));
+        variantQuery.where(conditions.toArray(new Predicate[0]));
+
+        return builder.exists(variantQuery);
+    }
+
+    // Conditions partagées par la sélection et le calcul du prix minimum.
+    private static List<Predicate> matchingVariantConditions(
+            Root<Product> product,
+            Root<Variant> variant,
+            Subquery<?> variantQuery,
+            CriteriaBuilder builder,
+            ProductSearchCriteria criteria
+    ) {
         List<Predicate> conditions = new ArrayList<>();
 
         conditions.add(builder.equal(
@@ -150,57 +187,53 @@ public final class ProductSpecifications {
             conditions.add(hasStock(variant, variantQuery, builder));
         }
 
-        if (criteria.minPrice() != null || criteria.maxPrice() != null) {
-            conditions.add(hasPriceInRange(
-                    product,
-                    variant,
-                    variantQuery,
-                    builder,
-                    criteria
+        for (ProductAttributeFilter filter : criteria.attributes()) {
+            conditions.add(hasAttribute(
+                    variant, variantQuery, builder, filter
             ));
         }
 
-        for (ProductAttributeFilter filter : criteria.attributes()) {
-            Subquery<Integer> attributeQuery =
-                    variantQuery.subquery(Integer.class);
-
-            Root<VariantAttribute> value =
-                    attributeQuery.from(VariantAttribute.class);
-            Root<Attribute> attribute =
-                    attributeQuery.from(Attribute.class);
-
-            attributeQuery.select(builder.literal(1));
-            attributeQuery.where(
-                    builder.equal(
-                            value.get("id").get("variantId"),
-                            variant.get("variantId")
-                    ),
-                    builder.equal(
-                            value.get("id").get("attributeId"),
-                            attribute.get("attributeId")
-                    ),
-                    builder.equal(
-                            attribute.get("attributeId"),
-                            filter.attributeId()
-                    ),
-                    builder.isTrue(attribute.get("active")),
-                    builder.isNull(attribute.get("deletedAt")),
-                    builder.equal(
-                            builder.lower(value.get("value")),
-                            builder.lower(builder.literal(filter.value().strip()))
-                    )
-            );
-
-            conditions.add(builder.exists(attributeQuery));
-        }
-
-        variantQuery.select(builder.literal(1));
-        variantQuery.where(conditions.toArray(new Predicate[0]));
-
-        return builder.exists(variantQuery);
+        return conditions;
     }
 
-    // Un stock absent ou nul ne correspond pas au filtre "en stock".
+    private static Predicate hasAttribute(
+            Root<Variant> variant,
+            Subquery<?> parentQuery,
+            CriteriaBuilder builder,
+            ProductAttributeFilter filter
+    ) {
+        Subquery<Integer> attributeQuery =
+                parentQuery.subquery(Integer.class);
+
+        Root<VariantAttribute> value =
+                attributeQuery.from(VariantAttribute.class);
+        Root<Attribute> attribute = attributeQuery.from(Attribute.class);
+
+        attributeQuery.select(builder.literal(1));
+        attributeQuery.where(
+                builder.equal(
+                        value.get("id").get("variantId"),
+                        variant.get("variantId")
+                ),
+                builder.equal(
+                        value.get("id").get("attributeId"),
+                        attribute.get("attributeId")
+                ),
+                builder.equal(
+                        attribute.get("attributeId"),
+                        filter.attributeId()
+                ),
+                builder.isTrue(attribute.get("active")),
+                builder.isNull(attribute.get("deletedAt")),
+                builder.equal(
+                        builder.lower(value.get("value")),
+                        builder.lower(builder.literal(filter.value().strip()))
+                )
+        );
+
+        return builder.exists(attributeQuery);
+    }
+
     private static Predicate hasStock(
             Root<Variant> variant,
             Subquery<?> parentQuery,
@@ -221,7 +254,43 @@ public final class ProductSpecifications {
         return builder.exists(stockQuery);
     }
 
-    // Compare les bornes au TTC arrondi à deux décimales.
+    // Une seule définition du calcul TTC pour les filtres et les tris.
+    private static Expression<BigDecimal> amountTtc(
+            CriteriaBuilder builder,
+            Root<VariantPrice> price,
+            Root<Vat> vat
+    ) {
+        Expression<BigDecimal> multiplier = builder.sum(
+                builder.literal(BigDecimal.ONE),
+                builder.prod(
+                        vat.<BigDecimal>get("rate"),
+                        builder.literal(new BigDecimal("0.01"))
+                )
+        );
+
+        return builder.function(
+                "round",
+                BigDecimal.class,
+                builder.prod(price.<BigDecimal>get("amountHt"), multiplier),
+                builder.literal(2)
+        );
+    }
+
+    private static void addPriceBounds(
+            List<Predicate> conditions,
+            CriteriaBuilder builder,
+            Expression<BigDecimal> amount,
+            ProductSearchCriteria criteria
+    ) {
+        if (criteria.minPrice() != null) {
+            conditions.add(builder.greaterThanOrEqualTo(amount, criteria.minPrice()));
+        }
+
+        if (criteria.maxPrice() != null) {
+            conditions.add(builder.lessThanOrEqualTo(amount, criteria.maxPrice()));
+        }
+    }
+
     private static Predicate hasPriceInRange(
             Root<Product> product,
             Root<Variant> variant,
@@ -233,49 +302,10 @@ public final class ProductSpecifications {
         Root<VariantPrice> price = priceQuery.from(VariantPrice.class);
         Root<Vat> vat = priceQuery.from(Vat.class);
 
-        // TTC = HT × (1 + taux de TVA / 100).
-        Expression<BigDecimal> vatMultiplier = builder.sum(
-                builder.literal(BigDecimal.ONE),
-                builder.prod(
-                        vat.<BigDecimal>get("rate"),
-                        builder.literal(new BigDecimal("0.01"))
-                )
-        );
-
-        Expression<BigDecimal> amountTtc = builder.function(
-                "round",
-                BigDecimal.class,
-                builder.prod(
-                        price.<BigDecimal>get("amountHt"),
-                        vatMultiplier
-                ),
-                builder.literal(2)
-        );
-
         List<Predicate> conditions = new ArrayList<>();
-
-        conditions.add(builder.equal(
-                price.get("variantId"),
-                variant.get("variantId")
-        ));
-        conditions.add(builder.equal(
-                vat.get("vatId"),
-                product.get("vatId")
-        ));
-
-        if (criteria.minPrice() != null) {
-            conditions.add(builder.greaterThanOrEqualTo(
-                    amountTtc,
-                    criteria.minPrice()
-            ));
-        }
-
-        if (criteria.maxPrice() != null) {
-            conditions.add(builder.lessThanOrEqualTo(
-                    amountTtc,
-                    criteria.maxPrice()
-            ));
-        }
+        conditions.add(builder.equal(price.get("variantId"), variant.get("variantId")));
+        conditions.add(builder.equal(vat.get("vatId"), product.get("vatId")));
+        addPriceBounds(conditions, builder, amountTtc(builder, price, vat), criteria);
 
         priceQuery.select(builder.literal(1));
         priceQuery.where(conditions.toArray(new Predicate[0]));
@@ -283,22 +313,56 @@ public final class ProductSpecifications {
         return builder.exists(priceQuery);
     }
 
+    // Minimum des prix des variantes satisfaisant tous les filtres.
+    public static Subquery<BigDecimal> minimumMatchingPrice(
+            Root<Product> product,
+            CommonAbstractCriteria parentQuery,
+            CriteriaBuilder builder,
+            ProductSearchCriteria criteria
+    ) {
+        Subquery<BigDecimal> priceQuery = parentQuery.subquery(BigDecimal.class);
+        Root<Variant> variant = priceQuery.from(Variant.class);
+        Root<VariantPrice> price = priceQuery.from(VariantPrice.class);
+        Root<Vat> vat = priceQuery.from(Vat.class);
+
+        List<Predicate> conditions = matchingVariantConditions(
+                product, variant, priceQuery, builder, criteria
+        );
+
+        conditions.add(builder.equal(price.get("variantId"), variant.get("variantId")));
+        conditions.add(builder.equal(vat.get("vatId"), product.get("vatId")));
+
+        Expression<BigDecimal> amount = amountTtc(builder, price, vat);
+        addPriceBounds(conditions, builder, amount, criteria);
+
+        priceQuery.select(builder.min(amount));
+        priceQuery.where(conditions.toArray(new Predicate[0]));
+
+        return priceQuery;
+    }
+
     private static void applyOrdering(
             CriteriaQuery<?> query,
             CriteriaBuilder builder,
             Root<Product> product,
             Root<ProductTranslation> translation,
-            ProductSort sort
+            ProductSearchCriteria criteria
     ) {
         Expression<String> name = builder.lower(translation.get("name"));
 
-        switch (sort) {
+        switch (criteria.sort()) {
             case NAME_ASC -> query.orderBy(
-                    builder.asc(name),
-                    builder.asc(product.get("productId"))
+                    builder.asc(name), builder.asc(product.get("productId"))
             );
             case NAME_DESC -> query.orderBy(
-                    builder.desc(name),
+                    builder.desc(name), builder.asc(product.get("productId"))
+            );
+            case PRICE_ASC -> query.orderBy(
+                    builder.asc(minimumMatchingPrice(product, query, builder, criteria)),
+                    builder.asc(product.get("productId"))
+            );
+            case PRICE_DESC -> query.orderBy(
+                    builder.desc(minimumMatchingPrice(product, query, builder, criteria)),
                     builder.asc(product.get("productId"))
             );
         }

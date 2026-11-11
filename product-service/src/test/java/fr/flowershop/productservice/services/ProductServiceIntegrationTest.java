@@ -1359,13 +1359,19 @@ class ProductServiceIntegrationTest extends PostgresIntegrationTest {
                         null,
                         null,
                         List.of(),
-                        ProductSort.NAME_ASC,
-                        0,
-                        20,
+                        ProductSort.NAME_ASC, 0, 20,
                         null,
                         null,
                         false
                 )
-        ).products();
+        ).products().stream().map(item -> new ProductResponse(
+                item.productId(),
+                item.vatId(),
+                item.categoryIds(),
+                item.active(),
+                item.languageId(),
+                item.name(),
+                item.description()
+        )).toList();
     }
 }

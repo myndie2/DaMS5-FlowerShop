@@ -31,7 +31,10 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.validation.annotation.Validated;
+import fr.flowershop.productservice.dto.ProductSearchItemResponse;
+import fr.flowershop.productservice.repositories.ProductPriceSummaryRepository;
 
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -53,6 +56,7 @@ public class ProductService {
     private final LanguageRepository languageRepository;
     private final VatRepository vatRepository;
     private final VariantRepository variantRepository;
+    private final ProductPriceSummaryRepository priceSummaryRepository;
 
     public ProductService(
             ProductRepository productRepository,
@@ -61,7 +65,8 @@ public class ProductService {
             CategoryRepository categoryRepository,
             LanguageRepository languageRepository,
             VatRepository vatRepository,
-            VariantRepository variantRepository
+            VariantRepository variantRepository,
+            ProductPriceSummaryRepository priceSummaryRepository
     ) {
         this.productRepository = productRepository;
         this.translationRepository = translationRepository;
@@ -70,6 +75,7 @@ public class ProductService {
         this.languageRepository = languageRepository;
         this.vatRepository = vatRepository;
         this.variantRepository = variantRepository;
+        this.priceSummaryRepository = priceSummaryRepository;
     }
 
     // Crée un produit inactif avec ses traductions et ses catégories.
@@ -379,7 +385,7 @@ public class ProductService {
                 PageRequest.of(criteria.page(), criteria.size())
         );
 
-        List<ProductResponse> responses = new ArrayList<>();
+        List<ProductSearchItemResponse> responses = new ArrayList<>();
 
         if (result.hasContent()) {
             List<UUID> productIds = new ArrayList<>();
@@ -387,6 +393,9 @@ public class ProductService {
             for (Product product : result.getContent()) {
                 productIds.add(product.getProductId());
             }
+
+            // Charge les prix minimums pour tous les produits de la page.
+            Map<UUID, BigDecimal> prices = priceSummaryRepository.findMinimumPrices(productIds, criteria);
 
             // Charge uniquement les traductions de la page.
             Map<UUID, ProductTranslation> translations = new HashMap<>();
@@ -426,14 +435,16 @@ public class ProductService {
                 List<UUID> categoryIds = categories.getOrDefault(product.getProductId(), new ArrayList<>());
                 categoryIds.sort(UUID::compareTo);
 
-                responses.add(new ProductResponse(
+                responses.add(new ProductSearchItemResponse(
                         product.getProductId(),
                         product.getVatId(),
                         categoryIds,
                         product.isActive(),
                         language.getLanguageId(),
                         translation.getName(),
-                        translation.getDescription()
+                        translation.getDescription(),
+                        prices.get(product.getProductId()),
+                        "EUR"
                 ));
             }
         }
