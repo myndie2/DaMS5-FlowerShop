@@ -1,6 +1,6 @@
-.env
-.env.*
-.gradle/
-build/
-bin/
-*.log
+# Seul le JAR testé entre dans le contexte de construction.
+**
+!Dockerfile
+!build/
+!build/libs/
+!build/libs/user-service.jar

@@ -572,23 +572,18 @@ deploy_promotion_service:
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-promotion-service --timeout=600s
 
 validate_user_service:
+  stage: validate
   image: eclipse-temurin:21-jdk
-  services:
-    - name: postgres:15
-      alias: postgres_validate
+  dependencies: []
   variables:
-    POSTGRES_DB: flowershop
-    POSTGRES_USER: postgres
-    POSTGRES_PASSWORD: postgres
-    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres_validate:5432/flowershop
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-user-service"
   script:
     - cd user-service
-    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest test
+    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest
   artifacts:
     when: always
     paths:
       - user-service/build/reports/checkstyle/
-      - user-service/build/reports/tests/
     expire_in: 7 days
 
 test_user_service:
@@ -596,22 +591,11 @@ test_user_service:
   image: eclipse-temurin:21-jdk
   timeout: 20m
   dependencies: []
-  services:
-    - name: postgres:17.6
-      alias: postgres_test
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-user-service"
-    USERSERVICE_TEST_DB: "gitlab"
-    POSTGRES_DB: "userservice_ci"
-    POSTGRES_USER: "userservice_ci"
-    POSTGRES_PASSWORD: "ci-only-disposable-database"
-    # Ajout crucial des variables pour forcer Spring Boot à pointer vers le bon conteneur et les bons identifiants
-    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres_test:5432/userservice_ci
-    SPRING_DATASOURCE_USERNAME: "userservice_ci"
-    SPRING_DATASOURCE_PASSWORD: "ci-only-disposable-database"
   script:
     - cd user-service
-    - sh ./gradlew --no-daemon --console=plain test bootJar || cat user-service/build/test-results/test/*.xml
+    - sh ./gradlew --no-daemon --console=plain test bootJar
   artifacts:
     when: always
     reports:
@@ -620,3 +604,12 @@ test_user_service:
       - user-service/build/reports/tests/test/
       - user-service/build/libs/user-service.jar
     expire_in: 2 days
+
+image_user_service:
+  extends: .image_local
+  dependencies: [test_user_service]
+  variables:
+    IMAGE_SERVICE: user-service
+    IMAGE_CONTEXT: user-service
+    IMAGE_DIGEST_FILE: user-service-image-digest.txt
+    IMAGE_JAR: user-service/build/libs/user-service.jar

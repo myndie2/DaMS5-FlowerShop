@@ -156,3 +156,7 @@ docker compose -p flowershop-auth --env-file user-service/.env.local down
 ```
 
 Ne pas ajouter `-v` : cette option supprime les volumes de données de ce projet.
+
+## CI et image
+
+Voir [le fonctionnement de la CI UserService](docs/ci.md) (ticket #50).
