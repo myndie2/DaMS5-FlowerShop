@@ -1,0 +1,158 @@
+# UserService et Keycloak — socle d’authentification
+
+Cette étape prépare l’intégration de la Gateway (#37). UserService valide les
+jetons Keycloak et applique les rôles `USER` et `ADMIN`. Les trois contrôleurs
+actuels sont des démonstrations : `/user/profile` retourne encore une phrase,
+pas un profil provenant de PostgreSQL. Le CRUD utilisateurs/adresses, la CI
+image et le déploiement Kubernetes sont des travaux séparés.
+
+## 1. Préparer les paramètres locaux
+
+Prérequis : Docker avec Compose, Java 21 pour Gradle et Python 3 pour le test de
+connexion. L’application reste compilée pour Java 17. Exécuter depuis la racine
+du dépôt `flowershop`.
+
+```sh
+cp user-service/.env.example user-service/.env.local
+```
+
+Dans `.env.local`, renseigner `POSTGRES_PASSWORD` et
+`KC_BOOTSTRAP_ADMIN_PASSWORD` avec deux mots de passe locaux distincts.
+Une commande comme `openssl rand -hex 24` génère une valeur compatible avec le
+format shell de ce fichier. Ne pas publier les valeurs. Le fichier `.env.local`
+est ignoré par Git ; `.env.example` ne contient aucun mot de passe.
+
+## 2. Démarrer PostgreSQL et Keycloak
+
+```sh
+docker compose -p flowershop-auth --env-file user-service/.env.local up -d
+
+docker compose -p flowershop-auth --env-file user-service/.env.local ps
+docker compose -p flowershop-auth --env-file user-service/.env.local logs --tail=80 keycloak
+```
+
+Ports locaux : Keycloak `8080`, PostgreSQL `5433`. Les ports sont liés uniquement
+à `127.0.0.1`. Si un ancien PostgreSQL occupe 5433, choisir `USER_DB_PORT=5434`
+dans `.env.local` ; ne pas arrêter ou supprimer la base d’un autre service.
+
+Le fichier **`flowershop-realm.json` à la racine** est importé au premier
+lancement. Vérifier sa disponibilité :
+
+```sh
+curl --fail http://localhost:8080/realms/flowershop/.well-known/openid-configuration
+```
+
+Le realm est conservé dans le volume Keycloak. Un redémarrage **n’écrase pas**
+un realm existant : si le JSON change, reporter les changements dans la console
+ou réimporter explicitement après sauvegarde. Ne pas supprimer les volumes pour
+une simple mise à jour. `start-dev` et la base embarquée Keycloak sont réservés
+au développement local, pas au déploiement Kubernetes.
+
+## 3. Créer les comptes de démonstration
+
+Ouvrir <http://localhost:8080/admin/>. Se connecter avec
+`KC_BOOTSTRAP_ADMIN_USERNAME` et `KC_BOOTSTRAP_ADMIN_PASSWORD` du fichier local.
+Ce compte administre Keycloak : ce n’est pas un utilisateur métier FlowerShop.
+
+1. Sélectionner le realm **flowershop**.
+2. Dans **Users → Add user**, créer un utilisateur de test, avec email, prénom
+   et nom renseignés (pour éviter une étape de mise à jour du profil).
+3. Dans **Credentials**, définir un mot de passe local avec **Temporary = Off**.
+4. Dans **Role mapping → Assign role**, choisir le rôle de realm **USER**.
+5. Créer un deuxième utilisateur avec le rôle de realm **ADMIN**.
+
+Aucun utilisateur ni mot de passe n’est fourni dans le JSON versionné.
+`ADMIN` n’implique pas `USER` : attribuer les deux si un administrateur doit aussi
+accéder à son profil. Les rôles sont attribués explicitement, pas automatiquement
+à chaque nouvelle inscription.
+
+## 4. Démarrer UserService
+
+Dans un terminal à la racine, charger **le fichier local que tu as créé** :
+
+```sh
+set -a
+. ./user-service/.env.local
+set +a
+export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:${USER_DB_PORT:-5433}/flowershop"
+cd user-service
+sh ./gradlew bootRun
+```
+
+Spring ne charge pas automatiquement un fichier `.env`. Il faut exporter ces
+variables comme ci-dessus. Aucun `KEYCLOAK_CLIENT_SECRET` n’est nécessaire :
+UserService vérifie les JWT avec les clés publiques de Keycloak.
+
+Dans un autre terminal :
+
+```sh
+curl --fail http://localhost:8081/actuator/health
+curl -i http://localhost:8081/public/info
+curl -i http://localhost:8081/user/profile
+```
+
+Résultats attendus : état `UP`, réponse publique `200`, route protégée `401`.
+La base locale utilise `ddl-auto=update` pour ce socle ; une stratégie de
+migrations et de conservation des données reste à définir avant la production.
+
+## 5. Tester une connexion Keycloak réelle
+
+Depuis la racine, avec Keycloak et UserService démarrés :
+
+```sh
+python3 user-service/scripts/login-local.py
+```
+
+Le script ouvre la page Keycloak dans le navigateur. Se connecter avec le compte
+métier `USER`, puis relancer avec le compte métier `ADMIN`.
+Il utilise **Authorization Code + PKCE S256** et vérifie le paramètre `state`.
+Le mot de passe est saisi dans Keycloak, jamais transmis à UserService.
+Le jeton reste en mémoire : il n’est ni affiché, ni enregistré, ni envoyé dans
+une URL. Le script n’est pas un client frontend de production.
+
+| Compte | `/public/info` | `/user/profile` | `/admin/dashboard` |
+|---|---|---|---|
+| Sans jeton | 200 | 401 | 401 |
+| USER | 200 | 200 | 403 |
+| ADMIN seul | 200 | 403 | 200 |
+| USER et ADMIN | 200 | 200 | 200 |
+
+Le script utilise le callback local `http://127.0.0.1:8765/callback`, autorisé
+explicitement dans le client back-office du realm de développement.
+
+## 6. Tests automatisés
+
+```sh
+cd user-service
+sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest test bootJar
+```
+
+Ces tests HTTP de sécurité n’ont pas besoin de PostgreSQL ni de Keycloak réel.
+Les quatre tests de permissions existants sont conservés. Les nouveaux tests
+signent des JWT avec une clé RSA éphémère et exposent seulement sa clé publique
+sur un serveur JWKS de test. Ils traversent le décodeur et le convertisseur de
+rôles de production : succès USER/ADMIN, refus sans jeton, JWT expiré, mauvaise
+signature, émetteur/audience incorrects, rôles absents ou mal formés, isolation
+des routes et absence de cookie de session. Ils ne remplacent pas des tests de
+persistance ou un essai complet de connexion sur Keycloak réel.
+
+Rapport : `build/reports/tests/test/index.html`.
+
+Validation du 12 novembre 2026 : 21 tests réussis, Checkstyle et JAR réussis.
+Un essai sur Keycloak 26.8.1 et PostgreSQL 17.6 temporaires a aussi confirmé
+l’import du realm, les connexions Authorization Code + PKCE des comptes USER et
+ADMIN, leurs réponses 200/403, le refus des connexions sans PKCE et du Password
+Grant pour les deux clients applicatifs. Aucun déploiement Kubernetes n’a été fait.
+
+## 7. Contrat pour l’équipe et la Gateway
+
+Voir [le contrat d’authentification](docs/authentication-contract.md) : clients,
+rôles, paramètres, audiences et limites actuelles.
+
+Pour arrêter les dépendances en conservant leurs données :
+
+```sh
+docker compose -p flowershop-auth --env-file user-service/.env.local down
+```
+
+Ne pas ajouter `-v` : cette option supprime les volumes de données de ce projet.

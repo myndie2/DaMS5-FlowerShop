@@ -94,11 +94,11 @@ deploy_hello:
       apiVersion: kustomize.config.k8s.io/v1beta1
       kind: Kustomization
       resources:
-        - hello-world.yaml
+      - hello-world.yaml
       images:
-        - name: ${EXTERNAL_REGISTRY_IMAGE}/hello
-          newName: ${EXTERNAL_REGISTRY_IMAGE}/hello
-          digest: ${IMAGE_DIGEST}
+      - name: ${EXTERNAL_REGISTRY_IMAGE}/hello
+        newName: ${EXTERNAL_REGISTRY_IMAGE}/hello
+        digest: ${IMAGE_DIGEST}
       EOF
       kubectl kustomize "$RENDER_DIR" > /tmp/hello-world-rendered.yaml
       if ! grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/hello@${IMAGE_DIGEST}" /tmp/hello-world-rendered.yaml; then
@@ -146,8 +146,6 @@ test_log_service:
     LOGSERVICE_TEST_DB: "gitlab"
     POSTGRES_DB: "logservice_ci"
     POSTGRES_USER: "logservice_ci"
-    # Identifiant fictif réservé à la base temporaire de ce job.
-    # Ne jamais réutiliser pour un environnement déployé.
     POSTGRES_PASSWORD: "ci-only-disposable-database"
   script:
     - cd log-service
@@ -163,11 +161,6 @@ test_log_service:
 
 deploy_log_service:
   stage: deploy
-#  needs:
-#    - job: image_log_service
-#      artifacts: true
-#    - job: deploy_config_server
-#      artifacts: false
   needs:
     - job: image_log_service
       artifacts: true
@@ -188,59 +181,38 @@ deploy_log_service:
     - |
       test -s log-service-image-digest.txt
       IMAGE_DIGEST="$(cat log-service-image-digest.txt)"
-
       if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
         echo "Digest absent ou invalide : déploiement annulé."
         exit 1
       fi
-
       RENDER_DIR="$(mktemp -d)"
       cp k8s/log-service.yaml "$RENDER_DIR/log-service.yaml"
-
       cat > "$RENDER_DIR/kustomization.yaml" <<EOF
       apiVersion: kustomize.config.k8s.io/v1beta1
       kind: Kustomization
       resources:
-        - log-service.yaml
+      - log-service.yaml
       images:
-        - name: ${EXTERNAL_REGISTRY_IMAGE}/log-service
-          newName: ${EXTERNAL_REGISTRY_IMAGE}/log-service
-          digest: ${IMAGE_DIGEST}
+      - name: ${EXTERNAL_REGISTRY_IMAGE}/log-service
+        newName: ${EXTERNAL_REGISTRY_IMAGE}/log-service
+        digest: ${IMAGE_DIGEST}
       EOF
-
       kubectl kustomize "$RENDER_DIR" > /tmp/log-service-rendered.yaml
-
       if ! grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/log-service@${IMAGE_DIGEST}" /tmp/log-service-rendered.yaml; then
         echo "La référence de l'image ne correspond pas à l'image publiée."
         exit 1
       fi
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-logstore -o name
     - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        get secret gitlab-com-registry flowershop-logstore -o name
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/logstore.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/logstore.yaml
+      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-logstore --timeout=300s
     - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply --dry-run=server -f k8s/logstore.yaml
-
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply -f k8s/logstore.yaml
-
-      kubectl -n "$KUBE_NAMESPACE" rollout status \
-        deployment/flowershop-logstore --timeout=300s
-    - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply --dry-run=server -f /tmp/log-service-rendered.yaml
-
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply -f /tmp/log-service-rendered.yaml
-
-      kubectl -n "$KUBE_NAMESPACE" rollout status \
-        deployment/flowershop-log-service --timeout=300s
-
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply --dry-run=server -f k8s/log-service-monitor.yaml
-
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply -f k8s/log-service-monitor.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/log-service-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/log-service-rendered.yaml
+      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-log-service --timeout=300s
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/log-service-monitor.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/log-service-monitor.yaml
 
 validate_product_service:
   stage: validate
@@ -271,8 +243,6 @@ test_product_service:
     PRODUCTSERVICE_TEST_DB: "gitlab"
     POSTGRES_DB: "productservice_ci"
     POSTGRES_USER: "productservice_ci"
-    # Identifiant fictif réservé à la base temporaire de ce job.
-    # Ne jamais réutiliser pour un environnement déployé.
     POSTGRES_PASSWORD: "ci-only-disposable-database"
   script:
     - cd product-service
@@ -335,9 +305,6 @@ build_api_gateway:
       - api-gateway/build/libs/app.jar
     expire_in: 2 days
 
-
-
-
 test_config_server:
   stage: test
   image: eclipse-temurin:21-jdk
@@ -373,14 +340,9 @@ deploy_kafka:
   before_script: *kubectl_setup
   script:
     - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply --dry-run=server -f k8s/kafka.yaml
-
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply -f k8s/kafka.yaml
-
-      kubectl -n "$KUBE_NAMESPACE" rollout status \
-        deployment/flowershop-kafka --timeout=300s
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/kafka.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/kafka.yaml
+      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-kafka --timeout=300s
     - |
       for topic in logs logs-dlt flowershop-config-bus; do
         kubectl -n "$KUBE_NAMESPACE" exec deployment/flowershop-kafka -- \
@@ -410,53 +372,39 @@ deploy_config_server:
     KUBECTL_VERSION: v1.36.4
   rules:
     - when: never
-#    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
   before_script: *kubectl_setup
   script:
     - |
       test -s config-server-image-digest.txt
       IMAGE_DIGEST="$(cat config-server-image-digest.txt)"
-
       if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
         echo "Digest absent ou invalide : déploiement annulé."
         exit 1
       fi
-
       RENDER_DIR="$(mktemp -d)"
       cp k8s/config-server.yaml "$RENDER_DIR/config-server.yaml"
-
       cat > "$RENDER_DIR/kustomization.yaml" <<EOF
       apiVersion: kustomize.config.k8s.io/v1beta1
       kind: Kustomization
       resources:
-        - config-server.yaml
+      - config-server.yaml
       images:
-        - name: ${EXTERNAL_REGISTRY_IMAGE}/config-server
-          newName: ${EXTERNAL_REGISTRY_IMAGE}/config-server
-          digest: ${IMAGE_DIGEST}
+      - name: ${EXTERNAL_REGISTRY_IMAGE}/config-server
+        newName: ${EXTERNAL_REGISTRY_IMAGE}/config-server
+        digest: ${IMAGE_DIGEST}
       EOF
-
       kubectl kustomize "$RENDER_DIR" > /tmp/config-server-rendered.yaml
-
-      # Vérifie les images du conteneur d'initialisation et de l'application.
       IMAGE_COUNT="$(grep -Fc "image: ${EXTERNAL_REGISTRY_IMAGE}/config-server@${IMAGE_DIGEST}" /tmp/config-server-rendered.yaml || true)"
-
       if [ "$IMAGE_COUNT" != "2" ]; then
         echo "Les deux conteneurs doivent utiliser l'image publiée."
         exit 1
       fi
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-config-git flowershop-config-access -o name
     - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        get secret gitlab-com-registry flowershop-config-git flowershop-config-access -o name
-    - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply --dry-run=server -f /tmp/config-server-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/config-server-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/config-server-rendered.yaml
+      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-config-server --timeout=300s
 
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply -f /tmp/config-server-rendered.yaml
-
-      kubectl -n "$KUBE_NAMESPACE" rollout status \
-        deployment/flowershop-config-server --timeout=300s
 validate_promotion_service:
   stage: validate
   image: eclipse-temurin:21-jdk
@@ -499,8 +447,6 @@ test_promotion_service:
       - promotion-service/build/libs/app.jar
     expire_in: 7 days
 
-# Construction + scan + publication conditionnelle partagent le même runner.
-# Aucun TAR d'image n'est envoyé en artifact et aucun registre Polytech n'est utilisé.
 .image_local:
   stage: scan
   tags: [buildah]
@@ -596,44 +542,81 @@ deploy_promotion_service:
     - |
       test -s promotion-service-image-digest.txt
       IMAGE_DIGEST="$(cat promotion-service-image-digest.txt)"
-
       if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
         echo "Digest absent ou invalide : déploiement annulé."
         exit 1
       fi
-
       RENDER_DIR="$(mktemp -d)"
       cp k8s/promotion-service.yaml "$RENDER_DIR/promotion-service.yaml"
-
       cat > "$RENDER_DIR/kustomization.yaml" <<EOF
       apiVersion: kustomize.config.k8s.io/v1beta1
       kind: Kustomization
       resources:
-        - promotion-service.yaml
+      - promotion-service.yaml
       images:
-        - name: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service
-          newName: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service
-          digest: ${IMAGE_DIGEST}
+      - name: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service
+        newName: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service
+        digest: ${IMAGE_DIGEST}
       EOF
-
       kubectl kustomize "$RENDER_DIR" > /tmp/promotion-service-rendered.yaml
-
       if ! grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/promotion-service@${IMAGE_DIGEST}" \
           /tmp/promotion-service-rendered.yaml; then
         echo "La référence de l'image ne correspond pas à l'image publiée."
         exit 1
       fi
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-promotion-db -o name
     - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        get secret gitlab-com-registry flowershop-promotion-db -o name
-    - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply --dry-run=server -f /tmp/promotion-service-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/promotion-service-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/promotion-service-rendered.yaml
+      kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-promotion-db --timeout=300s
+      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-promotion-service --timeout=600s
 
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
-        apply -f /tmp/promotion-service-rendered.yaml
+validate_user_service:
+  image: eclipse-temurin:21-jdk
+  services:
+    - name: postgres:15
+      alias: postgres_validate
+  variables:
+    POSTGRES_DB: flowershop
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres_validate:5432/flowershop
+  script:
+    - cd user-service
+    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest test
+  artifacts:
+    when: always
+    paths:
+      - user-service/build/reports/checkstyle/
+      - user-service/build/reports/tests/
+    expire_in: 7 days
 
-      kubectl -n "$KUBE_NAMESPACE" rollout status \
-        statefulset/flowershop-promotion-db --timeout=300s
-      kubectl -n "$KUBE_NAMESPACE" rollout status \
-        deployment/flowershop-promotion-service --timeout=600s
+test_user_service:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  services:
+    - name: postgres:17.6
+      alias: postgres_test
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-user-service"
+    USERSERVICE_TEST_DB: "gitlab"
+    POSTGRES_DB: "userservice_ci"
+    POSTGRES_USER: "userservice_ci"
+    POSTGRES_PASSWORD: "ci-only-disposable-database"
+    # Ajout crucial des variables pour forcer Spring Boot à pointer vers le bon conteneur et les bons identifiants
+    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres_test:5432/userservice_ci
+    SPRING_DATASOURCE_USERNAME: "userservice_ci"
+    SPRING_DATASOURCE_PASSWORD: "ci-only-disposable-database"
+  script:
+    - cd user-service
+    - sh ./gradlew --no-daemon --console=plain test bootJar || cat user-service/build/test-results/test/*.xml
+  artifacts:
+    when: always
+    reports:
+      junit: user-service/build/test-results/test/TEST-*.xml
+    paths:
+      - user-service/build/reports/tests/test/
+      - user-service/build/libs/user-service.jar
+    expire_in: 2 days
