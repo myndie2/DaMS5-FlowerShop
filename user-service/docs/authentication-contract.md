@@ -77,8 +77,7 @@ adresse appartient au sujet connecté ») restent à implémenter avec le CRUD #
 
 Ce ticket fournit le socle local, les tests JWT et un guide de connexion. Il ne
 clôture pas le CRUD utilisateurs/adresses #43, ne déploie pas Keycloak et ne
-modifie pas encore la sécurité de la Gateway. La CI image UserService est traitée
-séparément. Le fichier de realm ne contient aucun compte ni secret réel.
+modifie pas encore la sécurité de la Gateway. La CI image UserService est décrite dans [le guide CI](ci.md). Le fichier de realm ne contient aucun compte ni secret réel.
 
 ## Références
 
