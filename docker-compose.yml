@@ -1,0 +1,33 @@
+# Local development only. Run with --env-file user-service/.env.local.
+services:
+  postgres:
+    image: postgres:17.6
+    environment:
+      POSTGRES_DB: flowershop
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in user-service/.env.local}
+    ports:
+      - "127.0.0.1:${USER_DB_PORT:-5433}:5432"
+    volumes:
+      - user-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?Set KC_BOOTSTRAP_ADMIN_PASSWORD in user-service/.env.local}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./flowershop-realm.json:/opt/keycloak/data/import/flowershop-realm.json:ro
+      - user-keycloak-data:/opt/keycloak/data
+
+volumes:
+  user-postgres-data:
+  user-keycloak-data:
