@@ -1,0 +1,17 @@
+# Routes exclusivement presentes dans les tests.
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: resilience-target
+              uri: ${resilience.target}
+              predicates:
+                - Path=/resilience/**
+                - Method=GET,POST
+            - id: resilience-unavailable
+              uri: ${resilience.unavailable}
+              predicates:
+                - Path=/unavailable
+                - Method=GET

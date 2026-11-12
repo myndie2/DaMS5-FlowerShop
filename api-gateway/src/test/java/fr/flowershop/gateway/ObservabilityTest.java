@@ -186,7 +186,7 @@ class ObservabilityTest {
                 .expectStatus().is5xxServerError()
                 .expectHeader().valueMatches("X-Correlation-ID", "[0-9a-f]{32}");
         assertThat(accessLogs).anySatisfy(event -> assertThat(event.getFormattedMessage())
-                .contains("route=demo-messages-read-v1", "status=500", "error_type=PrematureCloseException")
+                .contains("route=demo-messages-read-v1", "status=502", "error_type=PrematureCloseException")
                 .doesNotContain("TRANSPORT_SECRET"));
         for (ILoggingEvent event : allLogs) {
             String stack = event.getThrowableProxy() == null ? "" : ThrowableProxyUtil.asString(event.getThrowableProxy());

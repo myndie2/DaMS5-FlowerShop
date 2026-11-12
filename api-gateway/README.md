@@ -143,3 +143,9 @@ et les rôles sont définis avec la personne qui configure Keycloak avant leur e
 - [Starter WebFlux officiel](https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/starter.html)
 - [Compatibilité Spring Cloud / Spring Boot](https://spring.io/projects/spring-cloud/)
 - [Endpoints Actuator](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html)
+
+## Delais et resilience
+
+Connexion : 2 s ; reponse : 5 s par defaut, configurables. Les erreurs de transport
+sont traduites en 502/503/504 avec correlation. Les requetes ne sont pas rejouees
+automatiquement. Voir [la politique et les tests](docs/resilience.md).
