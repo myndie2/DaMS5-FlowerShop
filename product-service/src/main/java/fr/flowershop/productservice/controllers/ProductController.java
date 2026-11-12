@@ -9,7 +9,12 @@ import fr.flowershop.productservice.dto.ProductVatUpdateRequest;
 import fr.flowershop.productservice.models.Language;
 import fr.flowershop.productservice.services.LanguageService;
 import fr.flowershop.productservice.services.ProductService;
+import fr.flowershop.productservice.dto.ProductAttributeFilter;
+import fr.flowershop.productservice.dto.ProductPageResponse;
+import fr.flowershop.productservice.dto.ProductSearchCriteria;
+import fr.flowershop.productservice.dto.ProductSort;
 import jakarta.validation.Valid;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -31,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/products")
@@ -56,17 +62,87 @@ public class ProductController {
         return productService.create(request);
     }
 
-    // Liste les produits actifs par défaut dans la langue demandée.
+    // Consulte uniquement les produits publics, avec filtres et pagination.
     @GetMapping
-    public List<ProductResponse> findAll(
+    public ProductPageResponse search(
             @RequestHeader(name = "Accept-Language", defaultValue = "fr")
             String acceptLanguage,
-            @RequestParam(defaultValue = "false") boolean includeInactive
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) UUID categoryId,
+            @RequestParam(required = false) String sku,
+            @RequestParam(name = "attribute", required = false)
+            List<String> attributes,
+            @RequestParam(defaultValue = "NAME_ASC") ProductSort sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(defaultValue = "false") boolean inStock
     ) {
-        return productService.findAll(
-                selectLanguage(acceptLanguage),
-                includeInactive
+        ProductSearchCriteria criteria = new ProductSearchCriteria(
+                search,
+                categoryId,
+                sku,
+                parseAttributes(attributes),
+                sort,
+                page,
+                size,
+                minPrice,
+                maxPrice,
+                inStock
         );
+
+        return productService.search(
+                selectLanguage(acceptLanguage),
+                criteria
+        );
+    }
+
+    // Convertit les paramètres HTTP en caractéristiques structurées.
+    private List<ProductAttributeFilter> parseAttributes(List<String> values) {
+        if (values == null) {
+            return List.of();
+        }
+
+        if (values.size() > 10) {
+            throw new IllegalArgumentException("At most 10 attribute filters are allowed");
+        }
+
+        List<ProductAttributeFilter> filters = new ArrayList<>();
+
+        for (String value : values) {
+            String[] parts = value.split(":", 2);
+
+            if (parts.length != 2) {
+                throw new IllegalArgumentException("Attribute filter must use attributeId:value");
+            }
+
+            UUID attributeId;
+
+            try {
+                attributeId = UUID.fromString(parts[0]);
+
+                if (!attributeId.toString().equalsIgnoreCase(parts[0])) {
+                    throw new IllegalArgumentException();
+                }
+            } catch (IllegalArgumentException exception) {
+                throw new IllegalArgumentException("Invalid attribute identifier");
+            }
+
+            filters.add(new ProductAttributeFilter(
+                    attributeId,
+                    parts[1].strip()
+            ));
+        }
+
+        return List.copyOf(filters);
+    }
+
+    // Les critères refusés par la validation du service retournent HTTP 400.
+    @ExceptionHandler(ConstraintViolationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> handleInvalidSearchCriteria(ConstraintViolationException exception) {
+        return Map.of("error", "Invalid search criteria");
     }
 
     // Retourne le détail d'un produit non supprimé.

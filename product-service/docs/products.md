@@ -174,34 +174,103 @@ ni son état actif, ni sa date de suppression.
 
 ### Consulter les produits
 
-La réponse de détail contient :
-
-- `productId` ;
-- `vatId` ;
-- `categoryIds` ;
-- `active` ;
-- `languageId` ;
-- `name` ;
-- `description`.
-
-La liste retourne ces mêmes informations pour chaque produit.
-Elle est triée par identifiant de produit et n’est pas paginée.
-
-Les identifiants de catégories sont triés pour stabiliser les réponses.
-Ils ne constituent pas un ordre d’affichage commercial.
-
-Les produits inactifs sont masqués par défaut.
-Le paramètre `includeInactive=true` permet de les inclure :
+La liste publique retourne une réponse paginée :
 
 ```http
-GET /products?includeInactive=true
+GET /products?search=rose&page=0&size=20&sort=NAME_ASC
+Accept-Language: fr
 ```
+
+| Paramètre | Description | Défaut |
+|---|---|---|
+| `search` | Partie du nom traduit, 100 caractères maximum | Aucun filtre |
+| `categoryId` | UUID d’une catégorie associée au produit | Aucun filtre |
+| `sku` | Référence exacte d’une variante, entre 2 et 50 caractères alphanumériques, `_` ou `-` | Aucun filtre |
+| `attribute` | Caractéristique au format `UUID:valeur`, répétable jusqu’à 10 fois | Aucun filtre |
+| `sort` | `NAME_ASC`, `NAME_DESC`, `PRICE_ASC` ou `PRICE_DESC` | `NAME_ASC` |
+| `page` | Numéro de page, supérieur ou égal à 0 | `0` |
+| `size` | Nombre de produits par page, entre 1 et 100 | `20` |
+| `minPrice` | Prix TTC minimum inclus, en EUR, positif ou nul, deux décimales maximum | Aucun minimum |
+| `maxPrice` | Prix TTC maximum inclus, en EUR, positif ou nul, deux décimales maximum | Aucun maximum |
+| `inStock` | Si `true`, exige un stock initialisé avec une quantité positive | `false` |
+
+Les filtres sont combinés avec ET.
+
+La recherche par nom ignore la casse et les espaces au début et à la fin.
+Un texte vide désactive ce filtre. Les caractères `%` et `_` sont littéraux.
+
+La langue est sélectionnée avec `Accept-Language`, selon les règles décrites
+plus haut. La recherche ne porte que sur le nom dans cette langue.
+Un produit sans traduction dans cette langue est absent des résultats.
+
+Le SKU est recherché exactement après retrait des espaces autour de la valeur
+et conversion en majuscules. Un SKU fourni mais vide est refusé.
+
+Pour filtrer plusieurs caractéristiques, répéter le paramètre :
 
 ```http
-GET /products/{productId}?includeInactive=true
+GET /products?attribute=<UUID-couleur>:rouge&attribute=<UUID-taille>:M
 ```
 
-Les produits supprimés restent exclus dans tous les cas.
+Remplacer les identifiants d’exemple par ceux du référentiel des attributs.
+
+Les valeurs sont comparées sans distinction de casse, après retrait
+des espaces autour de la valeur recherchée. Elles sont obligatoires
+et limitées à 255 caractères.
+
+Une même caractéristique ne peut pas être demandée plusieurs fois.
+Le SKU et toutes les caractéristiques demandées doivent correspondre
+à une même variante active et non supprimée.
+Les caractéristiques inactives ou supprimées ne correspondent pas.
+
+Sans filtre de variante, de prix ou de stock, et avec un tri par nom,
+la présence d’une variante active n’est pas exigée.
+
+Lorsqu’un filtre de variante, de prix ou de stock est demandé, une même
+variante active et non supprimée doit satisfaire toutes ces conditions.
+Un tri par prix exige également une variante correspondante avec un prix.
+
+Les produits inactifs et supprimés sont toujours exclus de la liste.
+Le paramètre historique `includeInactive` n’est plus pris en charge
+pour cette liste ; il ne permet pas d’afficher les produits inactifs.
+
+Les tris `NAME_ASC` et `NAME_DESC` utilisent le nom traduit sans distinction
+de casse. Les tris `PRICE_ASC` et `PRICE_DESC` utilisent le prix TTC minimal
+des variantes correspondant à tous les filtres, y compris les bornes de prix.
+
+Tous les tris départagent les valeurs identiques par identifiant de produit
+croissant. Des modifications du catalogue entre deux requêtes peuvent
+déplacer les produits entre les pages.
+
+Les prix sont exprimés en EUR TTC, calculés avec la TVA du produit
+et arrondis à deux décimales. Les bornes sont inclusives.
+Un minimum supérieur au maximum est refusé.
+
+`inStock=false` désactive le filtre de stock ; il ne sélectionne pas
+uniquement les ruptures. La consultation ne réserve aucun stock.
+
+Exemple de réponse vide :
+
+```json
+{
+  "products": [],
+  "page": 0,
+  "size": 20,
+  "totalElements": 0,
+  "totalPages": 0
+}
+```
+
+Chaque résultat contient `productId`, `vatId`, `categoryIds`, `active`,
+`languageId`, `name`, `description`, `fromPriceTtc` et `currency`.
+
+Une page au-delà des résultats retourne un tableau vide en conservant
+les totaux. Une référence de catégorie, de SKU ou de caractéristique
+sans correspondance retourne également une page vide.
+
+Les paramètres mal formés, les limites dépassées et les tris inconnus
+retournent 400. Une page dont la position dépasse la limite entière
+acceptée par JPA est également refusée.
 
 ### Modifier une traduction
 
@@ -365,6 +434,12 @@ Les suites couvrent :
 - le détachement conditionnel lors de la suppression d’une catégorie ;
 - les routes HTTP et les validations des DTO ;
 - les principales contraintes PostgreSQL.
+- la recherche par nom dans la langue sélectionnée ;
+- la combinaison des filtres par nom et catégorie ;
+- les caractéristiques et le SKU correspondant à une même variante ;
+- l’exclusion des variantes et caractéristiques inactives ou supprimées ;
+- les tris par nom et le départage par identifiant ;
+- la pagination, les résultats vides et les paramètres invalides ;
 
 En local, Docker doit être démarré pour PostgreSQL Testcontainers.
 Dans GitLab, les tests utilisent la base temporaire fournie par le job.
