@@ -4,7 +4,7 @@ metadata:
   name: flowershop-config-server
   namespace: polytech-dams5-02
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: flowershop-config-server
