@@ -1,4 +1,10 @@
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/flowershop}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/flowershop/protocol/openid-connect/certs}
   config:
     import: classpath:routes/routes.yml
   application:
@@ -79,6 +85,12 @@ management:
       access: none
 
 flowershop:
+  security:
+    audience: ${GATEWAY_USER_AUDIENCE:user-service}
+    allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:}
+  services:
+    user:
+      url: ${USER_SERVICE_URL:http://localhost:8081}
   logs:
     enabled: ${FLOWERSHOP_LOGS_ENABLED:false}
     environment: ${APP_ENVIRONMENT:dev}

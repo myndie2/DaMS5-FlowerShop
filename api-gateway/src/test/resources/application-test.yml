@@ -1,4 +1,10 @@
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8080/realms/flowershop
+          jwk-set-uri: http://localhost:8080/realms/flowershop/protocol/openid-connect/certs
   config:
     import: classpath:routes/routes.yml
   application:
@@ -69,6 +75,11 @@ management:
       access: none
 
 flowershop:
+  security:
+    audience: user-service
+  services:
+    user:
+      url: http://127.0.0.1:1
   logs:
     enabled: ${FLOWERSHOP_LOGS_ENABLED:false}
     environment: ${APP_ENVIRONMENT:dev}

@@ -1,7 +1,8 @@
 # Conventions de routage — ticket 25
 
 Cette convention est une **proposition à valider par l'équipe lors de la revue de la MR**.
-Le ticket fournit un exemple testé ; il n'ouvre pas les API métier ni ne configure Keycloak.
+Le ticket 25 fournit un exemple testé. Le ticket 37 ouvre désormais les trois routes
+UserService et leurs règles JWT décrites dans [le contrat sécurité](security.md).
 
 ## 1. Un chemin public stable
 
@@ -54,7 +55,9 @@ définir et tester leur forme publique dans la fiche de route avant intégration
 ## 3. Où ajouter la configuration
 
 La configuration commune importe `src/main/resources/routes/routes.yml`.
-Ce fichier contient **l'unique liste des routes métier** ; elle est vide à ce stade.
+Ce fichier contient **l'unique liste des routes métier** ; les trois routes
+UserService y sont déclarées. Toute nouvelle route nécessite aussi sa règle d'accès
+dans `GatewaySecurityConfiguration` : une route seule reste refusée.
 Ajouter chaque route approuvée sous `spring.cloud.gateway.server.webflux.routes`.
 Un commentaire par service permet de retrouver les contributions.
 

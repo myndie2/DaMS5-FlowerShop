@@ -8,6 +8,7 @@ import java.util.List;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import fr.flowershop.gateway.ApiGatewayApplication;
+import fr.flowershop.gateway.support.DemoSecurityConfiguration;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.SpanKind;
@@ -75,7 +76,7 @@ public final class JaegerDemo {
         });
         target.start();
         try {
-            var application = new SpringApplication(ApiGatewayApplication.class);
+            var application = new SpringApplication(ApiGatewayApplication.class, DemoSecurityConfiguration.class);
             var context = application.run("--spring.profiles.active=local,jaeger,routing-demo",
                     "--flowershop.services.demo.url=http://127.0.0.1:" + target.getAddress().getPort(),
                     "--flowershop.logs.enabled=false");

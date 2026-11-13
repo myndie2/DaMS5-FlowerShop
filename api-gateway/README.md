@@ -8,7 +8,8 @@ ajoute les [conventions de routage et le guide de contribution](docs/routing.md)
 Le ticket 38 ajoute la [corrélation, les logs et les métriques](docs/observability.md).
 La collecte et la visualisation des traces utilisent désormais [Jaeger](docs/jaeger.md),
 vérifiable localement avec un service simulé. Le déploiement de Jaeger dans le cluster reste à réaliser.
-Les routes métier, la sécurité JWT/Keycloak, l'image et le déploiement restent à intégrer.
+Le ticket 37 ajoute [la validation JWT Keycloak et les routes UserService](docs/security.md).
+L’image et le déploiement de la Gateway restent à intégrer.
 
 ## Prérequis
 
@@ -42,8 +43,8 @@ curl --fail http://127.0.0.1:9090/actuator/health/readiness
 La santé est maintenant sur le port de gestion `9090`, distinct du port des routes `8085`.
 Chaque réponse doit contenir `"status":"UP"`. Arrêter avec Ctrl+C.
 Pour changer de port : `SERVER_PORT=8086 sh ./gradlew bootRun`.
-Une réponse 404 sur `/` ou `/api/products` est attendue à ce stade : aucune route métier
-n'est configurée.
+Une réponse 404 sur `/` ou `/api/products` est attendue : seuls les trois chemins
+UserService documentés dans le guide de sécurité sont ouverts.
 
 ## Voir une trace dans Jaeger
 
@@ -111,8 +112,8 @@ futur déploiement Kubernetes. Ne pas créer de route publique vers le port de g
 Pour la consultation des métriques, voir [le guide d'observabilité](docs/observability.md). L'API d'administration de la Gateway est désactivée. La découverte
 automatique des services est désactivée : les futures routes seront explicites et
 centralisées dans `src/main/resources/routes/routes.yml`, importé par `application.yml`.
-La sécurité JWT n'est pas encore implémentée ; elle devra accompagner l'ouverture
-des routes protégées. La Gateway ne remplace pas les autorisations métier des services.
+La sécurité JWT et les accès USER/ADMIN des routes UserService sont implémentés
+(voir le guide de sécurité). Les services gardent leurs autorisations métier.
 
 ## CI GitLab
 
