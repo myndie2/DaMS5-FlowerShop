@@ -136,7 +136,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: nfs-tower
   resources:
     requests:
       storage: 2Gi
