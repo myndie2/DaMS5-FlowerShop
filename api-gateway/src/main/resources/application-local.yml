@@ -1,3 +1,5 @@
 server:
   address: 127.0.0.1
   port: ${SERVER_PORT:8085}
+
+flowershop.security.allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:http://localhost:5173}

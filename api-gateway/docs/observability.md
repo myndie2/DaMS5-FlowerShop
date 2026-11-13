@@ -120,7 +120,7 @@ Après `sh ./gradlew bootRun`, dans un autre terminal :
 ```sh
 curl -i http://127.0.0.1:8085/unknown
 curl --fail http://127.0.0.1:9090/actuator/health
-curl --fail http://127.0.0.1:9090/actuator/prometheus
+curl -i http://127.0.0.1:9090/actuator/prometheus # 401 sans JWT ADMIN
 curl -i http://127.0.0.1:8085/actuator/prometheus
 ```
 
@@ -204,3 +204,7 @@ Avant de fermer le périmètre complet du ticket 38 :
 - [Spring Boot — Micrometer Tracing](https://docs.spring.io/spring-boot/reference/actuator/tracing.html)
 - [Spring Boot — port et adresse de gestion](https://docs.spring.io/spring-boot/reference/actuator/monitoring.html)
 - [Spring Boot — tests d'application](https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html)
+
+Depuis le ticket 37, prometheus exige un JWT ADMIN sur le port technique.
+Voir [les règles de sécurité](security.md). Les démonstrations de test conservent
+leur accès anonyme aux métriques dans une configuration absente du JAR livré.

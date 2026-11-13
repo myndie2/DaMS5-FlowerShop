@@ -25,7 +25,7 @@ import reactor.core.publisher.SignalType;
 
 /** Un evenement technique par requete, sans URL, corps ni en-tetes clients. */
 @Component
-@Order(-100)
+@Order(-110)
 public class GatewayAccessFilter implements WebFilter {
 
     public static final String LOGGER_NAME = "fr.flowershop.gateway.access";

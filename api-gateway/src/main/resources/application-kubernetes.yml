@@ -8,3 +8,13 @@ spring:
       password: ${CONFIG_SERVER_PASSWORD}
     bus:
       enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs}
+flowershop:
+  services:
+    user:
+      url: ${USER_SERVICE_URL:http://flowershop-user-service:8081}

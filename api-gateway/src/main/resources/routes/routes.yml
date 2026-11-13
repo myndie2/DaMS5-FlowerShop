@@ -1,8 +1,28 @@
-# Liste unique des routes metier. Voir docs/routing.md avant toute contribution.
-# Aucune route metier n'est ouverte tant que son contrat et son acces ne sont pas valides.
+# Routes explicites validees pour le socle UserService, ticket 37.
 spring:
   cloud:
     gateway:
       server:
         webflux:
-          routes: []
+          routes:
+            - id: identity-public-info-v1
+              uri: ${flowershop.services.user.url}
+              predicates:
+                - Path=/api/v1/identity/public/info
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: identity-user-profile-v1
+              uri: ${flowershop.services.user.url}
+              predicates:
+                - Path=/api/v1/identity/user/profile
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: identity-admin-dashboard-v1
+              uri: ${flowershop.services.user.url}
+              predicates:
+                - Path=/api/v1/identity/admin/dashboard
+                - Method=GET
+              filters:
+                - StripPrefix=3
