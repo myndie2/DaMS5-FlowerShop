@@ -142,7 +142,11 @@ Une variante inactive peut conserver un stock positif tout en restant indisponib
 
 ## Sécurité
 
-Les opérations d'initialisation et de modification sont destinées à être réservées aux administrateurs. Le Product
-Service ne dispose toutefois pas encore d'un mécanisme Spring Security/JWT/Keycloak local utilisable. Les routes ne
-sont donc pas protégées à ce stade. Cette protection devra être ajoutée avec l'architecture commune de sécurité, sans
-annotation ou rôle local fictif.
+Les routes de gestion des stocks, y compris la consultation des quantités
+et versions, nécessitent le rôle `ADMIN`.
+
+Le catalogue public permet de filtrer les variantes en stock sans exposer
+leurs quantités exactes. Cette consultation ne réserve aucune quantité.
+
+ProductService valide les JWT Keycloak destinés à l’audience `product-service`.
+Un appel sans authentification retourne 401 ; sans le rôle requis, 403.

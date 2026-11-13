@@ -26,6 +26,7 @@ import fr.flowershop.productservice.dto.ProductSearchCriteria;
 import fr.flowershop.productservice.repositories.ProductSpecifications;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
@@ -79,6 +80,7 @@ public class ProductService {
     }
 
     // Crée un produit inactif avec ses traductions et ses catégories.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public ProductCreatedResponse create(ProductRequest request) {
         if (!vatRepository.existsById(request.vatId())) {
@@ -161,6 +163,7 @@ public class ProductService {
     }
 
     // Retourne le produit dans la langue demandée, sans traduction de secours.
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Optional<ProductResponse> findById(
             UUID productId,
@@ -219,6 +222,7 @@ public class ProductService {
     }
 
     // Modifie le nom et la description dans une seule langue.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public Optional<ProductResponse> updateTranslation(
             UUID productId,
@@ -251,6 +255,7 @@ public class ProductService {
     }
 
     // Modifie la TVA d'un produit non supprimé.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean updateVat(UUID productId, ProductVatUpdateRequest request) {
         Optional<Product> result =
@@ -270,6 +275,7 @@ public class ProductService {
     }
 
     // Remplace les catégories
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean updateCategories(
             UUID productId,
@@ -312,6 +318,7 @@ public class ProductService {
     }
 
     // Retire le produit du catalogue en conservant ses données historiques.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean delete(UUID productId) {
         Optional<Product> result =
@@ -339,6 +346,7 @@ public class ProductService {
     }
 
     // Change l'état actif.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean setActive(UUID productId, boolean active) {
         Optional<Product> result = productRepository.findByProductIdAndDeletedAtIsNull(productId);

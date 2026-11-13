@@ -16,6 +16,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.concurrent.DelegatingSecurityContextCallable;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest
+@WithMockUser(roles = "ADMIN")
 class VariantStockServiceConcurrencyIntegrationTest extends PostgresIntegrationTest {
 
     private static final long TIMEOUT_SECONDS = 10;
@@ -219,8 +224,10 @@ class VariantStockServiceConcurrencyIntegrationTest extends PostgresIntegrationT
         ExecutorService executor = Executors.newFixedThreadPool(2);
 
         try {
-            Future<OperationOutcome> firstFuture = executor.submit(first);
-            Future<OperationOutcome> secondFuture = executor.submit(second);
+            SecurityContext context = SecurityContextHolder.getContext();
+
+            Future<OperationOutcome> firstFuture = executor.submit(new DelegatingSecurityContextCallable<>(first, context));
+            Future<OperationOutcome> secondFuture = executor.submit(new DelegatingSecurityContextCallable<>(second, context));
 
             return List.of(
                     firstFuture.get(TIMEOUT_SECONDS, TimeUnit.SECONDS),

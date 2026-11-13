@@ -14,6 +14,7 @@ import fr.flowershop.productservice.repositories.LanguageRepository;
 import fr.flowershop.productservice.repositories.VariantAttributeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -45,6 +46,7 @@ public class AttributeService {
         this.variantAttributeRepository = variantAttributeRepository;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public AttributeCreatedResponse create(AttributeRequest request) {
         if (attributeRepository.existsByCode(request.code())) {
@@ -99,6 +101,7 @@ public class AttributeService {
         return new AttributeCreatedResponse(attribute.getAttributeId());
     }
 
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Optional<AttributeResponse> findById(UUID attributeId, String languageCode, boolean includeInactive) {
         Optional<Attribute> result = attributeRepository.findByAttributeIdAndDeletedAtIsNull(attributeId);
@@ -141,6 +144,7 @@ public class AttributeService {
         ));
     }
 
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public List<AttributeResponse> findAll(String languageCode, boolean includeInactive) {
         Language language = languageRepository.findByCode(languageCode)
@@ -194,6 +198,7 @@ public class AttributeService {
         return responses;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public Optional<AttributeResponse> updateTranslation(UUID attributeId, AttributeTranslationRequest request) {
         Optional<Attribute> result = attributeRepository.findByAttributeIdAndDeletedAtIsNull(attributeId);
@@ -229,6 +234,7 @@ public class AttributeService {
         ));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean update(UUID attributeId, AttributeRequest request) {
         Optional<Attribute> result = attributeRepository.findByAttributeIdAndDeletedAtIsNull(attributeId);
@@ -294,6 +300,7 @@ public class AttributeService {
         return true;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean setActive(UUID attributeId, boolean active) {
         Optional<Attribute> result = attributeRepository.findByAttributeIdAndDeletedAtIsNull(attributeId);
@@ -313,6 +320,7 @@ public class AttributeService {
     }
 
     // Retire la caractéristique du catalogue sans effacer ses données.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean delete(UUID attributeId) {
         Optional<Attribute> result =

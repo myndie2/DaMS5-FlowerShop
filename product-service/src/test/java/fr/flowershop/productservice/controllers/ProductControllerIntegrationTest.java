@@ -21,6 +21,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import tools.jackson.databind.ObjectMapper;
 import fr.flowershop.productservice.models.Attribute;
 import fr.flowershop.productservice.models.Variant;
@@ -41,10 +44,12 @@ import java.time.Instant;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import org.springframework.security.test.context.support.WithMockUser;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@WithMockUser(roles = "ADMIN")
 class ProductControllerIntegrationTest extends PostgresIntegrationTest {
 
     private static final UUID FRENCH_ID =
@@ -1139,9 +1144,17 @@ class ProductControllerIntegrationTest extends PostgresIntegrationTest {
 
     // Crée un produit complet, inactif et sans catégorie.
     private UUID createTestProduct() {
-        return productService.create(
-                new ProductRequest(vatId, List.of(), validTranslations())
-        ).productId();
+        SecurityContext previous = SecurityContextHolder.getContext();
+
+        try {
+            SecurityContextHolder.setContext(TestSecurityContextHolder.getContext());
+
+            return productService.create(
+                    new ProductRequest(vatId, List.of(), validTranslations())
+            ).productId();
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
     }
 
     // Prépare une TVA dans la base temporaire.

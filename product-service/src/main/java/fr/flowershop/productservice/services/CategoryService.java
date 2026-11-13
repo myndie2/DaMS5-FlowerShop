@@ -14,6 +14,7 @@ import fr.flowershop.productservice.repositories.LanguageRepository;
 import fr.flowershop.productservice.repositories.ProductCategoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.HashMap;
 import java.util.List;
@@ -45,6 +46,7 @@ public class CategoryService {
         this.productCategoryRepository = productCategoryRepository;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public CategoryCreatedResponse create(CategoryRequest request) {
         List<Language> languages = languageRepository.findAllByOrderByCodeAsc();
@@ -95,6 +97,7 @@ public class CategoryService {
         return new CategoryCreatedResponse(category.getCategoryId());
     }
 
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Optional<CategoryResponse> findById(UUID categoryId, String languageCode, boolean includeInactive) {
         Optional<Category> result = categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
@@ -136,6 +139,7 @@ public class CategoryService {
         ));
     }
 
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public List<CategoryResponse> findAll(String languageCode, boolean includeInactive) {
         Language language = languageRepository.findByCode(languageCode)
@@ -188,6 +192,7 @@ public class CategoryService {
         return responses;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public Optional<CategoryResponse> updateTranslation(UUID categoryId, CategoryTranslationRequest request) {
         Optional<Category> result = categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
@@ -222,6 +227,7 @@ public class CategoryService {
         ));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean setActive(UUID categoryId, boolean active) {
         Optional<Category> result = categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
@@ -237,6 +243,7 @@ public class CategoryService {
     }
 
     // Supprime logiquement la catégorie et détache les produits non supprimés.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean delete(UUID categoryId) {
         Optional<Category> result =

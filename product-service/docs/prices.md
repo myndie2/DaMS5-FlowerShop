@@ -85,6 +85,12 @@ toujours courante.
 
 ## Sécurité
 
-Le Product Service ne possède pas encore d'autorisation locale. Les opérations
-POST et PUT devront être protégées par l'architecture centralisée
-JWT/Keycloak/Gateway avant toute exposition publique.
+Les routes de gestion des prix, y compris leur consultation détaillée,
+nécessitent un JWT Keycloak avec l’audience `product-service` et le rôle `ADMIN`.
+
+Ces réponses contiennent notamment le montant HT et la version de modification.
+Le catalogue public expose séparément le prix TTC minimum des variantes
+correspondant à la recherche.
+
+Un appel sans authentification retourne 401 ; sans le rôle requis, 403.
+Les règles métier de visibilité des variantes et produits restent applicables.

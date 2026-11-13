@@ -172,3 +172,16 @@ l’activation et la suppression.
 
 Un test vérifie qu’une langue ajoutée au référentiel devient obligatoire
 pour les nouvelles catégories.
+
+## Sécurité
+
+La consultation des catégories actives est publique.
+La création, la modification des traductions, l’activation, la désactivation
+et la suppression nécessitent le rôle `ADMIN`.
+
+Les consultations avec `includeInactive=true` nécessitent également `ADMIN`.
+Un appel protégé sans authentification retourne 401 ; sans le rôle requis, 403.
+
+La suppression reste logique : les traductions sont conservées.
+Les produits non supprimés sont détachés de la catégorie ; les associations
+des produits déjà supprimés sont conservées.

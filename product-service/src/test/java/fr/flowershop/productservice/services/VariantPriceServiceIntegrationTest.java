@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.doReturn;
 
 @SpringBootTest
 @Transactional
+@WithMockUser(roles = "ADMIN")
 class VariantPriceServiceIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
