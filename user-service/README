@@ -160,3 +160,7 @@ Ne pas ajouter `-v` : cette option supprime les volumes de données de ce projet
 ## CI et image
 
 Voir [le fonctionnement de la CI UserService](docs/ci.md) (ticket #50).
+
+## Déploiement Kubernetes
+
+Voir [le guide du ticket 51](docs/deployment.md).

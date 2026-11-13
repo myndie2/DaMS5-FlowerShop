@@ -1,0 +1,147 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-keycloak
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: flowershop-keycloak
+  template:
+    metadata:
+      labels:
+        app: flowershop-keycloak
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+      - name: keycloak
+        image: quay.io/keycloak/keycloak:26.8.1
+        args:
+        - start
+        - --import-realm
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: management
+          containerPort: 9000
+        env:
+        - name: KC_DB
+          value: postgres
+        - name: KC_DB_URL
+          value: jdbc:postgresql://flowershop-keycloak-db:5432/keycloak
+        - name: KC_DB_USERNAME
+          value: keycloak
+        - name: KC_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flowershop-keycloak-db
+              key: password
+        - name: KC_BOOTSTRAP_ADMIN_USERNAME
+          value: bootstrap-admin
+        - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flowershop-keycloak-admin
+              key: password
+        - name: KC_HTTP_ENABLED
+          value: 'true'
+        - name: KC_HTTP_RELATIVE_PATH
+          value: /auth
+        - name: KC_HOSTNAME
+          value: https://dams5-02.students.polytech.lange.xyz/auth
+        - name: KC_PROXY_HEADERS
+          value: xforwarded
+        - name: KC_HEALTH_ENABLED
+          value: 'true'
+        - name: KC_HTTP_MANAGEMENT_RELATIVE_PATH
+          value: /
+        - name: KC_CACHE
+          value: local
+        - name: JAVA_OPTS_KC_HEAP
+          value: -Xms128m -Xmx512m
+        volumeMounts:
+        - name: realm
+          mountPath: /opt/keycloak/data/import
+          readOnly: true
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: 700m
+            memory: 1Gi
+        startupProbe:
+          httpGet:
+            path: /health/ready
+            port: management
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: management
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: management
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+      volumes:
+      - name: realm
+        configMap:
+          name: flowershop-keycloak-realm
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-keycloak
+  namespace: polytech-dams5-02
+spec:
+  selector:
+    app: flowershop-keycloak
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flowershop-keycloak
+  namespace: polytech-dams5-02
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: dams5-02.students.polytech.lange.xyz
+    http:
+      paths:
+      - path: /auth
+        pathType: Prefix
+        backend:
+          service:
+            name: flowershop-keycloak
+            port:
+              name: http
+  tls:
+  - hosts:
+    - dams5-02.students.polytech.lange.xyz
+    secretName: nginx-tls

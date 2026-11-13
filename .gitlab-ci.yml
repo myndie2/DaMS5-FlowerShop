@@ -613,3 +613,26 @@ image_user_service:
     IMAGE_CONTEXT: user-service
     IMAGE_DIGEST_FILE: user-service-image-digest.txt
     IMAGE_JAR: user-service/build/libs/user-service.jar
+
+# Keycloak + UserService: only the image scanned and published by this pipeline.
+deploy_auth:
+  stage: deploy
+  dependencies: [image_user_service]
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 50m
+  environment:
+    name: production
+    url: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop/.well-known/openid-configuration
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script: *kubectl_setup
+  script:
+    - |
+      test -s user-service-image-digest.txt
+      export USER_SERVICE_IMAGE="${EXTERNAL_REGISTRY_IMAGE}/user-service@$(cat user-service-image-digest.txt)"
+      sh ci/deploy-auth.sh
+    - curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "$CI_ENVIRONMENT_URL" -o /tmp/discovery.json
