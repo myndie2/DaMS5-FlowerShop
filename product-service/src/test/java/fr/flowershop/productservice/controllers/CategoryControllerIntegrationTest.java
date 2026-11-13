@@ -15,7 +15,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.test.context.support.WithMockUser;
 import tools.jackson.databind.ObjectMapper;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@WithMockUser(roles = "ADMIN")
 class CategoryControllerIntegrationTest extends PostgresIntegrationTest {
 
     private static final UUID FRENCH_ID = UUID.fromString("00000000-0000-4000-8000-000000000001");
@@ -135,16 +140,26 @@ class CategoryControllerIntegrationTest extends PostgresIntegrationTest {
 
     // Prépare une catégorie complète pour les tests de consultation.
     private UUID createTestCategory() {
-        CategoryCreatedResponse response = categoryService.create(
-                new CategoryRequest(List.of(
-                        new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
-                        new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
-                        new CategoryTranslationRequest(SPANISH_ID, "Plantas"),
-                        new CategoryTranslationRequest(ITALIAN_ID, "Piante")
-                ))
-        );
+        SecurityContext previous = SecurityContextHolder.getContext();
 
-        return response.categoryId();
+        try {
+            SecurityContextHolder.setContext(
+                    TestSecurityContextHolder.getContext()
+            );
+
+            CategoryCreatedResponse response = categoryService.create(
+                    new CategoryRequest(List.of(
+                            new CategoryTranslationRequest(FRENCH_ID, "Plantes"),
+                            new CategoryTranslationRequest(ENGLISH_ID, "Plants"),
+                            new CategoryTranslationRequest(SPANISH_ID, "Plantas"),
+                            new CategoryTranslationRequest(ITALIAN_ID, "Piante")
+                    ))
+            );
+
+            return response.categoryId();
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
     }
 
     @Test

@@ -393,21 +393,22 @@ le format d’erreur fourni par Spring.
 
 ## Sécurité et conditions d’activation
 
-Les restrictions administrateur ne sont pas implémentées
-dans ce contrôleur à ce stade.
+ProductService valide les JWT émis par Keycloak pour le realm `flowershop`.
+Le jeton doit être destiné à l’audience `product-service`.
 
-Il reste à protéger :
+Les consultations du catalogue actif sont publiques.
+La création, les modifications, les changements d’état et la suppression
+nécessitent le rôle de realm `ADMIN`.
 
-- la création ;
-- les modifications ;
-- les changements d’état ;
-- la suppression ;
-- la consultation avec `includeInactive=true`.
+La consultation du détail avec `includeInactive=true` nécessite également
+`ADMIN`. La recherche publique exclut toujours les produits inactifs et supprimés.
 
-Le paramètre `includeInactive` ne constitue pas une autorisation.
+Les contrôles sont appliqués aux requêtes HTTP et aux méthodes métier protégées.
+Un appel protégé sans authentification retourne 401.
+Un utilisateur authentifié sans le droit requis reçoit 403.
 
-L’intégration doit être coordonnée avec la configuration
-Keycloak et Gateway de l’équipe, puis testée.
+Le rôle `USER` n’accorde aucun droit de gestion du catalogue.
+Les autorisations ne dépendent pas uniquement du passage par la Gateway.
 
 La suppression d'un produit supprime logiquement toutes ses variantes qui ne sont
 pas déjà supprimées, actives ou inactives, dans la même transaction
@@ -448,3 +449,26 @@ Les tests n’utilisent pas la base déployée dans Kubernetes.
 
 Les droits d’accès et les conditions d’activation liées aux variantes
 ne sont pas encore couverts.
+
+
+### Vérification locale avec Keycloak
+
+Avec Keycloak sur le port 8080 et ProductService sur le port 8082,
+lancer depuis la racine du dépôt :
+
+```bash
+python3 product-service/scripts/login-local.py
+```
+
+Le script utilise Authorization Code avec PKCE et conserve le jeton
+uniquement en mémoire.
+
+| Route | USER | ADMIN |
+|---|---|---|
+| `/languages` | 200 | 200 |
+| `/vats` | 403 | 200 |
+| `/categories?includeInactive=true` | 403 | 200 |
+
+Ces résultats ont été vérifiés localement.
+Sans jeton, `/languages` retourne 200 et `/vats` retourne 401.
+Les autorisations d’écriture sont couvertes par les tests automatisés.

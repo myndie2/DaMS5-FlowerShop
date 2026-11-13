@@ -70,12 +70,19 @@ La table `attributes` et sa table de traductions `attribute_translations` sont c
 
 ---
 
-## Sécurité et droits d'accès
+## Sécurité et droits d’accès
 
-Les contrôles d'authentification et d'autorisation ne sont pas encore activés dans
-Product Service. Les opérations de création, modification, changement d'état,
-suppression et les consultations avec `includeInactive=true` devront être protégées
-par le rôle `ADMIN` lors de l'intégration commune avec Keycloak et la Gateway.
+Les consultations publiques masquent les données inactives et supprimées.
+Les demandes avec `includeInactive=true` nécessitent le rôle `ADMIN`.
+
+Toutes les opérations de création, modification, changement d’état
+et suppression nécessitent également `ADMIN`.
+
+ProductService valide les JWT Keycloak et applique les autorisations
+aux routes HTTP ainsi qu’aux méthodes métier protégées.
+
+Un appel protégé sans authentification retourne 401.
+Un utilisateur authentifié sans le rôle requis reçoit 403.
 
 ---
 

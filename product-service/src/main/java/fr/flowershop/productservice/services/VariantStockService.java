@@ -19,6 +19,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.time.Instant;
 import java.util.List;
@@ -50,6 +51,7 @@ public class VariantStockService {
         this.entityManager = entityManager;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public VariantStockResult initialize(UUID variantId, int quantity) {
         validateQuantity(quantity);
@@ -74,6 +76,7 @@ public class VariantStockService {
         return toResult(stock, context);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public VariantStock findByVariantId(UUID variantId) {
         requireVariantContext(variantId);
@@ -82,6 +85,7 @@ public class VariantStockService {
                 .orElseThrow(() -> new VariantStockNotInitializedException(variantId));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VariantStockResult findResultByVariantId(UUID variantId) {
         VariantContext context = requireVariantContext(variantId);
@@ -91,6 +95,7 @@ public class VariantStockService {
         return toResult(stock, context);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public VariantStockResult update(UUID variantId, int quantity, long expectedVersion) {
         validateQuantity(quantity);
@@ -126,6 +131,7 @@ public class VariantStockService {
         return toResult(stock, context);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public List<VariantStockState> findAllByProductId(UUID productId) {
         Product product = requireProduct(productId);

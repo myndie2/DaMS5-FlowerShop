@@ -22,6 +22,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -59,6 +60,7 @@ public class VariantPriceService {
         this.entityManager = entityManager;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public VariantPriceResult initialize(UUID variantId, BigDecimal amountHt) {
         validateAmount(amountHt);
@@ -83,6 +85,7 @@ public class VariantPriceService {
         return toResult(price, context);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VariantPriceResult findResultByVariantId(UUID variantId) {
         PriceContext context = requirePriceContext(variantId);
@@ -93,6 +96,7 @@ public class VariantPriceService {
         return toResult(price, context);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public VariantPriceResult update(UUID variantId, BigDecimal amountHt, long expectedVersion) {
         validateAmount(amountHt);
@@ -127,6 +131,7 @@ public class VariantPriceService {
         return toResult(price, context);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<VariantPriceResult> findAllByProductId(UUID productId) {
         Product product = requireProduct(productId);

@@ -23,6 +23,7 @@ import fr.flowershop.productservice.repositories.VariantRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -63,6 +64,7 @@ public class VariantService {
     }
 
     // Crée une variante active par défaut pour un produit existant non supprimé.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public Optional<VariantCreatedResponse> create(UUID productId, VariantRequest request) {
         Optional<Product> productOpt = productRepository.findByProductIdAndDeletedAtIsNull(productId);
@@ -87,6 +89,7 @@ public class VariantService {
     }
 
     // Consulte une variante par son identifiant unique.
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Optional<VariantResponse> findById(UUID variantId, boolean includeInactive) {
         Optional<Variant> result = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
@@ -116,6 +119,7 @@ public class VariantService {
     }
 
     // Liste les variantes d'un produit.
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Optional<List<VariantResponse>> findAllByProductId(UUID productId, boolean includeInactive) {
         Optional<Product> productResult = productRepository.findByProductIdAndDeletedAtIsNull(productId);
@@ -140,6 +144,7 @@ public class VariantService {
     }
 
     // Modifie le SKU d'une variante.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean update(UUID variantId, VariantRequest request) {
         Optional<Variant> result = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
@@ -169,6 +174,7 @@ public class VariantService {
     }
 
     // Active ou désactive une variante.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean setActive(UUID variantId, boolean active) {
         Optional<Variant> result = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
@@ -193,6 +199,7 @@ public class VariantService {
     }
 
     // Supprime logiquement une variante.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean delete(UUID variantId) {
         Optional<Variant> result = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
@@ -214,6 +221,7 @@ public class VariantService {
     }
 
     // Associe ou remplace l'ensemble des caractéristiques d'une variante par mise à jour différentielle.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean updateAttributes(UUID variantId, VariantAttributesUpdateRequest request) {
         Optional<Variant> variantOpt = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
@@ -277,6 +285,7 @@ public class VariantService {
     }
 
     // Retire une caractéristique spécifique d'une variante.
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean removeAttribute(UUID variantId, UUID attributeId) {
         Optional<Variant> variantOpt = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
@@ -301,6 +310,7 @@ public class VariantService {
     }
 
     // Consulte les caractéristiques associées à une variante dans la langue demandée.
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Optional<List<VariantAttributeResponse>> findAttributesByVariantId(
             UUID variantId,
@@ -368,6 +378,7 @@ public class VariantService {
     }
 
     // Consulte toutes les variantes d'un produit avec leurs caractéristiques sans requête N+1.
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Optional<List<VariantDetailResponse>> findAllWithAttributesByProductId(
             UUID productId,

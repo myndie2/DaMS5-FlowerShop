@@ -191,19 +191,19 @@ Réponse `204 No Content`.
 
 ---
 
-## Sécurité et droits d'accès
+## Sécurité et droits d’accès
 
-Conformément à l'état actuel de `product-service` :
-- L'authentification et l'autorisation Spring Security ne sont pas activées dans ce service.
-- Les opérations d'administration suivantes sont destinées à être protégées par le rôle `ADMIN` lors de l'intégration conjointe avec Keycloak et la Gateway :
-  - `POST /products/{productId}/variants`
-  - `PUT /variants/{variantId}`
-  - `PATCH /variants/{variantId}/active`
-  - `DELETE /variants/{variantId}`
-  - `PUT /variants/{variantId}/attributes`
-  - `DELETE /variants/{variantId}/attributes/{attributeId}`
-  - Les requêtes avec le paramètre `includeInactive=true`.
-- Les consultations publiques (`GET` sans `includeInactive=true`) sont ouvertes à tous les clients.
+Les consultations publiques masquent les données inactives et supprimées.
+Les demandes avec `includeInactive=true` nécessitent le rôle `ADMIN`.
+
+Toutes les opérations de création, modification, changement d’état
+et suppression nécessitent également `ADMIN`.
+
+ProductService valide les JWT Keycloak et applique les autorisations
+aux routes HTTP ainsi qu’aux méthodes métier protégées.
+
+Un appel protégé sans authentification retourne 401.
+Un utilisateur authentifié sans le rôle requis reçoit 403.
 
 ---
 

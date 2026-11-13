@@ -81,11 +81,11 @@ des requêtes invalides.
 
 Dans GitLab, PostgreSQL est fourni par le job de test.
 
-## Travaux restants
+## Sécurité
 
-Les routes de création et de modification ne sont pas encore protégées.
-La restriction aux administrateurs et les tests des droits d’accès
-seront ajoutés avec Keycloak.
+Toutes les routes `/vats` nécessitent le rôle `ADMIN`.
+Un appel sans authentification retourne 401 ; sans le rôle requis, 403.
 
-Le maintien des prix HT lors d’une modification de TVA devra être vérifié
-lorsque les variantes seront disponibles.
+Modifier un taux ne modifie ni les montants HT enregistrés des variantes,
+ni leur version. Le TTC est recalculé avec le taux actuellement associé
+au produit.
