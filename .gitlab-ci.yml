@@ -26,7 +26,7 @@ validate_yaml:
       from pathlib import Path
       import yaml
 
-      for path in [Path(".gitlab-ci.yml"), Path("api-gateway/compose.jaeger.yml"),
+      for path in [Path(".gitlab-ci.yml"), Path("api-gateway/compose.jaeger.yml"), Path("api-gateway/compose.redis.yml"),
                    *Path("k8s").glob("*.yaml"),
                    *Path("api-gateway/src/main/resources").rglob("*.yml"),
                    *Path("api-gateway/src/test/resources").rglob("*.yml"),
@@ -276,9 +276,14 @@ test_api_gateway:
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
+  services:
+    - name: redis:8.2.2-alpine
+      alias: redis
   dependencies: []
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-api-gateway"
+    REDIS_TEST_HOST: redis
+    REDIS_TEST_PORT: "6379"
   script:
     - cd api-gateway
     - sh ./gradlew --no-daemon --console=plain test

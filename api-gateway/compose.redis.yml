@@ -1,0 +1,18 @@
+services:
+  redis:
+    image: redis:8.2.2-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Configurer REDIS_PASSWORD dans .env.local}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Configurer REDIS_PASSWORD dans .env.local}
+    command:
+      - sh
+      - -ec
+      - test -n "$$REDIS_PASSWORD"; exec redis-server --save '' --appendonly no --maxmemory 64mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-16379}:6379"
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    mem_limit: 128m

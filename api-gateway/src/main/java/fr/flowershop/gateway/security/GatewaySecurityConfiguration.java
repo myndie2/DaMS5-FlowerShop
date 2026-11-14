@@ -147,7 +147,8 @@ public class GatewaySecurityConfiguration {
         cors.setAllowedHeaders(List.of(
                 "Authorization", "Content-Type", "Accept-Language",
                 "X-Correlation-ID", "traceparent", "tracestate"));
-        cors.setExposedHeaders(List.of("X-Correlation-ID"));
+        cors.setExposedHeaders(List.of("X-Correlation-ID", "Retry-After", "X-RateLimit-Remaining",
+                "X-RateLimit-Replenish-Rate", "X-RateLimit-Burst-Capacity", "X-RateLimit-Requested-Tokens"));
         cors.setAllowCredentials(false);
         cors.setMaxAge(600L);
 
@@ -221,7 +222,8 @@ public class GatewaySecurityConfiguration {
         cors.setAllowedOrigins(allowed);
         cors.setAllowedMethods(List.of("GET", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-ID", "traceparent", "tracestate"));
-        cors.setExposedHeaders(List.of("X-Correlation-ID"));
+        cors.setExposedHeaders(List.of("X-Correlation-ID", "Retry-After", "X-RateLimit-Remaining",
+                "X-RateLimit-Replenish-Rate", "X-RateLimit-Burst-Capacity", "X-RateLimit-Requested-Tokens"));
         cors.setAllowCredentials(false);
         cors.setMaxAge(600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

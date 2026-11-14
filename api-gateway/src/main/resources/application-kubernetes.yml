@@ -1,4 +1,8 @@
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:flowershop-gateway-redis}
+      password: ${REDIS_PASSWORD}
   config:
     import: "configserver:${CONFIG_SERVER_URL:http://flowershop-config-server:8888}"
   cloud:
