@@ -64,6 +64,7 @@ class GatewaySecurityTest {
         properties.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
                 () -> "http://127.0.0.1:" + JWKS.getAddress().getPort() + "/certs");
         properties.add("flowershop.services.user.url", () -> "http://127.0.0.1:" + TARGET.port());
+        properties.add("flowershop.services.product.url", () -> "http://127.0.0.1:" + TARGET.port());
     }
 
     @BeforeEach
@@ -147,7 +148,7 @@ class GatewaySecurityTest {
     @Test
     void unknownPathsAndMethodsDoNotExposeInternalServices() throws Exception {
         String jwt = token(c -> { });
-        for (String path : List.of("/user/profile", "/api/v1/identity/user/other", "/api/v1/catalog/products")) {
+        for (String path : List.of("/user/profile", "/api/v1/identity/user/other", "/api/v1/identity/unknown")) {
             client.get().uri(path).headers(h -> h.setBearerAuth(jwt)).exchange().expectStatus().isNotFound();
         }
         client.post().uri("/api/v1/identity/user/profile").headers(h -> h.setBearerAuth(jwt))

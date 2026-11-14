@@ -38,10 +38,173 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationResult;
+import org.springframework.security.authorization.AuthorityReactiveAuthorizationManager;
+import org.springframework.security.web.server.authorization.AuthorizationContext;
+import reactor.core.publisher.Mono;
 
 /** Bearer-only boundary; each downstream service also validates its token. */
 @Configuration(proxyBeanMethods = false)
 public class GatewaySecurityConfiguration {
+
+    @Bean
+    @Order(-1)
+    public SecurityWebFilterChain catalogReadEndpoints(
+            ServerHttpSecurity http,
+            @Value("${flowershop.security.allowed-origins:}") String origins,
+            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
+            @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwks,
+            @Value("${flowershop.security.product-audience:product-service}") String audience) {
+
+        String[] publicReadPaths = {
+                "/api/v1/catalog/languages",
+                "/api/v1/catalog/products",
+                "/api/v1/catalog/products/{productId}",
+                "/api/v1/catalog/categories",
+                "/api/v1/catalog/categories/{categoryId}",
+                "/api/v1/catalog/attributes",
+                "/api/v1/catalog/attributes/{attributeId}",
+                "/api/v1/catalog/products/{productId}/variants",
+                "/api/v1/catalog/variants/{variantId}",
+                "/api/v1/catalog/variants/{variantId}/attributes",
+                "/api/v1/catalog/products/{productId}/variants/attributes"
+        };
+
+        String[] adminReadPaths = {
+                "/api/v1/catalog/vats",
+                "/api/v1/catalog/vats/{vatId}",
+                "/api/v1/catalog/variants/{variantId}/price",
+                "/api/v1/catalog/products/{productId}/variants/prices",
+                "/api/v1/catalog/variants/{variantId}/stock",
+                "/api/v1/catalog/products/{productId}/variants/stocks"
+        };
+
+        String[] adminPostPaths = {
+                "/api/v1/catalog/vats",
+                "/api/v1/catalog/variants/{variantId}/price",
+                "/api/v1/catalog/variants/{variantId}/stock",
+                "/api/v1/catalog/products",
+                "/api/v1/catalog/categories",
+                "/api/v1/catalog/attributes",
+                "/api/v1/catalog/products/{productId}/variants"
+        };
+
+        String[] adminPutPaths = {
+                "/api/v1/catalog/vats/{vatId}",
+                "/api/v1/catalog/variants/{variantId}/price",
+                "/api/v1/catalog/variants/{variantId}/stock",
+                "/api/v1/catalog/products/{productId}/translations",
+                "/api/v1/catalog/products/{productId}/vat",
+                "/api/v1/catalog/products/{productId}/categories",
+                "/api/v1/catalog/categories/{categoryId}/translations",
+                "/api/v1/catalog/attributes/{attributeId}",
+                "/api/v1/catalog/attributes/{attributeId}/translations",
+                "/api/v1/catalog/variants/{variantId}",
+                "/api/v1/catalog/variants/{variantId}/attributes"
+        };
+
+        String[] adminPatchPaths = {
+                "/api/v1/catalog/products/{productId}/active",
+                "/api/v1/catalog/categories/{categoryId}/active",
+                "/api/v1/catalog/attributes/{attributeId}/translations",
+                "/api/v1/catalog/attributes/{attributeId}/active",
+                "/api/v1/catalog/variants/{variantId}/active"
+        };
+
+        String[] adminDeletePaths = {
+                "/api/v1/catalog/products/{productId}",
+                "/api/v1/catalog/categories/{categoryId}",
+                "/api/v1/catalog/attributes/{attributeId}",
+                "/api/v1/catalog/variants/{variantId}",
+                "/api/v1/catalog/variants/{variantId}/attributes/{attributeId}"
+        };
+
+        String[] allPaths = java.util.stream.Stream
+                .of(publicReadPaths, adminReadPaths, adminPostPaths,
+                        adminPutPaths, adminPatchPaths, adminDeletePaths)
+                .flatMap(Arrays::stream)
+                .distinct()
+                .toArray(String[]::new);
+
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(
+                GatewaySecurityConfiguration::realmAuthorities);
+
+        List<String> allowedOrigins = Arrays.stream(origins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
+
+        if (allowedOrigins.stream().anyMatch(origin -> origin.contains("*"))) {
+            throw new IllegalArgumentException("CORS origins must be explicit");
+        }
+
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(allowedOrigins);
+        cors.setAllowedMethods(
+                List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Accept-Language",
+                "X-Correlation-ID", "traceparent", "tracestate"));
+        cors.setExposedHeaders(List.of("X-Correlation-ID"));
+        cors.setAllowCredentials(false);
+        cors.setMaxAge(600L);
+
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
+
+        for (String path : allPaths) {
+            source.registerCorsConfiguration(path, cors);
+        }
+
+        return stateless(http)
+                .securityMatcher(ServerWebExchangeMatchers.pathMatchers(allPaths))
+                .cors(spec -> spec.configurationSource(source))
+                .authorizeExchange(auth -> auth
+                        .pathMatchers(HttpMethod.GET, adminReadPaths)
+                        .hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.POST, adminPostPaths)
+                        .hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PUT, adminPutPaths)
+                        .hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PATCH, adminPatchPaths)
+                        .hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.DELETE, adminDeletePaths)
+                        .hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/v1/catalog/languages",
+                                "/api/v1/catalog/products")
+                        .permitAll()
+                        .pathMatchers(HttpMethod.GET, publicReadPaths)
+                        .access((authentication, context) -> {
+                            List<String> values = context.getExchange()
+                                    .getRequest().getQueryParams()
+                                    .get("includeInactive");
+
+                            boolean publicRead = values == null
+                                    || values.stream().allMatch(value ->
+                                    value == null || value.isBlank()
+                                            || List.of("false", "0", "off", "no")
+                                            .contains(value.trim()
+                                                    .toLowerCase(java.util.Locale.ROOT)));
+
+                            if (publicRead) {
+                                return Mono.<AuthorizationResult>just(
+                                        new AuthorizationDecision(true));
+                            }
+
+                            return AuthorityReactiveAuthorizationManager
+                                    .<AuthorizationContext>hasRole("ADMIN")
+                                    .authorize(authentication, context);
+                        })
+                        .anyExchange().denyAll())
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt
+                        .jwtDecoder(gatewayJwtDecoder(issuer, jwks, audience))
+                        .jwtAuthenticationConverter(
+                                new ReactiveJwtAuthenticationConverterAdapter(converter))))
+                .build();
+    }
 
     @Bean
     @Order(0)

@@ -18,3 +18,5 @@ flowershop:
   services:
     user:
       url: ${USER_SERVICE_URL:http://flowershop-user-service:8081}
+    product:
+      url: ${PRODUCT_SERVICE_URL}
