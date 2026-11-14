@@ -173,3 +173,9 @@ règle d'approbation adaptée dans le projet. Une pipeline verte ne remplace pas
 - [Prédicats Path et Method](https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/request-predicates-factories.html)
 - [Filtre StripPrefix](https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/gatewayfilter-factories/stripprefix-factory.html)
 - [Fusion des configurations complexes Spring Boot](https://docs.spring.io/spring-boot/reference/features/external-config.html#features.external-config.typesafe-configuration-properties.merging-complex-types)
+
+## Quotas Redis — ticket 40
+
+Les trois routes UserService possèdent un filtre RequestRateLimiter. Voir
+[la politique et les paramètres Redis](rate-limiting.md). Ajouter la politique
+de quota dans la fiche de toute nouvelle route, en plus de son autorisation JWT.

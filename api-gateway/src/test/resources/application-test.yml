@@ -75,6 +75,8 @@ management:
       access: none
 
 flowershop:
+  ratelimit:
+    enabled: false
   security:
     audience: user-service
   services:

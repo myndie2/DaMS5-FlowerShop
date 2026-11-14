@@ -9,6 +9,7 @@ Le ticket 38 ajoute la [corrélation, les logs et les métriques](docs/observabi
 La collecte et la visualisation des traces utilisent désormais [Jaeger](docs/jaeger.md),
 vérifiable localement avec un service simulé. Le déploiement de Jaeger dans le cluster reste à réaliser.
 Le ticket 37 ajoute [la validation JWT Keycloak et les routes UserService](docs/security.md).
+Le ticket 40 ajoute [les quotas Redis et leur guide local/CI](docs/rate-limiting.md).
 L’image et le déploiement de la Gateway restent à intégrer.
 
 ## Prérequis
@@ -150,3 +151,6 @@ et les rôles sont définis avec la personne qui configure Keycloak avant leur e
 Connexion : 2 s ; reponse : 5 s par defaut, configurables. Les erreurs de transport
 sont traduites en 502/503/504 avec correlation. Les requetes ne sont pas rejouees
 automatiquement. Voir [la politique et les tests](docs/resilience.md).
+
+Pour exécuter toute la suite de tests depuis le ticket 40, démarrer le Redis
+jetable et exporter `.env.local` selon le guide de limitation de débit.

@@ -50,6 +50,9 @@ public class UpstreamErrorHandler implements WebExceptionHandler {
                     && response.getStatusCode().value() == 504) {
                 return HttpStatus.GATEWAY_TIMEOUT;
             }
+            if (cause instanceof ResponseStatusException response && response.getStatusCode().value() == 503) {
+                return HttpStatus.SERVICE_UNAVAILABLE;
+            }
             if (cause instanceof ConnectException || cause instanceof UnknownHostException) {
                 return HttpStatus.SERVICE_UNAVAILABLE;
             }
