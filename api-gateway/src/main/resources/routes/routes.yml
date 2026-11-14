@@ -26,3 +26,325 @@ spring:
                 - Method=GET
               filters:
                 - StripPrefix=3
+            - id: catalog-languages-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/languages
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-products-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-products-get-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-categories-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/categories
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-categories-get-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/categories/{categoryId}
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-attributes-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/attributes
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-attributes-get-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/attributes/{attributeId}
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-product-variants-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/variants
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-variants-get-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-variant-attributes-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/attributes
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-product-variant-attributes-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/variants/attributes
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-vats-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/vats
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-vats-get-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/vats/{vatId}
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-variant-price-get-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/price
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-product-variant-prices-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/variants/prices
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-variant-stock-get-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/stock
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-product-variant-stocks-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/variants/stocks
+                - Method=GET
+              filters:
+                - StripPrefix=3
+            - id: catalog-vats-create-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/vats
+                - Method=POST
+              filters:
+                - StripPrefix=3
+
+            - id: catalog-vats-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/vats/{vatId}
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+
+            - id: catalog-variant-price-create-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/price
+                - Method=POST
+              filters:
+                - StripPrefix=3
+
+            - id: catalog-variant-price-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/price
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+            - id: catalog-variant-stock-create-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/stock
+                - Method=POST
+              filters:
+                - StripPrefix=3
+            - id: catalog-variant-stock-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/stock
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+            - id: catalog-products-create-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products
+                - Method=POST
+              filters:
+                - StripPrefix=3
+
+            - id: catalog-products-translation-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/translations
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+            - id: catalog-products-vat-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/vat
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+            - id: catalog-products-categories-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/categories
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+            - id: catalog-products-active-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/active
+                - Method=PATCH
+              filters:
+                - StripPrefix=3
+            - id: catalog-products-delete-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+            - id: catalog-categories-create-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/categories
+                - Method=POST
+              filters:
+                - StripPrefix=3
+            - id: catalog-categories-translation-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/categories/{categoryId}/translations
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+            - id: catalog-categories-active-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/categories/{categoryId}/active
+                - Method=PATCH
+              filters:
+                - StripPrefix=3
+            - id: catalog-categories-delete-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/categories/{categoryId}
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+            - id: catalog-attributes-create-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/attributes
+                - Method=POST
+              filters:
+                - StripPrefix=3
+
+            - id: catalog-attributes-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/attributes/{attributeId}
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+
+            - id: catalog-attributes-translation-put-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/attributes/{attributeId}/translations
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+
+            - id: catalog-attributes-translation-patch-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/attributes/{attributeId}/translations
+                - Method=PATCH
+              filters:
+                - StripPrefix=3
+            - id: catalog-attributes-active-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/attributes/{attributeId}/active
+                - Method=PATCH
+              filters:
+                - StripPrefix=3
+            - id: catalog-attributes-delete-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/attributes/{attributeId}
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+            - id: catalog-product-variants-create-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/variants
+                - Method=POST
+              filters:
+                - StripPrefix=3
+            - id: catalog-variants-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+            - id: catalog-variants-active-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/active
+                - Method=PATCH
+              filters:
+                - StripPrefix=3
+            - id: catalog-variants-delete-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+            - id: catalog-variant-attributes-update-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/attributes
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+            - id: catalog-variant-attributes-delete-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/attributes/{attributeId}
+                - Method=DELETE
+              filters:
+                - StripPrefix=3

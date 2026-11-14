@@ -87,10 +87,13 @@ management:
 flowershop:
   security:
     audience: ${GATEWAY_USER_AUDIENCE:user-service}
+    product-audience: ${PRODUCT_SERVICE_AUDIENCE:product-service}
     allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:}
   services:
     user:
       url: ${USER_SERVICE_URL:http://localhost:8081}
+    product:
+      url: ${PRODUCT_SERVICE_URL:http://localhost:8082}
   logs:
     enabled: ${FLOWERSHOP_LOGS_ENABLED:false}
     environment: ${APP_ENVIRONMENT:dev}
