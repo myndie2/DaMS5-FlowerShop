@@ -1,0 +1,6 @@
+# Seul le JAR construit par la CI est transmis au moteur d'image.
+**
+!Dockerfile
+!build/
+!build/libs/
+!build/libs/app.jar

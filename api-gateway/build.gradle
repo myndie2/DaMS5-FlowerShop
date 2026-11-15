@@ -36,6 +36,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'
     implementation 'fr.flowershop:log-client:0.0.1-SNAPSHOT'
     implementation 'org.springframework.boot:spring-boot-starter-kafka'
+    // Versions corrigees des codecs Kafka, alignees avec les autres services.
+    implementation 'at.yawk.lz4:lz4-java:1.11.4'
+    implementation 'org.xerial.snappy:snappy-java:1.1.10.9'
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
     testImplementation 'org.springframework.boot:spring-boot-starter-webflux-test'
     testImplementation 'io.opentelemetry:opentelemetry-exporter-otlp'

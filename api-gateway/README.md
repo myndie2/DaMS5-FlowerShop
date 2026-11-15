@@ -10,7 +10,8 @@ La collecte et la visualisation des traces utilisent désormais [Jaeger](docs/ja
 vérifiable localement avec un service simulé. Le déploiement de Jaeger dans le cluster reste à réaliser.
 Le ticket 37 ajoute [la validation JWT Keycloak et les routes UserService](docs/security.md).
 Le ticket 40 ajoute [les quotas Redis et leur guide local/CI](docs/rate-limiting.md).
-L’image et le déploiement de la Gateway restent à intégrer.
+Le ticket 41 prépare [la publication GitLab.com et le déploiement Kubernetes](docs/deployment.md).
+Le déploiement attend un Config Server disponible ; il reste obligatoire.
 
 ## Prérequis
 
@@ -102,8 +103,8 @@ Rapports locaux :
 | `dev` | `127.0.0.1` | `8085` | Développement sur le poste, configuration distante |
 | `prod` | `0.0.0.0` | `8080` | Configuration de production ; déploiement Gateway non ajouté par cette issue |
 
-Le futur déploiement devra définir `SPRING_PROFILES_ACTIVE=kubernetes`.
-`SERVER_PORT` permet de remplacer le port. Le profil Kubernetes ne crée aucune
+Le futur déploiement devra définir `SPRING_PROFILES_ACTIVE=prod`.
+`SERVER_PORT` permet de remplacer le port. Le profil de production ne crée aucune
 ressource dans le cluster.
 
 Les endpoints Actuator `health` (sans détails) et `prometheus` écoutent uniquement sur

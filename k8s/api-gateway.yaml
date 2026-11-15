@@ -1,0 +1,165 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-api-gateway
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 660
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: flowershop-api-gateway
+  template:
+    metadata:
+      labels:
+        app: flowershop-api-gateway
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: gitlab-com-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: api-gateway
+        image: registry.gitlab.com/laysa66/flowershop-images/api-gateway:ci-managed
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        ports:
+        - name: http
+          containerPort: 8080
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: prod
+        - name: SERVER_ADDRESS
+          value: 0.0.0.0
+        - name: SERVER_PORT
+          value: '8080'
+        - name: CONFIG_SERVER_URL
+          value: http://flowershop-config-server:8888
+        - name: CONFIG_SERVER_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: flowershop-config-access
+              key: username
+        - name: CONFIG_SERVER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flowershop-config-access
+              key: password
+        - name: REDIS_HOST
+          value: flowershop-gateway-redis
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flowershop-gateway-redis
+              key: password
+        - name: USER_SERVICE_URL
+          value: http://flowershop-user-service:8081
+        - name: PRODUCT_SERVICE_URL
+          value: http://flowershop-product-service:8082
+        - name: KEYCLOAK_ISSUER_URI
+          value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
+        - name: KEYCLOAK_JWK_SET_URI
+          value: http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: flowershop-kafka:9092
+        - name: FLOWERSHOP_LOGS_ENABLED
+          value: 'true'
+        - name: APP_ENVIRONMENT
+          value: production
+        - name: TRACING_EXPORT_ENABLED
+          value: 'false'
+        - name: GATEWAY_CORS_ALLOWED_ORIGINS
+          value: ''
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:MaxRAMPercentage=60
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        startupProbe:
+          httpGet:
+            path: /livez
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 200m
+            memory: 384Mi
+          limits:
+            cpu: 500m
+            memory: 768Mi
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-api-gateway
+  namespace: polytech-dams5-02
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-api-gateway
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  labels:
+    gateway.ingress-only: "true"
+  name: flowershop-api-gateway
+  namespace: polytech-dams5-02
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: dams5-02.students.polytech.lange.xyz
+    http:
+      paths:
+      - path: /api/v1
+        pathType: Prefix
+        backend:
+          service:
+            name: flowershop-api-gateway
+            port:
+              name: http
+  tls:
+  - hosts:
+    - dams5-02.students.polytech.lange.xyz
+    secretName: nginx-tls
