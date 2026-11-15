@@ -1,0 +1,48 @@
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`La requête a échoué (HTTP ${status}).`);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export interface ApiClientOptions {
+  baseUrl: string;
+  fetcher?: typeof fetch;
+}
+
+/** Le chemin est relatif à la racine publique de la Gateway (ex. /api/v1/). */
+export function createApiClient({
+  baseUrl,
+  fetcher = fetch,
+}: ApiClientOptions) {
+  const base = new URL(baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
+  if (
+    !["http:", "https:"].includes(base.protocol) ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash
+  ) {
+    throw new Error("Adresse de la Gateway invalide.");
+  }
+  return {
+    async request<T>(
+      path: string,
+      init: RequestInit = {},
+    ): Promise<T | undefined> {
+      const url = new URL(path.replace(/^\//, ""), base);
+      if (
+        url.origin !== base.origin ||
+        !url.pathname.startsWith(base.pathname)
+      ) {
+        throw new Error("Le chemin doit rester sous la racine de la Gateway.");
+      }
+      const response = await fetcher(url, { ...init, credentials: "omit" });
+      if (!response.ok) throw new ApiError(response.status);
+      if (response.status === 204) return undefined;
+      return (await response.json()) as T;
+    },
+  };
+}

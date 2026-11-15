@@ -1,0 +1,44 @@
+{
+  "name": "@flowershop/frontend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.11.0 <25",
+    "npm": ">=11 <12"
+  },
+  "packageManager": "npm@11.21.1",
+  "scripts": {
+    "dev:backoffice": "npm run dev -w @flowershop/backoffice",
+    "dev:mobile": "npm run start -w @flowershop/mobile",
+    "dev:mobile:web": "npm run web -w @flowershop/mobile",
+    "lint": "eslint apps packages --max-warnings=0",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml",
+    "build:backoffice": "npm run build -w @flowershop/backoffice",
+    "build:mobile:web": "npm run export:web -w @flowershop/mobile",
+    "build:mobile:android": "npm run export:android -w @flowershop/mobile",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "dev:storefront": "npm run dev -w @flowershop/storefront",
+    "build:storefront": "npm run build -w @flowershop/storefront"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "^16.5.0",
+    "jsdom": "31.0.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "8.72.2",
+    "vitest": "5.1.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  }
+}
