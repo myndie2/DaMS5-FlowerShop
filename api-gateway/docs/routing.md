@@ -54,10 +54,20 @@ définir et tester leur forme publique dans la fiche de route avant intégration
 
 ## 3. Où ajouter la configuration
 
-La configuration commune importe `src/main/resources/routes/routes.yml`.
-Ce fichier contient **l'unique liste des routes métier** ; les trois routes
-UserService y sont déclarées. Toute nouvelle route nécessite aussi sa règle d'accès
-dans `GatewaySecurityConfiguration` : une route seule reste refusée.
+La Gateway charge ses paramètres applicatifs depuis Spring Cloud Config,
+via le dépôt privé `flowershopconfig`, avec les profils `dev` et `prod`.
+
+Les définitions des routes métier restent versionnées dans le dépôt applicatif,
+dans `src/main/resources/routes/routes.yml`, importé au démarrage.
+Ce fichier contient les routes Identity et catalogue validées.
+
+Le dépôt distant configure notamment les destinations, la sécurité JWT,
+Redis et les paramètres de fonctionnement. Il ne doit pas définir de liste
+`spring.cloud.gateway.server.webflux.routes` concurrente.
+
+Toute nouvelle route nécessite aussi sa règle d’accès dans
+`GatewaySecurityConfiguration` : une route seule reste refusée.
+
 Ajouter chaque route approuvée sous `spring.cloud.gateway.server.webflux.routes`.
 Un commentaire par service permet de retrouver les contributions.
 
@@ -86,7 +96,8 @@ des services reste désactivée.
 
 ## 4. Des destinations configurables
 
-Pour une future route ProductService, ajouter dans la configuration commune :
+Pour une future route ProductService, ajouter dans `api-gateway.yml`
+du dépôt `flowershopconfig` :
 
 ```yaml
 flowershop:
@@ -99,6 +110,7 @@ La même route sera alors utilisée partout. Exemples :
 
 ```sh
 # Local : seulement lorsque la route et le service existent.
+# Config Server doit être démarré et ses identifiants fournis.
 PRODUCT_SERVICE_URL=http://127.0.0.1:8081 sh ./gradlew bootRun
 ```
 
@@ -129,14 +141,16 @@ le serveur cible. Aucune dépendance au réseau externe, à Docker ou au cluster
 La configuration de démonstration se trouve exclusivement dans
 `src/test/resources/application-routing-demo.yml`. Le profil `routing-demo` est activé
 par la classe de test ; ce fichier n'est pas inclus dans le JAR de production.
-Les tests des profils `local` et `kubernetes` vérifient que les chemins de démonstration
+Les tests des profils `dev` et `prod`, associés au profil `test`, vérifient que les chemins de démonstration
 renvoient 404.
 
-Pour tester une **vraie route** ajoutée à `routes/routes.yml`, reprendre le serveur simulé
-et les assertions, **sans copier le profil `routing-demo` ni redéclarer la route dans les
-tests**. Charger la vraie configuration et remplacer seulement la destination. Chaque
-destination exigée par les autres routes doit également être fournie dans le contexte
-de test, sans contacter de vrai service.
+Pour tester une **vraie route** ajoutée à `api-gateway.yml` dans `flowershopconfig`,
+reprendre le serveur simulé et les assertions, **sans copier le profil `routing-demo`
+ni redéclarer la route dans les tests**. Prévoir un test d'intégration chargeant
+la configuration depuis Config Server, puis remplacer seulement la destination.
+Chaque destination exigée par les autres routes doit également être fournie dans
+le contexte de test, sans contacter de vrai service métier.
+Les tests autonomes existants désactivent Config Client et ne chargent pas ces routes distantes.
 
 Commandes dans `api-gateway/` :
 
@@ -148,21 +162,26 @@ sh ./gradlew check bootJar
 ## 6. Ajouter sa route par merge request
 
 1. Créer une issue précisant le besoin et le responsable du service.
-2. Créer une branche depuis `main` à jour.
+2. Créer une branche depuis `main` à jour dans chaque dépôt concerné.
 3. Compléter la fiche du contrat avec la responsable Gateway (Lysa). Faire valider
    le préfixe et l'accès attendu avec l'équipe, et avec le responsable Keycloak si nécessaire.
-4. Ajouter les routes explicites dans la liste commune et les destinations configurables.
+4. Ajouter les routes explicites et les destinations configurables dans
+   `api-gateway.yml` du dépôt `flowershopconfig`.
 5. Ajouter les tests positifs et négatifs selon le modèle. Pour une route protégée,
    ajouter les tests de sécurité avec le ticket JWT avant de l'exposer.
 6. Exécuter `sh ./gradlew check bootJar`, consulter les rapports et corriger les erreurs.
-7. Pousser la branche, ouvrir une MR vers `main` et y joindre la fiche, les tests et l'issue.
+   Exécuter également le test d'intégration de la configuration distante.
+7. Pousser les branches, ouvrir une MR vers `main` dans GitLab et une pull request
+   vers `main` dans GitHub pour les dépôts concernés ; y joindre la fiche, les tests et l'issue.
 8. Demander une revue à Lysa en tant que responsable Gateway. Un remplacement doit
    être convenu par l'équipe si elle est absente ; l'auteur ne valide pas seul sa contribution.
-9. Attendre la pipeline verte et l'approbation avant fusion.
+9. Attendre les contrôles réussis et l'approbation avant fusion.
+   Après publication de la configuration, vérifier son chargement et le routage effectif.
 
 La CI conserve les étapes de l'équipe : `validate → test → build → scan → publish → deploy`.
 Les jobs de la Gateway restent `validate_api_gateway`, `test_api_gateway` et
 `build_api_gateway`. Les tests de routage sont découverts automatiquement.
+La pipeline du dépôt applicatif ne valide pas automatiquement les changements du dépôt GitHub.
 
 La revue Gateway est une **règle d'équipe documentée** ici. Ce ticket ne modifie pas les
 réglages d'approbation de GitLab : la rendre techniquement obligatoire nécessite une

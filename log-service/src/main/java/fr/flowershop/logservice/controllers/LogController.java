@@ -11,6 +11,8 @@ import org.springframework.transaction.TransactionException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 
 import java.util.Map;
 import java.time.Instant;
@@ -18,15 +20,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 @RestController
+@RefreshScope
 @RequestMapping("/logs")
 public class LogController {
 
     private final LogService logService;
+    private final int maxPageSize;
 
-    public LogController(LogService logService) {
+    public LogController(LogService logService, @Value("${flowershop.logs.search.max-page-size}") int maxPageSize) {
+        if (maxPageSize < 20 || maxPageSize > 100) {
+            throw new IllegalArgumentException(
+                    "flowershop.logs.search.max-page-size must be between 20 and 100"
+            );
+        }
+
         this.logService = logService;
+        this.maxPageSize = maxPageSize;
     }
-
     @GetMapping
     public Map<String, Object> search(
             @RequestParam(required = false) String service,
@@ -39,7 +49,7 @@ public class LogController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        if (page < 0 || size < 1 || size > 100) {
+        if (page < 0 || size < 1 || size > maxPageSize) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination parameters");
         }
 

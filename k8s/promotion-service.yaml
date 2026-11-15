@@ -46,9 +46,23 @@ spec:
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: flowershop-kafka:9092
             - name: APP_ENVIRONMENT
-              value: kubernetes
+              value: prod
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=60"
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: CONFIG_SERVER_URL
+              value: http://flowershop-config-server:8888
+            - name: CONFIG_SERVER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: username
+            - name: CONFIG_SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: password
           startupProbe:
             httpGet:
               path: /actuator/health/liveness

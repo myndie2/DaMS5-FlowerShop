@@ -49,7 +49,19 @@ spec:
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=60"
             - name: SPRING_PROFILES_ACTIVE
-              value: standalone
+              value: prod
+            - name: CONFIG_SERVER_URL
+              value: http://flowershop-config-server:8888
+            - name: CONFIG_SERVER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: username
+            - name: CONFIG_SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: password
           startupProbe:
             httpGet:
               path: /actuator/health/liveness

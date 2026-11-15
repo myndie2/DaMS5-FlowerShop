@@ -76,8 +76,10 @@ public final class JaegerDemo {
         });
         target.start();
         try {
-            var application = new SpringApplication(ApiGatewayApplication.class, DemoSecurityConfiguration.class);
-            var context = application.run("--spring.profiles.active=local,jaeger,routing-demo",
+            var application = new SpringApplication(
+                    ApiGatewayApplication.class, DemoSecurityConfiguration.class);
+            var context = application.run(
+                    "--spring.profiles.active=test,dev,jaeger,routing-demo",
                     "--flowershop.services.demo.url=http://127.0.0.1:" + target.getAddress().getPort(),
                     "--flowershop.logs.enabled=false");
             context.addApplicationListener(event -> {
