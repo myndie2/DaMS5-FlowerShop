@@ -695,3 +695,41 @@ deploy_auth:
       export USER_SERVICE_IMAGE="${EXTERNAL_REGISTRY_IMAGE}/user-service@$(cat user-service-image-digest.txt)"
       sh ci/deploy-auth.sh
     - curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "$CI_ENVIRONMENT_URL" -o /tmp/discovery.json
+
+image_api_gateway:
+  extends: .image_local
+  dependencies: [build_api_gateway]
+  variables:
+    IMAGE_SERVICE: api-gateway
+    IMAGE_CONTEXT: api-gateway
+    IMAGE_DIGEST_FILE: api-gateway-image-digest.txt
+    IMAGE_JAR: api-gateway/build/libs/app.jar
+
+deploy_api_gateway:
+  stage: deploy
+  needs:
+    - job: image_api_gateway
+      artifacts: true
+    - job: deploy_auth
+      artifacts: false
+    - job: deploy_kafka
+      artifacts: false
+    - job: deploy_config_server
+      artifacts: false
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 35m
+  environment:
+    name: production
+    url: https://dams5-02.students.polytech.lange.xyz/api/v1/identity/public/info
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script: *kubectl_setup
+  script:
+    - |
+      test -s api-gateway-image-digest.txt
+      export GATEWAY_IMAGE="${EXTERNAL_REGISTRY_IMAGE}/api-gateway@$(cat api-gateway-image-digest.txt)"
+      sh ci/deploy-api-gateway.sh
