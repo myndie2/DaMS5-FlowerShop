@@ -32,7 +32,9 @@ cd api-gateway
 sh ./gradlew bootRun
 ```
 
-Le profil `local` est choisi par défaut et écoute sur `127.0.0.1:8085`.
+Le profil `dev` est choisi par défaut. Sa configuration distante définit
+l’écoute sur `127.0.0.1:8085`. Config Server doit être disponible au démarrage.
+
 Dans un deuxième terminal :
 
 ```sh
@@ -79,8 +81,7 @@ java -jar build/libs/app.jar
 ```
 
 Les tests démarrent réellement l'application sur un port aléatoire pour les profils
-`local` et `kubernetes`. Ils vérifient la santé, les sondes, l'absence de détails
-techniques exposés et l'absence des routes de démonstration. Un autre contexte, réservé
+`dev` et `prod`, associés au profil `test`. Ils vérifient la santé, les sondes, l'absence de détails techniques exposés et l'absence des routes de démonstration. Un autre contexte, réservé
 aux tests, vérifie le routage HTTP vers un serveur simulé : chemin, paramètres, corps,
 réponses et refus des chemins/méthodes non déclarés. Ils ne nécessitent ni Keycloak,
 ni Kafka, ni PostgreSQL, ni Docker. Les tests d'observabilité vérifient aussi la propagation
@@ -98,8 +99,8 @@ Rapports locaux :
 
 | Profil | Adresse | Port par défaut | Usage |
 | --- | --- | --- | --- |
-| `local` | `127.0.0.1` | `8085` | Développement sur le poste |
-| `kubernetes` | `0.0.0.0` | `8080` | Préparation du futur conteneur |
+| `dev` | `127.0.0.1` | `8085` | Développement sur le poste, configuration distante |
+| `prod` | `0.0.0.0` | `8080` | Configuration de production ; déploiement Gateway non ajouté par cette issue |
 
 Le futur déploiement devra définir `SPRING_PROFILES_ACTIVE=kubernetes`.
 `SERVER_PORT` permet de remplacer le port. Le profil Kubernetes ne crée aucune

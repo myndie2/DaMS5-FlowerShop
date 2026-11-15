@@ -33,14 +33,14 @@ sh ./gradlew jaegerDemo
 
 La tâche `jaegerDemo` lance :
 
-- la Gateway avec les profils `local,jaeger,routing-demo`, sur `127.0.0.1:8085` ;
+- la Gateway avec les profils `test,dev,jaeger,routing-demo`, sur `127.0.0.1:8085` ;
 - un service simulé `gateway-demo-service`, sur un port local libre ;
 - la santé et les métriques de la Gateway sur `127.0.0.1:9090`.
 
 Le service simulé reprend le `traceparent` reçu et exporte son propre span serveur.
-Kafka reste désactivé pour cette démonstration. Les classes de démonstration et les
-routes du profil `routing-demo` sont dans `src/test` : elles ne sont jamais incluses
-dans `build/libs/app.jar`.
+Config Client, le Bus et l'envoi des logs Kafka restent désactivés pour cette
+démonstration. Les classes de démonstration et les routes du profil `routing-demo`
+sont dans `src/test` : elles ne sont jamais incluses dans `build/libs/app.jar`.
 
 Dans le navigateur, ouvrir :
 
@@ -78,26 +78,36 @@ docker compose -f compose.jaeger.yml down
 
 ## Gateway normale et environnements
 
-Le lancement ordinaire garde la corrélation et les logs, mais **n'exporte pas les traces** :
+Le lancement ordinaire garde la corrélation et les logs, mais **n'exporte pas les traces**.
+Config Server et Kafka doivent être démarrés, les topics nécessaires créés et les
+variables de connexion fournies, notamment les identifiants HTTP de Config Server :
 
 ```sh
 sh ./gradlew bootRun
 ```
 
-Pour exporter les requêtes des routes réelles vers Jaeger local :
+Le profil par défaut est `dev`. La configuration est chargée depuis le dépôt
+`flowershopconfig` par Config Server.
+
+Pour exporter les requêtes des routes réelles vers Jaeger local, dans le même
+environnement préparé :
 
 ```sh
-sh ./gradlew bootRun --args='--spring.profiles.active=local,jaeger'
+TRACING_EXPORT_ENABLED=true \
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces \
+TRACING_SAMPLING_PROBABILITY=1.0 \
+sh ./gradlew bootRun
 ```
 
 Ce lancement n'ajoute aucune route de démonstration. Les routes métier doivent être
-contribuées dans la configuration commune selon le ticket 25.
+contribuées dans `api-gateway.yml` du dépôt `flowershopconfig` selon le ticket 25.
+Le profil additionnel `jaeger` reste réservé aux tests et à la démonstration autonome.
 
-| Configuration | Valeur dans le profil `jaeger` | Usage |
+| Configuration | Valeur par défaut de la Gateway normale | Usage |
 | --- | --- | --- |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `http://127.0.0.1:4318/v1/traces` | Adresse complète de réception des traces |
-| `TRACING_EXPORT_ENABLED` | `true` | Activer/désactiver l'export OTLP ; `false` par défaut sans le profil |
-| `TRACING_SAMPLING_PROBABILITY` | `1.0` | Toutes les nouvelles traces sont échantillonnées en démonstration |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` | Adresse complète de réception des traces |
+| `TRACING_EXPORT_ENABLED` | `false` | Activer/désactiver l'export OTLP |
+| `TRACING_SAMPLING_PROBABILITY` | `0.1` | Proportion des nouvelles traces échantillonnées ; utiliser `1.0` pour une démonstration |
 
 Le contexte d'échantillonnage d'un parent reçu est respecté. Un client transmettant
 une trace non échantillonnée peut donc ne pas apparaître dans Jaeger, même avec `1.0`.
@@ -105,8 +115,8 @@ Pour le cluster, définir une proportion adaptée au trafic, par exemple `0.1`.
 Le simple changement d'endpoint ne suffit pas à activer un export désactivé.
 
 En Kubernetes, `localhost` désigne le pod de la Gateway, pas Jaeger. Une fois Jaeger
-déployé, utiliser son Service interne et les profils `kubernetes,jaeger`. Le nom et
-l'adresse du Service seront définis dans le ticket de déploiement. Ne pas publier le
+déployé, utiliser son Service interne, le profil `prod` et `TRACING_EXPORT_ENABLED=true`.
+Le nom et l'adresse du Service seront définis dans le ticket de déploiement. Ne pas publier le
 port OTLP sur l'Ingress public ; protéger aussi l'accès à l'interface Jaeger.
 
 ## Si Jaeger est indisponible
@@ -124,6 +134,7 @@ ou la liveness de la Gateway.
 sh ./gradlew check bootJar
 ```
 
+Les tests utilisent le profil `test`, avec Config Client et le Bus désactivés.
 Les tests CI ne démarrent pas Docker. Ils utilisent un récepteur HTTP local simulé
 pour vérifier l'envoi réel d'un payload OTLP protobuf et le comportement en cas de
 réponse 503 du collecteur. Les tests de corrélation, logs et métriques du ticket 38

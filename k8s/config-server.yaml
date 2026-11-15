@@ -4,7 +4,7 @@ metadata:
   name: flowershop-config-server
   namespace: polytech-dams5-02
 spec:
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       app: flowershop-config-server
@@ -25,38 +25,6 @@ spec:
         seccompProfile:
           type: RuntimeDefault
 
-      initContainers:
-        - name: prepare-ssh
-          # La CI remplacera cette référence par l'image publiée.
-          image: registry.gitlab.com/laysa66/flowershop-images/config-server:ci-managed
-          command:
-            - sh
-            - -ec
-            - |
-              mkdir -p /config-home/.ssh
-              cp /git-secret/id_ed25519 /config-home/.ssh/id_ed25519
-              cp /git-secret/known_hosts /config-home/.ssh/known_hosts
-              chmod 700 /config-home/.ssh
-              chmod 600 /config-home/.ssh/id_ed25519
-              chmod 644 /config-home/.ssh/known_hosts
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
-          volumeMounts:
-            - name: git-secret
-              mountPath: /git-secret
-              readOnly: true
-            - name: ssh-home
-              mountPath: /config-home
-          resources:
-            requests:
-              cpu: 10m
-              memory: 32Mi
-            limits:
-              cpu: 100m
-              memory: 64Mi
-
       containers:
         - name: config-server
           image: registry.gitlab.com/laysa66/flowershop-images/config-server:ci-managed
@@ -72,13 +40,19 @@ spec:
             - name: SERVER_ADDRESS
               value: "0.0.0.0"
             - name: CONFIG_GIT_URI
-              value: ssh://git@gitlab.polytech.umontpellier.fr/myndie.ferrandez/flowershopconfig.git
-            - name: SPRING_CLOUD_CONFIG_SERVER_GIT_CLONE_ON_START
-              value: "true"
-            - name: HOME
-              value: /config-home
+              value: https://github.com/myndie2/flowershopconfig.git
+            - name: CONFIG_GIT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-github
+                  key: username
+            - name: CONFIG_GIT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-github
+                  key: token
             - name: JAVA_TOOL_OPTIONS
-              value: "-XX:MaxRAMPercentage=60 -Duser.home=/config-home"
+              value: "-XX:MaxRAMPercentage=60"
             - name: CONFIG_SERVER_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -91,10 +65,11 @@ spec:
                   key: password
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: flowershop-kafka:9092
-          volumeMounts:
-            - name: ssh-home
-              mountPath: /config-home
-              readOnly: true
+            - name: CONFIG_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-encryption
+                  key: key
 
           startupProbe:
             httpGet:
@@ -126,14 +101,6 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
-
-      volumes:
-        - name: git-secret
-          secret:
-            secretName: flowershop-config-git
-            defaultMode: 0440
-        - name: ssh-home
-          emptyDir: {}
 
 ---
 apiVersion: v1

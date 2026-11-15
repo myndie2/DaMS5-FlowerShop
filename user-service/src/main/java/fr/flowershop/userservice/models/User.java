@@ -9,7 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "app_user") 
+@Table(name = "app_user")
 public class User {
     @Id
     @GeneratedValue
@@ -29,5 +29,5 @@ public class User {
 
     private String phone;
 
-    
+
 }

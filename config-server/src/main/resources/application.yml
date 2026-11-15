@@ -13,8 +13,11 @@ spring:
     config:
       server:
         git:
-          uri: ${CONFIG_GIT_URI}
+          uri: ${CONFIG_GIT_URI:https://github.com/myndie2/flowershopconfig.git}
           default-label: main
+          clone-on-start: true
+          username: ${CONFIG_GIT_USERNAME}
+          password: ${CONFIG_GIT_TOKEN}
     bus:
       destination: flowershop-config-bus
     stream:
@@ -32,3 +35,6 @@ management:
     health:
       probes:
         enabled: true
+
+encrypt:
+  key: ${CONFIG_KEY}

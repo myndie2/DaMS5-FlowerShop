@@ -48,7 +48,7 @@ import static org.awaitility.Awaitility.await;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "flowershop.logs.enabled=true", "flowershop.logs.queue-capacity=64",
         "flowershop.logs.batch-size=1", "flowershop.logs.send-interval=20ms"})
-@ActiveProfiles({"test", "local", "routing-demo"})
+@ActiveProfiles({"test", "dev", "routing-demo"})
 @AutoConfigureTracing
 @AutoConfigureMetrics
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)

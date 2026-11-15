@@ -12,11 +12,17 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.http.MediaType;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 @SpringBootTest(properties = {
 		"spring.cloud.config.server.native.search-locations=classpath:/config-fixtures/",
 		"spring.security.user.name=config-test",
-		"spring.security.user.password=test-only-password"
+		"spring.security.user.password=test-only-password",
+		"encrypt.key=test-only-encryption-key"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("native")
@@ -59,5 +65,45 @@ class ConfigServerApplicationTests {
 		mockMvc.perform(get("/log-service/default")
 						.with(httpBasic("config-test", "incorrect-password")))
 				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void rejectsEncryptionWithoutAuthentication() throws Exception {
+		mockMvc.perform(post("/encrypt")
+						.contentType(MediaType.TEXT_PLAIN)
+						.content("test-only-secret"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void rejectsDecryptionWithoutAuthentication() throws Exception {
+		mockMvc.perform(post("/decrypt")
+						.contentType(MediaType.TEXT_PLAIN)
+						.content("test-only-ciphertext"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void encryptsAndDecryptsWithAuthentication() throws Exception {
+		String plaintext = "test-only-secret+with-special-characters";
+
+		String encrypted = mockMvc.perform(post("/encrypt")
+						.with(httpBasic("config-test", "test-only-password"))
+						.contentType(MediaType.TEXT_PLAIN)
+						.content(plaintext))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		assertFalse(encrypted.isBlank());
+		assertNotEquals(plaintext, encrypted);
+
+		mockMvc.perform(post("/decrypt")
+						.with(httpBasic("config-test", "test-only-password"))
+						.contentType(MediaType.TEXT_PLAIN)
+						.content(encrypted))
+				.andExpect(status().isOk())
+				.andExpect(content().string(plaintext));
 	}
 }

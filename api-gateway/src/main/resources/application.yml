@@ -1,124 +1,23 @@
 spring:
-  data:
-    redis:
-      host: ${REDIS_HOST:127.0.0.1}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
-      connect-timeout: 500ms
-      timeout: 500ms
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/flowershop}
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/flowershop/protocol/openid-connect/certs}
-  config:
-    import: classpath:routes/routes.yml
   application:
     name: api-gateway
   profiles:
-    default: local
+    default: dev
   main:
     web-application-type: reactive
-  reactor:
-    context-propagation: auto
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
-      acks: all
-      properties:
-        enable.idempotence: true
-        max.block.ms: 3000
-        request.timeout.ms: 10000
-        delivery.timeout.ms: 30000
+  config:
+    import: classpath:routes/routes.yml
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
   cloud:
     config:
-      enabled: false
+      enabled: true
+      username: ${CONFIG_SERVER_USERNAME}
+      password: ${CONFIG_SERVER_PASSWORD}
     bus:
-      enabled: false
-    gateway:
-      server:
-        webflux:
-          httpclient:
-            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
-            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:5s}
-          metrics:
-            enabled: false
-          discovery:
-            locator:
-              enabled: false
-
-
-server:
-  forward-headers-strategy: none
-  shutdown: graceful
-
-management:
-  # Jaeger recoit les traces uniquement ; les logs utilisent Kafka et les metriques Prometheus.
-  logging:
-    export:
-      otlp:
-        enabled: false
-  otlp:
-    metrics:
-      export:
-        enabled: false
-  server:
-    port: ${MANAGEMENT_SERVER_PORT:9090}
-    address: 127.0.0.1
-  tracing:
-    export:
-      otlp:
-        enabled: ${TRACING_EXPORT_ENABLED:false}
-    propagation:
-      type: w3c
-    sampling:
-      probability: 0.1
-  endpoints:
-    web:
-      exposure:
-        include: health,prometheus
-      discovery:
-        enabled: false
-  health:
-    redis:
-      enabled: false
-  endpoint:
-    health:
-      show-details: never
-      show-components: never
-      probes:
-        enabled: true
-        add-additional-paths: true
-    gateway:
-      access: none
-
-flowershop:
-  security:
-    audience: ${GATEWAY_USER_AUDIENCE:user-service}
-    product-audience: ${PRODUCT_SERVICE_AUDIENCE:product-service}
-    allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:}
-  services:
-    user:
-      url: ${USER_SERVICE_URL:http://localhost:8081}
-    product:
-      url: ${PRODUCT_SERVICE_URL:http://localhost:8082}
-  logs:
-    enabled: ${FLOWERSHOP_LOGS_ENABLED:false}
-    environment: ${APP_ENVIRONMENT:dev}
-    topic: logs
-    queue-capacity: 1000
-    batch-size: 50
-    send-interval: 2s
-
-logging:
-  level:
-    # Le logger par defaut inclut l'URL brute dans les erreurs 500.
-    # GatewayAccessFilter conserve route, statut, type d'erreur et correlation.
-    org.springframework.boot.webflux.autoconfigure.error.AbstractErrorWebExceptionHandler: "OFF"
-    org.springframework.web.HttpLogging: "OFF"
-  structured:
-    format:
-      console: ecs
+      enabled: true

@@ -166,6 +166,8 @@ deploy_log_service:
       artifacts: true
     - job: deploy_kafka
       artifacts: false
+    - job: deploy_config_server
+      artifacts: false
   image: alpine:3.22.1
   resource_group: production
   timeout: 20m
@@ -202,7 +204,7 @@ deploy_log_service:
         echo "La référence de l'image ne correspond pas à l'image publiée."
         exit 1
       fi
-    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-logstore -o name
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-logstore flowershop-config-access -o name
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/logstore.yaml
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/logstore.yaml
@@ -376,39 +378,85 @@ deploy_config_server:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - when: never
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
   before_script: *kubectl_setup
   script:
     - |
       test -s config-server-image-digest.txt
       IMAGE_DIGEST="$(cat config-server-image-digest.txt)"
+
       if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
         echo "Digest absent ou invalide : déploiement annulé."
         exit 1
       fi
+
       RENDER_DIR="$(mktemp -d)"
       cp k8s/config-server.yaml "$RENDER_DIR/config-server.yaml"
+
       cat > "$RENDER_DIR/kustomization.yaml" <<EOF
       apiVersion: kustomize.config.k8s.io/v1beta1
       kind: Kustomization
       resources:
-      - config-server.yaml
+        - config-server.yaml
       images:
-      - name: ${EXTERNAL_REGISTRY_IMAGE}/config-server
-        newName: ${EXTERNAL_REGISTRY_IMAGE}/config-server
-        digest: ${IMAGE_DIGEST}
+        - name: ${EXTERNAL_REGISTRY_IMAGE}/config-server
+          newName: ${EXTERNAL_REGISTRY_IMAGE}/config-server
+          digest: ${IMAGE_DIGEST}
       EOF
+
       kubectl kustomize "$RENDER_DIR" > /tmp/config-server-rendered.yaml
+
+      # Vérifie que le conteneur utilise l'image publiée.
       IMAGE_COUNT="$(grep -Fc "image: ${EXTERNAL_REGISTRY_IMAGE}/config-server@${IMAGE_DIGEST}" /tmp/config-server-rendered.yaml || true)"
-      if [ "$IMAGE_COUNT" != "2" ]; then
-        echo "Les deux conteneurs doivent utiliser l'image publiée."
+
+      if [ "$IMAGE_COUNT" != "1" ]; then
+        echo "Le conteneur doit utiliser l'image publiée."
         exit 1
       fi
-    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-config-git flowershop-config-access -o name
     - |
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/config-server-rendered.yaml
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/config-server-rendered.yaml
-      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-config-server --timeout=300s
+      : "${CONFIG_GIT_USERNAME:?Variable CONFIG_GIT_USERNAME absente}"
+      : "${CONFIG_GIT_TOKEN:?Variable CONFIG_GIT_TOKEN absente}"
+      : "${CONFIG_KEY:?Variable CONFIG_KEY absente}"
+
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        get secret gitlab-com-registry flowershop-config-access -o name
+
+      (
+        umask 077
+        SECRET_DIR="$(mktemp -d)"
+        trap 'rm -rf "$SECRET_DIR"' EXIT
+
+        printf '%s' "$CONFIG_GIT_USERNAME" > "$SECRET_DIR/username"
+        printf '%s' "$CONFIG_GIT_TOKEN" > "$SECRET_DIR/token"
+
+        kubectl -n "$KUBE_NAMESPACE" create secret generic flowershop-config-github \
+          --from-file=username="$SECRET_DIR/username" \
+          --from-file=token="$SECRET_DIR/token" \
+          --dry-run=client -o yaml > "$SECRET_DIR/secret.yaml"
+
+        kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+          apply --server-side --field-manager=flowershop-ci \
+          -f "$SECRET_DIR/secret.yaml"
+
+        printf '%s' "$CONFIG_KEY" > "$SECRET_DIR/encryption-key"
+
+        kubectl -n "$KUBE_NAMESPACE" create secret generic flowershop-config-encryption \
+          --from-file=key="$SECRET_DIR/encryption-key" \
+          --dry-run=client -o yaml > "$SECRET_DIR/encryption-secret.yaml"
+
+        kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+          apply --server-side --field-manager=flowershop-ci \
+          -f "$SECRET_DIR/encryption-secret.yaml"
+      )
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply --dry-run=server -f /tmp/config-server-rendered.yaml
+
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" \
+        apply -f /tmp/config-server-rendered.yaml
+
+      kubectl -n "$KUBE_NAMESPACE" rollout status \
+        deployment/flowershop-config-server --timeout=300s
 
 validate_promotion_service:
   stage: validate
@@ -532,6 +580,8 @@ deploy_promotion_service:
       artifacts: true
     - job: deploy_kafka
       artifacts: false
+    - job: deploy_config_server
+      artifacts: false
   image: alpine:3.22.1
   resource_group: production
   timeout: 20m
@@ -569,7 +619,7 @@ deploy_promotion_service:
         echo "La référence de l'image ne correspond pas à l'image publiée."
         exit 1
       fi
-    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-promotion-db -o name
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-promotion-db flowershop-config-access -o name
     - |
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/promotion-service-rendered.yaml
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/promotion-service-rendered.yaml
@@ -622,7 +672,11 @@ image_user_service:
 # Keycloak + UserService: only the image scanned and published by this pipeline.
 deploy_auth:
   stage: deploy
-  dependencies: [image_user_service]
+  needs:
+    - job: image_user_service
+      artifacts: true
+    - job: deploy_config_server
+      artifacts: false
   image: alpine:3.22.1
   resource_group: production
   timeout: 50m

@@ -10,7 +10,7 @@ digest=${USER_SERVICE_IMAGE##*@sha256:}
 [ "${#digest}" = 64 ] && ! printf '%s' "$digest" | grep -q '[^0-9a-f]' || exit 1
 k() { kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" "$@"; }
 # Check all credentials before making any changes. Never display their values.
-k get secret gitlab-com-registry flowershop-keycloak-db flowershop-user-db flowershop-keycloak-admin nginx-tls -o name
+k get secret gitlab-com-registry flowershop-keycloak-db flowershop-user-db flowershop-keycloak-admin nginx-tls flowershop-config-access -o name
 k apply --dry-run=server -f k8s/auth-databases.yaml
 k apply -f k8s/auth-databases.yaml
 kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-keycloak-db --timeout=600s

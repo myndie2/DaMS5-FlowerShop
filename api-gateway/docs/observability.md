@@ -9,12 +9,15 @@ le [guide Jaeger](jaeger.md) décrit la démonstration locale et la configuratio
 | Élément | Disponible dans ce changement | Reste à faire |
 | --- | --- | --- |
 | Corrélation HTTP | Création/reprise du contexte W3C et propagation vers un serveur de test | Instrumenter chaque service réel pour poursuivre la chaîne |
-| Logs | Console JSON et intégration de la bibliothèque commune `log-client`, vérifiée avec Kafka simulé | Activer et vérifier la livraison au LogService lors du déploiement |
+| Logs | Console JSON et intégration de la bibliothèque commune `log-client`, vérifiée avec Kafka simulé et livraison au LogService validée en local | Vérifier la livraison au LogService lors du déploiement |
 | Métriques | Endpoint Prometheus privé et compteur/durée par route | Configurer une collecte protégée et le tableau de bord du cluster |
 | Traces distribuées | Export OTLP vers Jaeger, démonstration locale Gateway → service simulé | Déployer Jaeger et instrumenter les microservices réels |
 
-**Jaeger est choisi.** L'export reste désactivé en lancement ordinaire ; le profil
-additionnel `jaeger` l'active. Il utilise OTLP/HTTP et une file d'export bornée.
+**Jaeger est choisi.** L'export reste désactivé en lancement ordinaire ;
+`TRACING_EXPORT_ENABLED=true` l'active, avec l'adresse du collecteur fournie par
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`. Le profil additionnel `jaeger` reste réservé
+aux tests et à la démonstration autonome.
+L'export utilise OTLP/HTTP et une file bornée.
 Un `trace_id` dans les logs et une trace stockée dans Jaeger sont deux choses distinctes :
 les services doivent transmettre leurs spans au collecteur pour apparaître dans sa chronologie.
 La démonstration locale ne prouve pas encore le déploiement complet dans Kubernetes.
@@ -72,9 +75,10 @@ partagé. Tout nouveau log applicatif doit respecter la même règle de confiden
 Deux sorties sont possibles :
 
 - La console écrit des événements JSON au format ECS, utilisables dans les logs du conteneur.
-- Lorsque `FLOWERSHOP_LOGS_ENABLED=true`, `log-client` transmet le contrat commun
+- Lorsque `flowershop.logs.enabled=true`, `log-client` transmet le contrat commun
   (`id`, `timestamp`, `service`, `level`, `message`, `environment`, `trace_id`) au topic
-  Kafka `logs`. Le nom du service est `api-gateway`. Ce contrat est distinct du format
+  Kafka `logs`. Cette propriété est activée dans la configuration centralisée actuelle.
+  Le nom du service est `api-gateway`. Ce contrat est distinct du format
   ECS de la console : ne pas envoyer directement le JSON ECS au topic.
 
 Voir aussi [la documentation de la bibliothèque](../../log-client/docs/log-client.md).
@@ -92,11 +96,16 @@ Les délais du producteur Kafka sont bornés. Un test OTLP vérifie aussi que le
 de traces renvoie une erreur. L'export des traces est asynchrone, avec des délais
 et une file bornés ; des spans peuvent être perdus pendant une panne.
 
-L'envoi Kafka est désactivé par défaut pour permettre le développement autonome.
-Pour un environnement où Kafka est accessible :
+La Gateway charge désormais sa configuration depuis Config Server, avec l'envoi
+des logs et le Bus Kafka activés. Avant le lancement, démarrer Config Server et Kafka,
+créer les topics nécessaires et fournir les identifiants HTTP du serveur.
+
+Dans un terminal où `CONFIG_SERVER_USERNAME` et `CONFIG_SERVER_PASSWORD`
+sont déjà définis :
 
 ```sh
-FLOWERSHOP_LOGS_ENABLED=true \
+SPRING_PROFILES_ACTIVE=dev \
+CONFIG_SERVER_URL=http://localhost:8888 \
 KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
 APP_ENVIRONMENT=dev \
 sh ./gradlew bootRun
@@ -108,10 +117,11 @@ une panne de collecte ne doit pas retirer la Gateway du trafic métier.
 
 ## Métriques et accès
 
-Le port métier reste `8085` en local et `8080` avec le profil `kubernetes`.
+Le port métier reste `8085` avec le profil `dev` et `8080` avec le profil `prod`.
 Le port de gestion est séparé : **`127.0.0.1:9090`** dans les deux profils.
 `MANAGEMENT_SERVER_PORT` peut le changer, mais doit rester distinct du port métier.
-Il expose uniquement `health` et `prometheus`, sans détails de santé ni index Actuator.
+Il expose `health` et `prometheus`, ainsi que `loggers` dans le profil `dev`,
+sans détails de santé ni index Actuator.
 Les sondes minimales `/livez` et `/readyz` sont aussi disponibles sur le port métier.
 Les endpoints `env`, `configprops` et l'administration des routes sont désactivés/non exposés.
 
@@ -141,7 +151,8 @@ requête. Les méthodes non standard sont regroupées sous `OTHER`.
 Les requêtes techniques peuvent apparaître sous `unmatched` ; filtrer sur les
 identifiants des routes métier pour étudier leur trafic.
 Les métriques JVM/HTTP standard d'Actuator restent disponibles. Le timer automatique
-Gateway est désactivé pour éviter un second compteur d'accès avec des labels différents.
+Gateway est également activé dans la configuration centralisée actuelle et peut
+produire des métriques supplémentaires avec des labels différents.
 
 Exemples PromQL **une fois la collecte Prometheus configurée** :
 
@@ -171,7 +182,8 @@ Depuis `api-gateway/` :
 sh ./gradlew check bootJar
 ```
 
-Les tests exécutent de vrais échanges HTTP locaux, avec un serveur cible simulé et
+Les tests utilisent le profil `test`, avec Config Client et le Bus désactivés.
+Ils exécutent de vrais échanges HTTP locaux, avec un serveur cible simulé et
 un producteur Kafka simulé. Ils vérifient :
 
 - création, reprise et propagation W3C, remplacement d'un contexte invalide ;
