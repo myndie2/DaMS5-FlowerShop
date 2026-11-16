@@ -58,6 +58,7 @@ public class GatewaySecurityConfiguration {
             @Value("${flowershop.security.product-audience:product-service}") String audience) {
 
         String[] publicReadPaths = {
+                "/api/v1/catalog/variants/{variantId}/images",
                 "/api/v1/catalog/languages",
                 "/api/v1/catalog/products",
                 "/api/v1/catalog/products/{productId}",
@@ -81,6 +82,7 @@ public class GatewaySecurityConfiguration {
         };
 
         String[] adminPostPaths = {
+                "/api/v1/catalog/variants/{variantId}/images",
                 "/api/v1/catalog/vats",
                 "/api/v1/catalog/variants/{variantId}/price",
                 "/api/v1/catalog/variants/{variantId}/stock",
@@ -91,6 +93,7 @@ public class GatewaySecurityConfiguration {
         };
 
         String[] adminPutPaths = {
+                "/api/v1/catalog/variants/{variantId}/images/order",
                 "/api/v1/catalog/vats/{vatId}",
                 "/api/v1/catalog/variants/{variantId}/price",
                 "/api/v1/catalog/variants/{variantId}/stock",
@@ -113,6 +116,7 @@ public class GatewaySecurityConfiguration {
         };
 
         String[] adminDeletePaths = {
+                "/api/v1/catalog/variants/{variantId}/images/{imageId}",
                 "/api/v1/catalog/products/{productId}",
                 "/api/v1/catalog/categories/{categoryId}",
                 "/api/v1/catalog/attributes/{attributeId}",

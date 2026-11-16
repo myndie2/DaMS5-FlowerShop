@@ -70,6 +70,7 @@ public class SecurityConfig {
                                 "/products/*/variants/attributes",
                                 "/variants/*",
                                 "/variants/*/attributes",
+                                "/variants/*/images",
                                 "/categories",
                                 "/categories/*",
                                 "/attributes",

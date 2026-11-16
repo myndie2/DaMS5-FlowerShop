@@ -1,0 +1,230 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-product-service
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-product-service
+  template:
+    metadata:
+      labels:
+        app: flowershop-product-service
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: gitlab-com-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: product-service
+          # La CI remplace ce tag par le digest publié avant application.
+          image: registry.gitlab.com/laysa66/flowershop-images/product-service:ci-managed
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8082
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://flowershop-product-db:5432/productstore
+            - name: DB_USER
+              value: productservice
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-product-db
+                  key: password
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: flowershop-kafka:9092
+            - name: APP_ENVIRONMENT
+              value: prod
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=60"
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: SERVER_ADDRESS
+              value: "0.0.0.0"
+            - name: SERVER_PORT
+              value: "8082"
+            - name: CONFIG_SERVER_URL
+              value: http://flowershop-config-server:8888
+            - name: CONFIG_SERVER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: username
+            - name: CONFIG_SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: password
+            - name: KEYCLOAK_ISSUER_URI
+              value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs
+            - name: PRODUCT_SERVICE_AUDIENCE
+              value: product-service
+            - name: CLOUDINARY_CLOUD_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-cloudinary
+                  key: cloud-name
+            - name: CLOUDINARY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-cloudinary
+                  key: api-key
+            - name: CLOUDINARY_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-cloudinary
+                  key: api-secret
+            - name: CLOUDINARY_IMAGE_PREFIX
+              value: flowershop/prod/variants
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-product-service
+  namespace: polytech-dams5-02
+  labels:
+    app: flowershop-product-service
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-product-service
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-product-db
+  namespace: polytech-dams5-02
+  labels:
+    app: flowershop-product-db
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-product-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: flowershop-product-db
+  namespace: polytech-dams5-02
+spec:
+  serviceName: flowershop-product-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-product-db
+  template:
+    metadata:
+      labels:
+        app: flowershop-product-db
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:17.6
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: productstore
+            - name: POSTGRES_USER
+              value: productservice
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-product-db
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          startupProbe:
+            exec:
+              command: [pg_isready, -U, productservice, -d, productstore]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, productservice, -d, productstore]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 2Gi
