@@ -684,3 +684,62 @@ spring:
                     redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
                     redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
                     redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: catalog-variant-images-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/images
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+
+            - id: catalog-variant-images-create-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/images
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+
+            - id: catalog-variant-images-order-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/images/order
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+
+            - id: catalog-variant-images-delete-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/variants/{variantId}/images/{imageId}
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}

@@ -67,6 +67,9 @@ dependencies {
 	implementation 'org.springframework.cloud:spring-cloud-starter-config'
 	implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
 
+	// Stockage et suppression des images des variantes.
+	implementation 'com.cloudinary:cloudinary-http5:2.6.0'
+
 	// Validation des jetons Keycloak et autorisations.
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'

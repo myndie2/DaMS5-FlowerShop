@@ -110,7 +110,8 @@ class CatalogGatewayTest {
                                         || path.endsWith("/categories")
                                         || path.matches("/attributes/[^/]+")
                                         || path.matches("/variants/[^/]+")
-                                        || path.matches("/variants/[^/]+/attributes")))) {
+                                        || path.matches("/variants/[^/]+/attributes")
+                                        || path.matches("/variants/[^/]+/images/order")))) {
                                     status = 204;
                                 } else {
                                     status = 200;
@@ -170,6 +171,7 @@ class CatalogGatewayTest {
     // Une entrée par chemin de lecture publique déclaré dans routes.yml.
     static Stream<String> publicReads() {
         return Stream.of(
+                "/variants/" + ID + "/images",
                 "/languages",
                 "/products",
                 "/products/" + ID,
@@ -198,6 +200,12 @@ class CatalogGatewayTest {
                 + "\"rate\":20.00,\"country\":\"FR\"}";
 
         return Stream.of(
+                operation("PUT", "/variants/" + ID + "/images/order",
+                        "{\"imageIds\":[\"" + LANGUAGE_ID + "\",\"" + ID + "\"]}",
+                        204),
+                operation("DELETE",
+                        "/variants/" + ID + "/images/" + LANGUAGE_ID,
+                        null, 204),
                 operation("GET", "/vats", null, 200),
                 operation("GET", "/vats/" + ID, null, 200),
                 operation("GET", "/variants/" + ID + "/price", null, 200),
@@ -475,6 +483,56 @@ class CatalogGatewayTest {
                 .expectStatus().isForbidden();
 
         assertThat(REQUESTS).isEmpty();
+    }
+
+    @Test
+    void imageUploadRejectsAnonymousAndUser() throws Exception {
+        String path = "/variants/" + ID + "/images";
+
+        send(HttpMethod.POST, path, null, null)
+                .expectStatus().isUnauthorized();
+
+        send(HttpMethod.POST, path, null, token(claims -> { }))
+                .expectStatus().isForbidden();
+
+        assertThat(REQUESTS).isEmpty();
+    }
+
+    @Test
+    void imageUploadPreservesMultipartBodyAndBearer() throws Exception {
+        String jwt = adminToken();
+        String path = "/variants/" + ID + "/images";
+        String contentType =
+                "multipart/form-data; boundary=flowershop-test";
+
+        // La gateway transmet le fichier ; ProductService valide son contenu.
+        String body =
+                "--flowershop-test\r\n"
+                        + "Content-Disposition: form-data; name=\"file\"; "
+                        + "filename=\"test.png\"\r\n"
+                        + "Content-Type: image/png\r\n\r\n"
+                        + "test-file-content\r\n"
+                        + "--flowershop-test--\r\n";
+
+        client.post()
+                .uri("/api/v1/catalog" + path)
+                .header("Authorization", "Bearer " + jwt)
+                .header("Accept-Language", "fr")
+                .header("Content-Type", contentType)
+                .bodyValue(body.getBytes(StandardCharsets.UTF_8))
+                .exchange()
+                .expectStatus().isCreated()
+                .expectHeader().valueEquals(
+                        "X-Upstream", "product-service")
+                .expectBody(String.class).isEqualTo(RESPONSE);
+
+        assertThat(REQUESTS).containsExactly(new ReceivedRequest(
+                "POST",
+                path,
+                "Bearer " + jwt,
+                contentType,
+                "fr",
+                body));
     }
 
     private WebTestClient.ResponseSpec send(
