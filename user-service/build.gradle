@@ -1,20 +1,21 @@
 plugins {
     id 'java'
+    id 'checkstyle'
     id 'org.springframework.boot' version '4.1.2'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'checkstyle'
 }
 
 group = 'fr.flowershop'
 version = '0.0.1-SNAPSHOT'
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
+// Correctifs de sécurité des dépendances signalées par Trivy
+ext['tomcat.version'] = '11.0.26'
+ext['jackson-bom.version'] = '3.1.7'
 
-tasks.withType(JavaCompile).configureEach {
-    options.release = 17
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
 
 repositories {
@@ -22,22 +23,45 @@ repositories {
 }
 
 dependencies {
-    // Spring Boot dependencies
+    // Socle web et API REST
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+
+    // Persistence JPA
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    // Migrations du schéma de base de données
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+
+    // Validation des DTO et des entités (@NotNull, @Size, etc.)
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // Validation des jetons Keycloak et autorisations (Spécifique à user-service)
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
-    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // Configuration distribuée
     implementation 'org.springframework.cloud:spring-cloud-starter-config'
     implementation 'org.springframework.cloud:spring-cloud-starter-bus-kafka'
+
+    // Kafka (Requis pour Spring Cloud Bus et log-client)
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'
+
+    // Correctifs Kafka sous Java 21 et sécurité Snappy
     implementation 'at.yawk.lz4:lz4-java:1.11.4'
     implementation 'org.xerial.snappy:snappy-java:1.1.10.9'
 
-    // PostgreSQL Driver
-    runtimeOnly 'org.postgresql:postgresql:42.7.12'
+    // Bibliothèque interne de logs techniques
+    implementation 'fr.flowershop:log-client:0.0.1-SNAPSHOT'
 
-    // Testing dependencies
+    // Sondes Kubernetes et exposition des métriques Prometheus
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+
+    // Tests (Web, Base de données, Sécurité)
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -45,12 +69,12 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 
+    // Les tests restent indépendants de Config Server
     systemProperty 'spring.profiles.active', 'test'
     systemProperty 'spring.cloud.config.enabled', 'false'
     systemProperty 'spring.cloud.bus.enabled', 'false'
 }
 
-// Nom stable pour le transfert du JAR entre les jobs CI
 tasks.named('bootJar') {
     archiveFileName.set('user-service.jar')
 }
