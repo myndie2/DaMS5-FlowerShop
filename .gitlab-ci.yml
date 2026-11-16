@@ -634,7 +634,7 @@ validate_user_service:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-user-service"
   script:
     - cd user-service
-    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest
+    - sh ./gradlew --include-build ../log-service --no-daemon --console=plain checkstyleMain checkstyleTest
   artifacts:
     when: always
     paths:
@@ -646,11 +646,23 @@ test_user_service:
   image: eclipse-temurin:21-jdk
   timeout: 20m
   dependencies: []
+  services:
+    - name: postgres:17.6
+      alias: postgres
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-user-service"
+    # Variables standard de l'équipe pour tester avec PostgreSQL
+    USERSERVICE_TEST_DB: "gitlab"
+    POSTGRES_DB: "userservice_ci"
+    POSTGRES_USER: "userservice_ci"
+    POSTGRES_PASSWORD: "ci-only-disposable-database"
+    # Variables cruciales pour forcer Spring Boot à pointer vers le conteneur postgres de la CI
+    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/userservice_ci
+    SPRING_DATASOURCE_USERNAME: "userservice_ci"
+    SPRING_DATASOURCE_PASSWORD: "ci-only-disposable-database"
   script:
     - cd user-service
-    - sh ./gradlew --no-daemon --console=plain test bootJar
+    - sh ./gradlew --include-build ../log-service --no-daemon --console=plain test bootJar
   artifacts:
     when: always
     reports:
