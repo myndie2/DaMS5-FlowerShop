@@ -31,7 +31,11 @@ validate_yaml:
                    *Path("api-gateway/src/main/resources").rglob("*.yml"),
                    *Path("api-gateway/src/test/resources").rglob("*.yml"),
                    *Path("config-server/src/main/resources").rglob("*.yml"),
-                   *Path("config-server/src/test/resources").rglob("*.yml")]:
+                   *Path("config-server/src/test/resources").rglob("*.yml"),
+                   Path("order-service/compose.yml"),
+                   *Path("order-service/src/main/resources").rglob("*.yml"),
+                   *Path("order-service/src/test/resources").rglob("*.yml"),
+                   *Path("order-service/docs").glob("*.yaml")]:
           documents = list(yaml.safe_load_all(path.read_text()))
           assert documents and all(isinstance(d, dict) for d in documents)
           print(f"Syntaxe YAML valide : {path}")
@@ -116,6 +120,48 @@ deploy_hello:
         "$CI_ENVIRONMENT_URL" -o /tmp/hello.html
       grep -q 'data-app="eden-storefront"' /tmp/hello.html
       echo "Déploiement et contrôle HTTPS réussis."
+
+validate_order_service:
+  stage: validate
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-order-service"
+  script:
+    - cd order-service
+    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest
+  artifacts:
+    when: always
+    paths:
+      - order-service/build/reports/checkstyle/
+    expire_in: 7 days
+
+test_order_service:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  services:
+    - name: postgres:17.6
+      alias: postgres
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-order-service"
+    ORDERSERVICE_TEST_DB: "gitlab"
+    POSTGRES_DB: "orderservice_ci"
+    POSTGRES_USER: "orderservice_ci"
+    POSTGRES_PASSWORD: "ci-only-disposable-database"
+  script:
+    - cd order-service
+    - sh ./gradlew --no-daemon --console=plain test bootJar
+  artifacts:
+    when: always
+    reports:
+      junit: order-service/build/test-results/test/TEST-*.xml
+    paths:
+      - order-service/build/reports/tests/test/
+      - order-service/build/libs/app.jar
+    expire_in: 2 days
 
 validate_log_service:
   stage: validate
