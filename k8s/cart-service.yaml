@@ -1,0 +1,223 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-cart-service
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-cart-service
+  template:
+    metadata:
+      labels:
+        app: flowershop-cart-service
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: gitlab-com-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cart-service
+          image: registry.gitlab.com/laysa66/flowershop-images/cart-service:ci-managed
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://flowershop-cart-db:5432/cartdb
+            - name: SPRING_DATASOURCE_USERNAME
+              value: cart
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-cart-db
+                  key: password
+            - name: PRODUCT_SERVICE_URL
+              value: http://flowershop-product-service:8082
+            - name: PROMOTION_SERVICE_URL
+              value: http://flowershop-promotion-service:8080
+            - name: CART_ALLOW_INTERNAL_HTTP
+              value: "true"
+            - name: SERVER_ADDRESS
+              value: "0.0.0.0"
+            - name: SERVER_PORT
+              value: "8080"
+            - name: KEYCLOAK_TOKEN_URI
+              value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop/protocol/openid-connect/token
+            - name: PRODUCT_SERVICE_CLIENT_ID
+              value: cart-service
+            - name: PRODUCT_SERVICE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-cart-service-oauth
+                  key: client-secret
+            - name: KEYCLOAK_ISSUER_URI
+              value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
+            - name: KEYCLOAK_JWK_SET_URI
+              value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop/protocol/openid-connect/certs
+            - name: CART_SERVICE_AUDIENCE
+              value: cart-service
+            - name: CART_ANONYMOUS_MAX_AGE
+              value: "2592000"
+            - name: CART_ANONYMOUS_SECURE_COOKIE
+              value: "true"
+            - name: CONFIG_SERVER_URL
+              value: http://flowershop-config-server:8888
+            - name: CONFIG_SERVER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: username
+            - name: CONFIG_SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: password
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=60"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-cart-service
+  namespace: polytech-dams5-02
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-cart-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-cart-db
+  namespace: polytech-dams5-02
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-cart-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: flowershop-cart-db
+  namespace: polytech-dams5-02
+spec:
+  serviceName: flowershop-cart-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-cart-db
+  template:
+    metadata:
+      labels:
+        app: flowershop-cart-db
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:17.6
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: cartdb
+            - name: POSTGRES_USER
+              value: cart
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-cart-db
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          startupProbe:
+            exec:
+              command: [pg_isready, -U, cart, -d, cartdb]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, cart, -d, cartdb]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 2Gi

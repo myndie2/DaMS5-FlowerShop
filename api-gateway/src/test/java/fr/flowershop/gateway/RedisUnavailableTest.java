@@ -58,6 +58,7 @@ class RedisUnavailableTest {
         properties.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
                 () -> "http://127.0.0.1:" + JWKS.getAddress().getPort() + "/certs");
         properties.add("flowershop.services.user.url", () -> "http://127.0.0.1:" + TARGET.port());
+        properties.add("flowershop.services.cart.url", () -> "http://127.0.0.1:" + TARGET.port());
     }
 
     @AfterAll
@@ -75,6 +76,12 @@ class RedisUnavailableTest {
                 .exchange().expectStatus().isEqualTo(503)
                 .expectBody().jsonPath("$.code").isEqualTo("SERVICE_UNAVAILABLE");
         client.get().uri("/api/v1/identity/public/info").exchange().expectStatus().isEqualTo(503);
+        client.get().uri("/api/v1/cart/carts/anonymous")
+                .exchange().expectStatus().isEqualTo(503);
+        client.get().uri("/api/v1/cart/carts/me").headers(h -> h.setBearerAuth(jwt))
+                .exchange().expectStatus().isEqualTo(503);
+        client.get().uri("/api/v1/cart/carts/me")
+                .exchange().expectStatus().isUnauthorized();
         client.get().uri("/livez").exchange().expectStatus().isOk();
         client.get().uri("/readyz").exchange().expectStatus().isOk();
         client.get().uri("/api/v1/identity/user/profile").exchange().expectStatus().isUnauthorized();

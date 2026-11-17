@@ -142,8 +142,12 @@ Une variante inactive peut conserver un stock positif tout en restant indisponib
 
 ## Sécurité
 
-Les routes de gestion des stocks, y compris la consultation des quantités
-et versions, nécessitent le rôle `ADMIN`.
+Les écritures de stock nécessitent le rôle `ADMIN`. Les consultations
+`GET /variants/{variantId}/stock` et
+`GET /products/{productId}/variants/stocks` acceptent également un JWT
+technique avec l’audience `product-service` et le scope
+`product-service:read`. Ce scope permet uniquement la lecture et n'autorise
+pas la réservation ou la modification du stock.
 
 Le catalogue public permet de filtrer les variantes en stock sans exposer
 leurs quantités exactes. Cette consultation ne réserve aucune quantité.

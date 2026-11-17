@@ -24,6 +24,9 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
@@ -76,6 +79,7 @@ class RedisRateLimitTest {
                 () -> "http://127.0.0.1:" + JWKS.getAddress().getPort() + "/certs");
         properties.add("flowershop.services.user.url", () -> "http://127.0.0.1:" + TARGET.port());
         properties.add("flowershop.services.product.url", () -> "http://127.0.0.1:" + TARGET.port());
+        properties.add("flowershop.services.cart.url", () -> "http://127.0.0.1:" + TARGET.port());
         properties.add("spring.data.redis.host", () -> System.getenv().getOrDefault("REDIS_TEST_HOST", "127.0.0.1"));
         properties.add("spring.data.redis.port", () -> System.getenv().getOrDefault("REDIS_TEST_PORT", "16379"));
         // Two immediate requests; a one-second clock boundary cannot introduce flakiness.
@@ -96,6 +100,42 @@ class RedisRateLimitTest {
     static void stop() {
         JWKS.stop(0);
         TARGET.disposeNow();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GET /carts/me", "POST /carts/me/items",
+            "PUT /carts/me/items/11111111-1111-4111-8111-111111111111",
+            "DELETE /carts/me/items/11111111-1111-4111-8111-111111111111",
+            "DELETE /carts/me", "POST /carts/me/promotion",
+            "DELETE /carts/me/promotion", "POST /carts/me/merge-anonymous",
+            "GET /carts/anonymous", "POST /carts/anonymous/items",
+            "PUT /carts/anonymous/items/11111111-1111-4111-8111-111111111111",
+            "DELETE /carts/anonymous/items/11111111-1111-4111-8111-111111111111",
+            "DELETE /carts/anonymous", "POST /carts/anonymous/promotion",
+            "DELETE /carts/anonymous/promotion"
+    })
+    void cartRoutesRejectExcessTrafficBeforeCallingTarget(String operation) throws Exception {
+        String[] parts = operation.split(" ", 2);
+        String jwt = parts[1].startsWith("/carts/me") ? token(c -> { }) : null;
+        for (int i = 0; i < 3; i++) {
+            var request = client.method(HttpMethod.valueOf(parts[0]))
+                    .uri("/api/v1/cart" + parts[1])
+                    .header("X-Requested-With", "flowershop-cart")
+                    .header("Cookie", "flowershop_cart=changing-" + i)
+                    .header("X-Forwarded-For", "203.0.113." + i);
+            if (jwt != null) {
+                request.headers(headers -> headers.setBearerAuth(jwt));
+            }
+            var result = request.exchange();
+            if (i < 2) {
+                result.expectStatus().isOk();
+            } else {
+                result.expectStatus().isEqualTo(429)
+                        .expectHeader().exists("Retry-After");
+            }
+        }
+        assertThat(RECEIVED).hasSize(2);
     }
 
     @Test

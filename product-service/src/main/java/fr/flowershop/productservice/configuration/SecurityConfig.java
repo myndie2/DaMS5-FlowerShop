@@ -18,8 +18,10 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +56,15 @@ public class SecurityConfig {
                                 "/variants/*/price",
                                 "/variants/*/stock",
                                 "/products/*/variants/prices",
-                                "/products/*/variants/stocks",
+                                "/products/*/variants/stocks"
+                        ).hasAnyAuthority(
+                                "ROLE_ADMIN",
+                                "SCOPE_product-service:read"
+                        )
+
+                        // Les autres donnees de gestion restent reservees a ADMIN.
+                        .requestMatchers(
+                                HttpMethod.GET,
                                 "/vats",
                                 "/vats/*"
                         ).hasRole("ADMIN")
@@ -157,10 +167,15 @@ public class SecurityConfig {
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtAuthenticationConverter converter =
                 new JwtAuthenticationConverter();
+        JwtGrantedAuthoritiesConverter scopeConverter =
+                new JwtGrantedAuthoritiesConverter();
 
-        converter.setJwtGrantedAuthoritiesConverter(
-                SecurityConfig::realmAuthorities
-        );
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            Collection<GrantedAuthority> authorities =
+                    new ArrayList<>(realmAuthorities(jwt));
+            authorities.addAll(scopeConverter.convert(jwt));
+            return authorities;
+        });
 
         return converter;
     }

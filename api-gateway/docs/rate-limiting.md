@@ -1,6 +1,6 @@
 # Limitation de débit avec Redis — ticket 40
 
-Les 48 routes déclarées (3 UserService et 45 catalogue ProductService) utilisent `RequestRateLimiter` et le
+Les routes déclarées UserService, catalogue et panier utilisent `RequestRateLimiter` et le
 limiteur Redis de Spring Cloud Gateway. Le script Lua natif applique un seau de
 jetons atomique, commun à toutes les instances de Gateway reliées au même Redis.
 Aucun quota en mémoire locale ne remplace Redis.
@@ -128,3 +128,11 @@ répond PONG ; le manifest a passé le dry-run serveur Kubernetes sans déploiem
 Après intégration du catalogue de main (14 novembre 2026), les 48 routes ont
 chacune un quota Redis. 159 tests réussis, dont les quotas des lectures publiques
 et écritures ADMIN du catalogue ; Checkstyle et bootJar réussis.
+
+## Parcours panier
+
+Les 15 routes CartService appliquent le quota existant, y compris les lectures
+et écritures anonymes ainsi que la fusion. Les tests Redis couvrent chaque
+route et vérifient le rejet avant transfert, même si cookie et en-têtes IP
+fournis par le client changent. La lecture TVA conserve aussi son quota lors
+de l'insertion des routes Cart dans le YAML.

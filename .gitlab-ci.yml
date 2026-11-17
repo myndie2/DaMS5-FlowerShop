@@ -500,6 +500,48 @@ test_promotion_service:
       - promotion-service/build/libs/app.jar
     expire_in: 7 days
 
+validate_cart_service:
+  stage: validate
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-cart-service"
+  script:
+    - cd cart-service
+    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest
+  artifacts:
+    when: always
+    paths:
+      - cart-service/build/reports/checkstyle/
+    expire_in: 7 days
+
+test_cart_service:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  services:
+    - name: postgres:17.6
+      alias: postgres
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-cart-service"
+    CARTSERVICE_TEST_DB: "gitlab"
+    POSTGRES_DB: "cartservice_ci"
+    POSTGRES_USER: "cartservice_ci"
+    POSTGRES_PASSWORD: "ci-only-disposable-database"
+  script:
+    - cd cart-service
+    - sh ./gradlew --no-daemon --console=plain test bootJar
+  artifacts:
+    when: always
+    reports:
+      junit: cart-service/build/test-results/test/TEST-*.xml
+    paths:
+      - cart-service/build/reports/tests/test/
+      - cart-service/build/libs/app.jar
+    expire_in: 7 days
+
 .image_local:
   stage: scan
   tags: [buildah]
@@ -572,6 +614,15 @@ image_promotion_service:
     IMAGE_CONTEXT: promotion-service
     IMAGE_DIGEST_FILE: promotion-service-image-digest.txt
     IMAGE_JAR: promotion-service/build/libs/app.jar
+
+image_cart_service:
+  extends: .image_local
+  dependencies: [test_cart_service]
+  variables:
+    IMAGE_SERVICE: cart-service
+    IMAGE_CONTEXT: cart-service
+    IMAGE_DIGEST_FILE: cart-service-image-digest.txt
+    IMAGE_JAR: cart-service/build/libs/app.jar
 
 deploy_product_service:
   stage: deploy
@@ -678,6 +729,57 @@ deploy_promotion_service:
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/promotion-service-rendered.yaml
       kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-promotion-db --timeout=300s
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-promotion-service --timeout=600s
+
+deploy_cart_service:
+  stage: deploy
+  needs:
+    - job: image_cart_service
+      artifacts: true
+    - job: deploy_config_server
+      artifacts: false
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script: *kubectl_setup
+  script:
+    - |
+      test -s cart-service-image-digest.txt
+      IMAGE_DIGEST="$(cat cart-service-image-digest.txt)"
+      if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Digest absent ou invalide : déploiement annulé."
+        exit 1
+      fi
+      RENDER_DIR="$(mktemp -d)"
+      cp k8s/cart-service.yaml "$RENDER_DIR/cart-service.yaml"
+      cat > "$RENDER_DIR/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+      - cart-service.yaml
+      images:
+      - name: ${EXTERNAL_REGISTRY_IMAGE}/cart-service
+        newName: ${EXTERNAL_REGISTRY_IMAGE}/cart-service
+        digest: ${IMAGE_DIGEST}
+      EOF
+      kubectl kustomize "$RENDER_DIR" > /tmp/cart-service-rendered.yaml
+      if ! grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/cart-service@${IMAGE_DIGEST}" \
+          /tmp/cart-service-rendered.yaml; then
+        echo "La référence de l'image ne correspond pas à l'image publiée."
+        exit 1
+      fi
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-cart-db flowershop-cart-service-oauth flowershop-config-access -o name
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/cart-service-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/cart-service-rendered.yaml
+      kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-cart-db --timeout=300s
+      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-cart-service --timeout=600s
 
 validate_user_service:
   stage: validate
