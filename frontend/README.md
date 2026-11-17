@@ -45,7 +45,7 @@ frontend/
     design-tokens/src/   # Couleurs, espacements, rayons
 ```
 
-`src/app` du mobile contient les fichiers de routes et `_layout.tsx`. Les écrans restent dans `features` : ne pas ajouter `App.tsx` ou des navigateurs concurrents. Le package `i18n` existant à la racine du dépôt reste indépendant ; son raccordement sera traité avec l’équipe.
+`src/app` du mobile contient les fichiers de routes et `_layout.tsx`. Les écrans restent dans `features` : ne pas ajouter `App.tsx` ou des navigateurs concurrents. Backoffice et Mobile utilisent [le package i18n du workspace](packages/i18n/README.md). Le package historique à la racine du dépôt reste indépendant.
 
 Les workspaces consomment directement les sources TypeScript des packages privés. Un seul `package-lock.json` se trouve ici. Toujours installer depuis `frontend`, sans créer de lockfile par application. Les dépendances partagées React et TypeScript sont alignées sur les versions attendues par Expo. Metro sait gérer les workspaces : aucune configuration manuelle de chemins n’est nécessaire.
 

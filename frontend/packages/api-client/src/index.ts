@@ -10,12 +10,14 @@ export class ApiError extends Error {
 export interface ApiClientOptions {
   baseUrl: string;
   fetcher?: typeof fetch;
+  getLanguage?: () => string | undefined;
 }
 
 /** Le chemin est relatif à la racine publique de la Gateway (ex. /api/v1/). */
 export function createApiClient({
   baseUrl,
   fetcher = fetch,
+  getLanguage,
 }: ApiClientOptions) {
   const base = new URL(baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
   if (
@@ -39,7 +41,16 @@ export function createApiClient({
       ) {
         throw new Error("Le chemin doit rester sous la racine de la Gateway.");
       }
-      const response = await fetcher(url, { ...init, credentials: "omit" });
+      const language = getLanguage?.();
+      let headers = init.headers;
+      if (language) {
+        const localizedHeaders = new Headers(headers);
+        if (!localizedHeaders.has("Accept-Language")) {
+          localizedHeaders.set("Accept-Language", language);
+          headers = localizedHeaders;
+        }
+      }
+      const response = await fetcher(url, { ...init, headers, credentials: "omit" });
       if (!response.ok) throw new ApiError(response.status);
       if (response.status === 204) return undefined;
       return (await response.json()) as T;
