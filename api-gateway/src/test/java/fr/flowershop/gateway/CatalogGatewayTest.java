@@ -151,6 +151,9 @@ class CatalogGatewayTest {
         properties.add(
                 "flowershop.services.user.url",
                 () -> "http://127.0.0.1:" + TARGET.port());
+        properties.add(
+                "flowershop.services.cart.url",
+                () -> "http://127.0.0.1:" + TARGET.port());
     }
 
     @BeforeEach
@@ -367,6 +370,43 @@ class CatalogGatewayTest {
     }
 
     @Test
+    void cartRoutesRequireUserAndPreserveTargetRequest() throws Exception {
+        sendCart(HttpMethod.GET, "/carts/me", null, null)
+                .expectStatus().isUnauthorized();
+
+        String user = token(claims -> claims.audience("user-service"));
+
+        sendCart(HttpMethod.POST, "/carts/me/promotion",
+                "{\"code\":\"SPRING\"}", user)
+                .expectStatus().isCreated()
+                .expectHeader().valueEquals("X-Upstream", "product-service");
+
+        assertThat(REQUESTS).containsExactly(new ReceivedRequest(
+                "POST", "/carts/me/promotion", "Bearer " + user,
+                "application/json", "fr", "{\"code\":\"SPRING\"}"));
+    }
+
+    @Test
+    void anonymousCartRouteIsPublicAndPreservesTargetRequest() {
+        sendCart(HttpMethod.GET, "/carts/anonymous", null, null)
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Upstream", "product-service");
+
+        assertThat(REQUESTS).containsExactly(new ReceivedRequest(
+                "GET", "/carts/anonymous", null, null, "fr", ""));
+    }
+
+    @Test
+    void undeclaredCartMethodDoesNotReachTarget() throws Exception {
+        String user = token(claims -> claims.audience("user-service"));
+
+        sendCart(HttpMethod.PATCH, "/carts/me", null, user)
+                .expectStatus().is4xxClientError();
+
+        assertThat(REQUESTS).isEmpty();
+    }
+
+    @Test
     void catalogAndIdentityKeepSeparateAudiences() throws Exception {
         String identityAdmin = token(claims -> claims
                 .audience("user-service")
@@ -540,6 +580,36 @@ class CatalogGatewayTest {
 
         WebTestClient.RequestBodySpec request = client.method(method)
                 .uri("/api/v1/catalog" + path)
+                .header("Accept-Language", "fr");
+
+        if (jwt != null) {
+            request.headers(headers -> headers.setBearerAuth(jwt));
+        }
+
+        if (body != null) {
+            return request.contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(body)
+                    .exchange();
+        }
+
+        return request.exchange();
+    }
+
+    @Test
+    void cartCustomHeaderCannotBeSetThroughCrossOriginPreflight() {
+        client.options().uri("/api/v1/cart/carts/anonymous/items")
+                .header("Origin", ORIGIN)
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "X-Requested-With")
+                .exchange().expectStatus().isForbidden();
+        assertThat(REQUESTS).isEmpty();
+    }
+
+    private WebTestClient.ResponseSpec sendCart(
+            HttpMethod method, String path, String body, String jwt) {
+
+        WebTestClient.RequestBodySpec request = client.method(method)
+                .uri("/api/v1/cart" + path)
                 .header("Accept-Language", "fr");
 
         if (jwt != null) {

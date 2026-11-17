@@ -229,6 +229,216 @@ spring:
                     redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
                     redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
                     redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-get-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/me
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-anonymous-get-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/anonymous
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-anonymous-add-item-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/anonymous/items
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-anonymous-update-item-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/anonymous/items/{variantId}
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-anonymous-remove-item-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/anonymous/items/{variantId}
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-anonymous-clear-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/anonymous
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-anonymous-apply-promotion-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/anonymous/promotion
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-anonymous-remove-promotion-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/anonymous/promotion
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-merge-anonymous-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/me/merge-anonymous
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-add-item-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/me/items
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-update-item-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/me/items/{variantId}
+                - Method=PUT
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-remove-item-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/me/items/{variantId}
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-clear-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/me
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-apply-promotion-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/me/promotion
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-remove-promotion-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - Path=/api/v1/cart/carts/me/promotion
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
             - id: catalog-variant-price-get-v1
               uri: ${flowershop.services.product.url}
               predicates:
