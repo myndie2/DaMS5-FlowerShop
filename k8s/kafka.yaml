@@ -6,6 +6,11 @@ metadata:
 spec:
   replicas: 1
   strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  strategy:
     type: Recreate
   selector:
     matchLabels:
@@ -104,7 +109,7 @@ spec:
             timeoutSeconds: 3
           resources:
             requests:
-              cpu: 250m
+              cpu: \"100m\"
               memory: 512Mi
             limits:
               cpu: "1"
