@@ -90,10 +90,10 @@ spec:
             failureThreshold: 3
           resources:
             requests:
-              cpu: \"50m\"
+              cpu: "50m"
               memory: 512Mi
             limits:
-              cpu: \"350m\"
+              cpu: "350m"
               memory: 1Gi
 ---
 apiVersion: v1
@@ -191,10 +191,10 @@ spec:
             timeoutSeconds: 3
           resources:
             requests:
-              cpu: \"50m\"
+              cpu: "50m"
               memory: 256Mi
             limits:
-              cpu: \"150m\"
+              cpu: "150m"
               memory: 512Mi
   volumeClaimTemplates:
     - metadata:
