@@ -1,0 +1,271 @@
+openapi: 3.0.3
+info:
+  title: FlowerShop OrderService — contrat proposé
+  version: 0.1.0-draft
+  description: >-
+    Proposition à relire avant implémentation. Toutes les opérations métier
+    ci-dessous sont planifiées, non implémentées et refusées par le socle #61.
+    Les chemins sont internes ; le préfixe Gateway reste à valider avec l'équipe.
+    EUR uniquement. Montants en centimes TTC. Identité issue du JWT, jamais du corps.
+servers:
+  - url: http://127.0.0.1:8086
+security:
+  - bearerAuth: []
+paths:
+  /orders:
+    post:
+      operationId: createOrder
+      x-implementation: planned-ticket-62
+      summary: Créer une commande depuis une version du panier du propriétaire
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cartId, cartVersion, deliveryAddressId]
+              properties:
+                cartId: {type: string, format: uuid}
+                cartVersion: {type: integer, format: int64, minimum: 0}
+                deliveryAddressId: {type: string, format: uuid}
+                promotionCode: {type: string, minLength: 1, maxLength: 50}
+      responses:
+        '201':
+          description: Commande créée ; Location désigne son détail
+          headers:
+            Location:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /orders/{orderId}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getOrder
+      x-implementation: planned
+      summary: Lire uniquement une commande autorisée
+      responses:
+        '200':
+          description: Détail de commande ; aucun client_secret ni secret serveur
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /orders/{orderId}/payments:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: preparePayment
+      x-implementation: planned
+      summary: Préparer ou reprendre un paiement du propriétaire
+      description: Montant lu depuis la commande ; aucune donnée carte reçue ici.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Paiement repris ou préparé ; réponse privée, à ne pas journaliser
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [paymentId, clientSecret]
+                properties:
+                  paymentId: {type: string, format: uuid}
+                  clientSecret: {type: string, writeOnly: false}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /orders/{orderId}/refunds:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: requestRefund
+      x-implementation: planned
+      summary: Demander un remboursement — personnel autorisé uniquement
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [paymentId, amountCents, reason]
+              properties:
+                paymentId: {type: string, format: uuid}
+                amountCents: {type: integer, format: int64, minimum: 1}
+                reason: {type: string, minLength: 1, maxLength: 255}
+      responses:
+        '202':
+          description: Demande persistée, sans promettre un remboursement déjà réussi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refundId, status]
+                properties:
+                  refundId: {type: string, format: uuid}
+                  status: {$ref: '#/components/schemas/RefundStatus'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /orders/{orderId}/delivery:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    patch:
+      operationId: updateDelivery
+      x-implementation: planned
+      summary: Mettre à jour la livraison — personnel autorisé uniquement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, expectedVersion]
+              properties:
+                status: {$ref: '#/components/schemas/DeliveryStatus'}
+                expectedVersion: {type: integer, format: int64, minimum: 0}
+                carrier: {type: string, maxLength: 100}
+                trackingNumber: {type: string, maxLength: 200}
+      responses:
+        '204': {description: Transition enregistrée}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /webhooks/stripe:
+    post:
+      operationId: stripeWebhook
+      x-implementation: planned
+      summary: Recevoir un événement signé Stripe
+      description: >-
+        Sans JWT. Vérifier le corps brut et Stripe-Signature via le SDK officiel.
+        Un doublon traité reçoit 200. Ne jamais acquitter une panne avant persistance.
+      security: []
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Événement Stripe ; valider sa signature avant toute désérialisation métier.
+      responses:
+        '200': {description: Événement durablement traité, doublon ou type ignoré}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        Clé stable par opération ; rejouer le résultat pour la même demande,
+        refuser en 409 une réutilisation avec un contenu différent.
+      schema: {type: string, minLength: 1, maxLength: 100}
+  schemas:
+    OrderStatus:
+      type: string
+      enum: [PENDING_PAYMENT, PAID, CANCELLED, EXPIRED]
+    PaymentStatus:
+      type: string
+      enum: [CREATED, REQUIRES_ACTION, PROCESSING, SUCCEEDED, FAILED, CANCELLED]
+    RefundStatus:
+      type: string
+      enum: [PENDING, SUCCEEDED, FAILED, CANCELLED]
+    DeliveryStatus:
+      type: string
+      enum: [PREPARING, SHIPPED, DELIVERED, FAILED, RETURNED]
+    OrderView:
+      type: object
+      required: [id, status, currency, totalCents, shippingCents, items, createdAt, expiresAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/OrderStatus'}
+        currency: {type: string, enum: [eur]}
+        totalCents: {type: integer, format: int64, minimum: 1}
+        shippingCents: {type: integer, format: int64, minimum: 0}
+        items:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/OrderItemView'}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        version: {type: integer, format: int64, minimum: 0}
+    OrderItemView:
+      type: object
+      required: [productId, variantId, sku, label, quantity, unitPriceCents, vatRate, discountCents, totalCents]
+      properties:
+        productId: {type: string, format: uuid}
+        variantId: {type: string, format: uuid}
+        sku: {type: string}
+        label: {type: string}
+        quantity: {type: integer, minimum: 1}
+        unitPriceCents: {type: integer, format: int64, minimum: 0}
+        vatRate: {type: number, minimum: 0, maximum: 100}
+        discountCents: {type: integer, format: int64, minimum: 0}
+        totalCents: {type: integer, format: int64, minimum: 0}
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string, description: Message stable sans données sensibles ni détail technique}
+  responses:
+    BadRequest:
+      description: Requête invalide ou signature Stripe invalide
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: JWT absent ou invalide
+    Forbidden:
+      description: Opération non autorisée
+    NotFound:
+      description: Ressource absente ou non visible par ce client
+    Conflict:
+      description: État/version incompatible, stock insuffisant ou clé rejouée avec un autre contenu
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: Dépendance indisponible ; reprise contrôlée nécessaire
