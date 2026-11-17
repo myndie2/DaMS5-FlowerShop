@@ -59,6 +59,16 @@ class PromotionControllerIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void rejectsNullCartLineBeforeLookingUpPromotion() throws Exception {
+        mockMvc.perform(post("/promotions/validate?code=UNKNOWN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items": [null]}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejectsInvalidDateRange() throws Exception {
         mockMvc.perform(post("/promotions")
                         .contentType(MediaType.APPLICATION_JSON)

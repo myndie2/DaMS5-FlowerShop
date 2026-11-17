@@ -45,6 +45,12 @@ charge le `.env` et lance l'application PromotionService.
 }
 ```
 
+La liste items doit être non vide et chaque ligne doit être non nulle.
+Une ligne null retourne 400 Bad Request avant la recherche du code promotionnel,
+y compris si ce code n'existe pas. Les contraintes des champs de chaque ligne
+restent appliquées : productId et unitPrice non nuls, prix positif ou nul,
+quantité strictement positive.
+
 Le service recalcule le subtotal à partir des lignes. Le client ne fournit
 plus de subtotal global.
 
