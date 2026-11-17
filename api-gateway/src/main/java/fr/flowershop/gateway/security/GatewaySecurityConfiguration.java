@@ -224,20 +224,24 @@ public class GatewaySecurityConfiguration {
             throw new IllegalArgumentException("CORS origins must be explicit");
         }
         cors.setAllowedOrigins(allowed);
-        cors.setAllowedMethods(List.of("GET", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-ID", "traceparent", "tracestate"));
+        cors.setAllowedMethods(
+                List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Accept-Language",
+                "X-Correlation-ID", "traceparent", "tracestate"));
         cors.setExposedHeaders(List.of("X-Correlation-ID", "Retry-After", "X-RateLimit-Remaining",
                 "X-RateLimit-Replenish-Rate", "X-RateLimit-Burst-Capacity", "X-RateLimit-Requested-Tokens"));
         cors.setAllowCredentials(false);
         cors.setMaxAge(600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/v1/identity/**", cors);
+        source.registerCorsConfiguration("/api/v1/cart/**", cors);
         return stateless(http).cors(spec -> spec.configurationSource(source))
                 .securityMatcher(ServerWebExchangeMatchers.pathMatchers(
                         "/api/v1/identity/public/info", "/api/v1/identity/user/profile",
                         "/api/v1/identity/admin/dashboard", "/livez", "/readyz",
                         "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness",
-                        "/actuator/prometheus"))
+                        "/actuator/prometheus", "/api/v1/cart/**"))
                 .authorizeExchange(auth -> auth
                         .pathMatchers(HttpMethod.GET, "/livez", "/readyz", "/actuator/health",
                                 "/actuator/health/liveness", "/actuator/health/readiness",
@@ -245,6 +249,11 @@ public class GatewaySecurityConfiguration {
                         .pathMatchers(HttpMethod.GET, "/api/v1/identity/user/profile").hasRole("USER")
                         .pathMatchers(HttpMethod.GET, "/api/v1/identity/admin/dashboard",
                                 "/actuator/prometheus").hasRole("ADMIN")
+                        .pathMatchers("/api/v1/cart/carts/anonymous/**")
+                        .permitAll()
+                        .pathMatchers("/api/v1/cart/carts/me/**",
+                                "/api/v1/cart/carts/me")
+                        .hasRole("USER")
                         .anyExchange().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(
                         new ReactiveJwtAuthenticationConverterAdapter(converter))))

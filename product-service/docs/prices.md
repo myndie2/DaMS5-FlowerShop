@@ -85,12 +85,18 @@ toujours courante.
 
 ## Sécurité
 
-Les routes de gestion des prix, y compris leur consultation détaillée,
-nécessitent un JWT Keycloak avec l’audience `product-service` et le rôle `ADMIN`.
+Les écritures de prix nécessitent un JWT Keycloak avec l’audience
+`product-service` et le rôle `ADMIN`. La consultation détaillée
+`GET /variants/{variantId}/price` et la consultation groupée
+`GET /products/{productId}/variants/prices` acceptent également un token
+technique portant l’audience `product-service` et le scope
+`product-service:read`.
 
 Ces réponses contiennent notamment le montant HT et la version de modification.
 Le catalogue public expose séparément le prix TTC minimum des variantes
 correspondant à la recherche.
 
-Un appel sans authentification retourne 401 ; sans le rôle requis, 403.
+Un appel sans authentification retourne 401 ; sans le rôle ou le scope requis,
+403. Le scope est destiné aux services consommateurs comme CartService et ne
+donne aucun droit d’écriture.
 Les règles métier de visibilité des variantes et produits restent applicables.

@@ -98,6 +98,8 @@ flowershop:
       url: http://127.0.0.1:1
     product:
       url: http://127.0.0.1:1
+    cart:
+      url: http://127.0.0.1:1
   logs:
     enabled: ${FLOWERSHOP_LOGS_ENABLED:false}
     environment: ${APP_ENVIRONMENT:dev}
