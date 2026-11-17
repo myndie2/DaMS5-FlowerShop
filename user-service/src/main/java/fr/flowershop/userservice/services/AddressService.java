@@ -6,6 +6,8 @@ import fr.flowershop.userservice.models.Address;
 import fr.flowershop.userservice.models.User;
 import fr.flowershop.userservice.repositories.AddressRepository;
 import fr.flowershop.userservice.repositories.UserRepository;
+import fr.flowershop.userservice.exceptions.ResourceNotFoundException;
+import fr.flowershop.userservice.exceptions.ResourceAccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -25,7 +27,7 @@ public class AddressService {
 
     public AddressResponse createAddress(String keycloakId, AddressRequest request) {
         User user = userRepository.findByKeycloakId(keycloakId)
-                .orElseThrow(() -> new RuntimeException("Utilisateur introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
 
         Address address = new Address();
         address.setUser(user);
@@ -41,7 +43,7 @@ public class AddressService {
 
     public List<AddressResponse> getUserAddresses(String keycloakId) {
         User user = userRepository.findByKeycloakId(keycloakId)
-                .orElseThrow(() -> new RuntimeException("Utilisateur introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
         
         return addressRepository.findByUserId(user.getId())
                 .stream()
@@ -71,11 +73,11 @@ public class AddressService {
 
     private Address getAddressIfOwnedByUser(String keycloakId, UUID addressId) {
         Address address = addressRepository.findById(addressId)
-                .orElseThrow(() -> new RuntimeException("Adresse introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Adresse introuvable avec l'ID : " + addressId));
 
         // Contrôle de sécurité strict : vérifie que l'adresse appartient bien au sub du JWT
         if (!address.getUser().getKeycloakId().equals(keycloakId)) {
-            throw new RuntimeException("Accès refusé : Cette adresse ne vous appartient pas");
+            throw new ResourceAccessDeniedException("Accès refusé : Cette adresse ne vous appartient pas");
         }
         return address;
     }

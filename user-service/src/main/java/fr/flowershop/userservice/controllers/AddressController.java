@@ -3,6 +3,7 @@ package fr.flowershop.userservice.controllers;
 import fr.flowershop.userservice.dto.AddressRequest;
 import fr.flowershop.userservice.dto.AddressResponse;
 import fr.flowershop.userservice.services.AddressService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,7 +27,7 @@ public class AddressController {
     @PostMapping
     public ResponseEntity<AddressResponse> addAddress(
             JwtAuthenticationToken authentication, 
-            @RequestBody AddressRequest request) {
+            @Valid @RequestBody AddressRequest request) {
         String keycloakId = authentication.getName(); // Extrait le 'sub' du JWT
         AddressResponse response = addressService.createAddress(keycloakId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -43,7 +44,7 @@ public class AddressController {
     public ResponseEntity<AddressResponse> updateAddress(
             JwtAuthenticationToken authentication,
             @PathVariable UUID id,
-            @RequestBody AddressRequest request) {
+            @Valid @RequestBody AddressRequest request) {
         String keycloakId = authentication.getName();
         AddressResponse response = addressService.updateAddress(keycloakId, id, request);
         return ResponseEntity.ok(response);
