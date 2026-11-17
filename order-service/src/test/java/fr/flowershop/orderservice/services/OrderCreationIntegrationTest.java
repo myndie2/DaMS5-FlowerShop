@@ -21,6 +21,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -43,6 +45,7 @@ class OrderCreationIntegrationTest extends PostgresIntegrationTest {
     @MockitoBean private AddressSource addresses;
     @MockitoBean private PromotionSource promotions;
     @MockitoBean private JwtDecoder decoder;
+    @MockitoBean private Clock clock;
     @MockitoSpyBean private OutboxEventRepository outbox;
 
     private final UUID cartId = UUID.randomUUID();
@@ -52,6 +55,8 @@ class OrderCreationIntegrationTest extends PostgresIntegrationTest {
 
     @BeforeEach
     void setup() {
+        // Linux peut fournir neuf décimales, contre six pour TIMESTAMPTZ PostgreSQL.
+        when(clock.instant()).thenReturn(Instant.parse("2026-11-17T12:00:00.123456789Z"));
         jdbc.execute("TRUNCATE outbox_events, stripe_events, refunds, deliveries, payments, order_items, orders CASCADE");
         when(carts.load(eq(cartId), any())).thenReturn(cart(7, "alice", List.of(new CartLine(variantId, 2))));
         when(addresses.loadOwned(eq(addressId), any())).thenReturn(
@@ -92,6 +97,8 @@ class OrderCreationIntegrationTest extends PostgresIntegrationTest {
     @Test
     void replayDoesNotCallDependenciesAndConflictingContentIsRejected() {
         var first = service.create(request(null), "key", alice());
+        assertEquals(Instant.parse("2026-11-17T12:00:00.123456Z"), first.order().createdAt());
+        assertEquals(first.order().createdAt().plusSeconds(1800), first.order().expiresAt());
         reset(carts, catalog, addresses, promotions);
         var replay = service.create(request(null), "key", alice());
         assertTrue(replay.replayed());
@@ -101,6 +108,16 @@ class OrderCreationIntegrationTest extends PostgresIntegrationTest {
         CheckoutException error = assertThrows(CheckoutException.class, () -> service.create(different, "key", alice()));
         assertEquals("IDEMPOTENCY_CONFLICT", error.getCode());
         assertEquals(1, orders.count());
+    }
+
+    @Test
+    void replayPreservesDecimalScaleWhenCatalogReturnsIntegerVat() {
+        when(catalog.revalidate(any(), any())).thenReturn(new OrderLineSnapshot(productId, variantId,
+                "SKU", "Rose", 2, 1999, BigDecimal.valueOf(20), 0));
+        var first = service.create(request(null), "integer-vat", alice());
+        var replay = service.create(request(null), "integer-vat", alice());
+        assertEquals(new BigDecimal("20.00"), first.order().items().getFirst().vatRate());
+        assertEquals(first.order(), replay.order());
     }
 
     @Test

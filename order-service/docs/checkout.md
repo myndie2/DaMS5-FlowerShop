@@ -73,6 +73,9 @@ est persistée sur Order (migration V2). Elle ne contient aucun jeton ni adresse
 
 - Même clé et même demande : retour de la commande existante, sans appeler les
   dépendances ni recalculer son prix. Le détail retourné reflète son état courant.
+  Les dates sont normalisées à la microseconde avant persistance et les taux
+  de TVA à deux décimales : première réponse et relecture SQL gardent la même
+  représentation, quelle que soit la précision de l'horloge du système.
 - Même clé avec une autre demande : 409 `IDEMPOTENCY_CONFLICT`.
 - Même version du panier avec une autre clé : 409 `CART_ALREADY_ORDERED`.
 - Deux requêtes concurrentes : les contraintes PostgreSQL arbitrent ; le perdant

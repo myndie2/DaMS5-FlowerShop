@@ -18,6 +18,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 @Service
@@ -96,11 +97,13 @@ public class OrderCreationService {
         }
         // Relecture de la version via le contrat existant de Tom ; aucune mutation de son panier.
         validateCart(carts.load(request.cartId(), caller), request, caller);
-        Instant now = clock.instant();
+        // TIMESTAMPTZ conserve six décimales : même valeur avant/après relecture SQL.
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         Order order;
         try {
             order = new Order(caller.subject(), request.cartId(), request.cartVersion(), key, address,
-                    lines, settings.shippingCents(), now, now.plus(settings.paymentWindow()), fingerprint);
+                    lines, settings.shippingCents(), now,
+                    now.plus(settings.paymentWindow()).truncatedTo(ChronoUnit.MICROS), fingerprint);
         } catch (IllegalArgumentException | ArithmeticException exception) {
             throw CheckoutException.conflict("INVALID_TOTAL", "Le montant de cette commande n’est pas payable.");
         }
