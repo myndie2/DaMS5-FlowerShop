@@ -99,6 +99,7 @@ flowershop:
     product:
       url: http://127.0.0.1:1
     cart:
+      enabled: true
       url: http://127.0.0.1:1
   logs:
     enabled: ${FLOWERSHOP_LOGS_ENABLED:false}

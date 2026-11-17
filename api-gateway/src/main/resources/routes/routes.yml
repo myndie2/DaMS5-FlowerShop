@@ -232,6 +232,7 @@ spring:
             - id: cart-get-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/me
                 - Method=GET
               filters:
@@ -246,6 +247,7 @@ spring:
             - id: cart-anonymous-get-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/anonymous
                 - Method=GET
               filters:
@@ -260,6 +262,7 @@ spring:
             - id: cart-anonymous-add-item-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/anonymous/items
                 - Method=POST
               filters:
@@ -274,6 +277,7 @@ spring:
             - id: cart-anonymous-update-item-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/anonymous/items/{variantId}
                 - Method=PUT
               filters:
@@ -288,6 +292,7 @@ spring:
             - id: cart-anonymous-remove-item-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/anonymous/items/{variantId}
                 - Method=DELETE
               filters:
@@ -302,6 +307,7 @@ spring:
             - id: cart-anonymous-clear-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/anonymous
                 - Method=DELETE
               filters:
@@ -316,6 +322,7 @@ spring:
             - id: cart-anonymous-apply-promotion-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/anonymous/promotion
                 - Method=POST
               filters:
@@ -330,6 +337,7 @@ spring:
             - id: cart-anonymous-remove-promotion-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/anonymous/promotion
                 - Method=DELETE
               filters:
@@ -344,6 +352,7 @@ spring:
             - id: cart-merge-anonymous-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/me/merge-anonymous
                 - Method=POST
               filters:
@@ -358,6 +367,7 @@ spring:
             - id: cart-add-item-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/me/items
                 - Method=POST
               filters:
@@ -372,6 +382,7 @@ spring:
             - id: cart-update-item-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/me/items/{variantId}
                 - Method=PUT
               filters:
@@ -386,6 +397,7 @@ spring:
             - id: cart-remove-item-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/me/items/{variantId}
                 - Method=DELETE
               filters:
@@ -400,6 +412,7 @@ spring:
             - id: cart-clear-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/me
                 - Method=DELETE
               filters:
@@ -414,6 +427,7 @@ spring:
             - id: cart-apply-promotion-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/me/promotion
                 - Method=POST
               filters:
@@ -428,6 +442,7 @@ spring:
             - id: cart-remove-promotion-v1
               uri: ${flowershop.services.cart.url}
               predicates:
+                - name: CartEnabled
                 - Path=/api/v1/cart/carts/me/promotion
                 - Method=DELETE
               filters:
