@@ -1,10 +1,23 @@
 package fr.flowershop.userservice.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 public class AddressRequest {
+    
+    @NotBlank(message = "L'adresse est obligatoire")
     private String address;
+
     private String addressLine2;
+
+    @NotBlank(message = "Le code postal est obligatoire")
+    @Size(min = 4, max = 10, message = "Format de code postal invalide")
     private String postalCode;
+
+    @NotBlank(message = "La ville est obligatoire")
     private String city;
+
+    @NotBlank(message = "Le pays est obligatoire")
     private String country;
 
     // Getters et Setters

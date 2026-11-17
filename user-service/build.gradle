@@ -23,6 +23,7 @@ repositories {
 }
 
 dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
     // Socle web et API REST
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
