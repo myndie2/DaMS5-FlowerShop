@@ -37,6 +37,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/users/profile").authenticated()
+                .requestMatchers("/api/v1/users/addresses/**").hasAnyRole("USER", "ADMIN")
                 .anyRequest().denyAll()
             )
             .oauth2ResourceServer(oauth2 -> oauth2
