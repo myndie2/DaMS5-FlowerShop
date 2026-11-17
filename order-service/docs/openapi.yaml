@@ -1,11 +1,10 @@
 openapi: 3.0.3
 info:
-  title: FlowerShop OrderService — création et contrats futurs
-  version: 0.2.0
+  title: FlowerShop OrderService — contrat proposé
+  version: 0.1.0-draft
   description: >-
-    POST /orders et GET /orders/{orderId} sont implémentés dans #62, après
-    activation explicite et configuration JWT. Les autres opérations sont
-    planifiées, non implémentées et refusées.
+    Proposition à relire avant implémentation. Toutes les opérations métier
+    ci-dessous sont planifiées, non implémentées et refusées par le socle #61.
     Les chemins sont internes ; le préfixe Gateway reste à valider avec l'équipe.
     EUR uniquement. Montants en centimes TTC. Identité issue du JWT, jamais du corps.
 servers:
@@ -16,7 +15,7 @@ paths:
   /orders:
     post:
       operationId: createOrder
-      x-implementation: ticket-62-opt-in
+      x-implementation: planned-ticket-62
       summary: Créer une commande depuis une version du panier du propriétaire
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -34,11 +33,6 @@ paths:
                 deliveryAddressId: {type: string, format: uuid}
                 promotionCode: {type: string, minLength: 1, maxLength: 50}
       responses:
-        '200':
-          description: Rejeu de la même demande ; aucune nouvelle commande, état courant renvoyé
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/OrderView'}
         '201':
           description: Commande créée ; Location désigne son détail
           headers:
@@ -50,7 +44,6 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /orders/{orderId}:
@@ -58,7 +51,7 @@ paths:
       - $ref: '#/components/parameters/OrderId'
     get:
       operationId: getOrder
-      x-implementation: ticket-62-opt-in
+      x-implementation: planned
       summary: Lire uniquement une commande autorisée
       responses:
         '200':
@@ -206,7 +199,7 @@ components:
       description: >-
         Clé stable par opération ; rejouer le résultat pour la même demande,
         refuser en 409 une réutilisation avec un contenu différent.
-      schema: {type: string, minLength: 1, maxLength: 100, pattern: '^[A-Za-z0-9._:-]+$'}
+      schema: {type: string, minLength: 1, maxLength: 100}
   schemas:
     OrderStatus:
       type: string

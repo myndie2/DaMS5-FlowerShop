@@ -31,8 +31,6 @@ public class Order {
     private long cartVersion;
     @Column(name = "idempotency_key", nullable = false, length = 100, updatable = false)
     private String idempotencyKey;
-    @Column(name = "request_fingerprint", length = 64, updatable = false)
-    private String requestFingerprint;
     @Column(nullable = false, length = 3, updatable = false)
     private String currency = Money.CURRENCY;
     @Column(name = "items_total_cents", nullable = false, updatable = false)
@@ -87,18 +85,7 @@ public class Order {
         this.totalCents = Money.positive(Math.addExact(itemsTotalCents, shippingCents));
     }
 
-    /** Construction de #62 après revalidation serveur, avec empreinte pour les rejeux. */
-    public Order(String customerSubject, UUID cartId, long cartVersion, String idempotencyKey,
-                 AddressSnapshot address, List<OrderLineSnapshot> lines, long shippingCents,
-                 Instant createdAt, Instant expiresAt, String requestFingerprint) {
-        this(customerSubject, cartId, cartVersion, idempotencyKey, address, lines, shippingCents, createdAt, expiresAt);
-        if (requestFingerprint == null || !requestFingerprint.matches("[0-9a-f]{64}")) {
-            throw new IllegalArgumentException("Empreinte de requête invalide.");
-        }
-        this.requestFingerprint = requestFingerprint;
-    }
-
-    /** Opération interne après confirmation serveur vérifiée. */
+    /** À appeler uniquement après confirmation serveur vérifiée ; aucune API HTTP dans #61. */
     public void confirmPayment(Payment payment) {
         if (payment == null || !id.equals(payment.getOrderId())
                 || payment.getStatus() != PaymentStatus.SUCCEEDED
@@ -143,7 +130,6 @@ public class Order {
     public UUID getCartId() { return cartId; }
     public long getCartVersion() { return cartVersion; }
     public String getIdempotencyKey() { return idempotencyKey; }
-    public String getRequestFingerprint() { return requestFingerprint; }
     public String getCurrency() { return currency; }
     public long getItemsTotalCents() { return itemsTotalCents; }
     public long getShippingCents() { return shippingCents; }

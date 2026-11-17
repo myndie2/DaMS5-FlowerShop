@@ -71,6 +71,10 @@ spec:
               key: password
         - name: USER_SERVICE_URL
           value: http://flowershop-user-service:8081
+        - name: CART_SERVICE_URL
+          value: http://flowershop-cart-service:8080
+        - name: CART_ROUTES_ENABLED
+          value: 'false'
         - name: PRODUCT_SERVICE_URL
           value: http://flowershop-product-service:8082
         - name: KEYCLOAK_ISSUER_URI
@@ -115,10 +119,10 @@ spec:
           failureThreshold: 3
         resources:
           requests:
-            cpu: 200m
+            cpu: "50m"
             memory: 384Mi
           limits:
-            cpu: 500m
+            cpu: "350m"
             memory: 768Mi
       volumes:
       - name: tmp

@@ -14,22 +14,6 @@ spring:
   flyway:
     enabled: true
     clean-disabled: true
-  jackson:
-    deserialization:
-      fail-on-unknown-properties: true
-flowershop:
-  orders:
-    creation-enabled: ${ORDER_CREATION_ENABLED:false}
-    shipping-cents: ${ORDER_SHIPPING_CENTS:}
-    payment-window: ${ORDER_PAYMENT_WINDOW:30m}
-    cart-base-url: ${CART_SERVICE_URL:}
-    catalog-base-url: ${PRODUCT_SERVICE_URL:}
-    user-base-url: ${USER_SERVICE_URL:}
-    promotion-base-url: ${PROMOTION_SERVICE_URL:}
-  security:
-    issuer-uri: ${KEYCLOAK_ISSUER_URI:}
-    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
-    audience: ${ORDER_JWT_AUDIENCE:}
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8086}

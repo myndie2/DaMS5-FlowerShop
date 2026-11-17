@@ -38,6 +38,145 @@ Flyway et vérifient la fusion, le rollback, l'expiration et l'isolation.
 La concurrence du verrouillage optimiste et le parcours réel Keycloak/TLS
 restent à vérifier séparément.
 
+## Préparer les Secrets de production
+
+Les identifiants applicatifs de production sont conservés dans des Secrets
+Kubernetes, distincts des accès de publication et de déploiement de GitLab CI.
+La procédure ci-dessous décrit la préparation complète des Secrets propres à Cart.
+
+| Emplacement | Nom | Usage |
+| --- | --- | --- |
+| GitLab CI/CD, variable File protégée | KUBECONFIG | Accès du job au cluster, portée production |
+| GitLab CI/CD, variables protégées | EXTERNAL_REGISTRY_USER / EXTERNAL_REGISTRY_PASSWORD | Publication des images sur GitLab.com |
+| Kubernetes | gitlab-com-registry | Lecture des images publiées |
+| Kubernetes | flowershop-config-access, clés username/password | Authentification de Cart auprès de Config Server |
+| Kubernetes | flowershop-cart-db, clé password | Mot de passe PostgreSQL partagé par Cart et sa base |
+| Kubernetes | flowershop-cart-service-oauth, clé client-secret | Identifiant confidentiel du client Keycloak cart-service |
+
+Les quatre premières lignes utilisent les accès communs déjà préparés pour les
+autres services. Cart ne nécessite pas une copie de son mot de passe de base
+ou de son secret OAuth dans les variables GitLab.
+Les secrets ne doivent pas figurer dans le dépôt GitHub de configuration.
+Les mécanismes communs sont décrits dans la
+[documentation des images CI](../../docs/ci-images.md) et celle de
+[Config Server](../../config-server/docs/configuration.md).
+
+### Client technique Keycloak
+
+Se connecter à la console HTTPS /auth/admin/ avec un administrateur autorisé,
+puis sélectionner le realm flowershop. Ne pas réimporter tout le realm :
+un import ne met pas à jour automatiquement le realm existant.
+
+Vérifier ou créer le client cart-service conformément à flowershop-realm.json :
+
+- protocole OpenID Connect, client activé, authentification du client activée ;
+- comptes de service activés ; Standard Flow, Implicit Flow et Direct Access Grants désactivés ;
+- scope optionnel product-service:read, inclus dans le claim scope du token ;
+- mapper d'audience product-service dans le jeton d'accès ;
+- aucun rôle ADMIN, y compris hérité, sur le compte de service.
+
+Parcours dans la console :
+
+1. Clients → Create client : OpenID Connect, Client ID cart-service.
+2. Activer Client authentication et Service accounts roles ; désactiver les
+   autres flux interactifs puis enregistrer, sans URL de redirection.
+3. Dans le menu Client scopes, créer product-service:read s'il n'existe pas :
+   protocole OpenID Connect, type None, Include in token scope activé.
+   Le type None évite une attribution globale aux clients.
+4. Dans Clients → cart-service → Client scopes → Add client scope, attribuer
+   product-service:read comme Optional.
+5. Ouvrir cart-service-dedicated → Mappers → Configure a new mapper → Audience :
+   nom product-service-audience, Included Client Audience product-service,
+   Add to access token activé, Add to ID token désactivé, Custom Audience vide.
+6. Dans Service account roles, afficher aussi les rôles hérités et vérifier
+   l'absence de ADMIN. Ne pas attribuer de rôle métier privilégié au compte technique.
+
+Dans Credentials, récupérer le secret existant du client.
+Ne pas le régénérer simplement pour le recopier : cela invaliderait une valeur
+déjà utilisée. Le script ci-dessous demande ce secret en saisie masquée.
+Après configuration, vérifier par le flux client_credentials que le scope
+product-service:read et l'audience product-service sont présents, sans ADMIN,
+sans afficher ni conserver le token dans Git ou les logs.
+
+### Création des Secrets Cart depuis PowerShell
+
+Depuis la racine du dépôt, avec le kubeconfig courant du groupe :
+
+~~~powershell
+# Définir KUBECONFIG avec le chemin du fichier fourni au groupe.
+kubectl config current-context
+python cart-service/scripts/prepare-cluster-secrets.py --kubeconfig "$env:KUBECONFIG" --check
+~~~
+
+Le contexte attendu est dams5-02. Le mode --check ne modifie rien et retourne
+un code non nul si un Secret Cart manque.
+
+Après préparation du client Keycloak :
+
+~~~powershell
+python cart-service/scripts/prepare-cluster-secrets.py --kubeconfig "$env:KUBECONFIG" --create
+kubectl --request-timeout=15s -n polytech-dams5-02 get secret flowershop-cart-db flowershop-cart-service-oauth -o name
+~~~
+
+Le mode --create génère un mot de passe de base aléatoire et demande le secret
+Keycloak sans l'afficher. Il conserve les Secrets existants, n'écrit aucun
+fichier contenant leurs valeurs et refuse de générer un nouveau mot de passe
+si la base ou son volume existe déjà sans Secret.
+Ne pas supprimer ces Secrets pour relancer un déploiement : le mot de passe
+PostgreSQL initial est conservé dans le volume. Une rotation nécessite une
+procédure coordonnée avec PostgreSQL ou Keycloak.
+
+### Préparation vérifiée le 17 novembre 2026
+
+Le client technique cart-service a été créé dans le realm flowershop avec le
+scope optionnel product-service:read et le mapper d'audience product-service.
+Les deux Secrets Kubernetes flowershop-cart-db et flowershop-cart-service-oauth
+ont été créés avec le script de préparation.
+Un appel client_credentials à l'endpoint HTTPS Keycloak a répondu 200 :
+le token délivré contenait le scope requis et l'audience product-service,
+avec l'issuer public attendu et sans rôle ADMIN dans realm_access.roles.
+Aucune valeur de Secret ni aucun token n'est conservé dans ce document.
+
+Cette vérification ne prouve ni le déploiement de Cart, ni le parcours complet
+depuis la Gateway. La connexion réelle à PostgreSQL et les appels métier
+restent à vérifier après déploiement.
+Le manifeste injecte directement SPRING_DATASOURCE_URL,
+SPRING_DATASOURCE_USERNAME et SPRING_DATASOURCE_PASSWORD ; leur absence dans
+la configuration distante ne constitue donc pas à elle seule un blocage
+pour le déploiement Kubernetes.
+
+### Capacité du namespace
+
+~~~powershell
+kubectl --request-timeout=15s -n polytech-dams5-02 describe resourcequota
+~~~
+
+Comparer limits.cpu utilisé et autorisé avec les limites du manifeste :
+500m pour chaque pod CartService et 500m pour chaque pod PostgreSQL,
+soit 1 CPU supplémentaire avec une réplique de chaque.
+Pour plusieurs répliques, multiplier chaque limite par le nombre de pods
+et ajouter la marge des pods temporaires de rolling update (maxSurge).
+Le quota doit couvrir le total de tous les workloads du namespace,
+y compris pendant les déploiements.
+
+Il s'agit du cumul des limites déclarées des pods, et non de la consommation
+instantanée. Examiner aussi requests.cpu, la mémoire et les quotas de volumes.
+Pour observer l'utilisation actuelle :
+
+~~~powershell
+kubectl --request-timeout=15s -n polytech-dams5-02 top pods --containers
+~~~
+
+Une mesure ponctuelle au repos ne permet pas de dimensionner les limites :
+observer aussi démarrage, charge représentative et throttling avant ajustement.
+Augmenter les répliques Cart ne suffit pas à garantir la scalabilité du parcours :
+vérifier la capacité de PostgreSQL, les pools de connexions et les dépendances.
+Ne pas augmenter arbitrairement les répliques du StatefulSet PostgreSQL :
+le manifeste ne configure pas de réplication ni de haute disponibilité.
+Si le quota restant est insuffisant, coordonner avec le responsable du cluster
+l'ajustement du quota ou des budgets de ressources du groupe.
+Ne pas arrêter un autre service ni abaisser ses limites pour forcer le déploiement.
+
 ## Vérification locale et CI
 
 Depuis cart-service :

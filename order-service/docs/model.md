@@ -89,9 +89,8 @@ et de remboursement de ce cas est une décision à valider avant intégration.
 - `@Version` sur Order, Payment, Refund, Delivery et OutboxEvent : une écriture
   devenue obsolète échoue ; l'API future traduira ce conflit en 409.
 - Idempotence de création : clé unique `(customer_subject, idempotency_key)`.
-  #62 compare l'empreinte persistée de la requête avant de rejouer. Une contrainte
-  supplémentaire protège `(customer_subject, cart_id, cart_version)` pour les
-  commandes créées par ce parcours. Voir [checkout.md](checkout.md).
+  #62 devra aussi comparer le contenu/version de la requête avant de rejouer.
+  Une clé seule ne suffit pas à détecter un contenu différent.
 - Identifiants Stripe uniques ; couple demande/paiement unique pour les refunds.
   Une FK composite empêche un refund de pointer le paiement d'une autre commande.
 - L'inbox se déduplique par **insertion** SQL ou `EntityManager.persist` avec
@@ -108,11 +107,10 @@ L'inbox/outbox sont des structures persistantes dans #61, pas un mécanisme de
 livraison déjà activé. Aucun scheduler, appel Stripe, réservation ou émission
 Kafka ne fonctionne implicitement au démarrage.
 
-## Coordination et recette avec les autres services
+## Revue nécessaire avant #62 et les paiements
 
-La mise à jour de main apporte CartService : #62 utilise son `GET /carts/me`
-et ses versions, sans modifier ce service. Coordonner sa consommation après
-paiement ; les prix TTC/HT ProductService ;
+Confirmer les API réellement livrées de CartService (absent de cette copie de
+main), son versionnement et sa consommation ; les prix TTC/HT ProductService ;
 la réservation de stock atomique ; les promotions ; les frais de livraison ;
 le délai d'expiration et les autorisations. Les modifications du panier après
 commande ne doivent jamais être effacées lors de sa consommation.
