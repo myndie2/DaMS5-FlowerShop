@@ -1,3 +1,9 @@
+flowershop:
+  services:
+    cart:
+      url: ${CART_SERVICE_URL:http://localhost:8083}
+      enabled: ${CART_ROUTES_ENABLED:false}
+
 spring:
   application:
     name: api-gateway
