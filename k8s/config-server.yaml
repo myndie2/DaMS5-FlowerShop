@@ -101,10 +101,10 @@ spec:
 
           resources:
             requests:
-              cpu: \"50m\"
+              cpu: "50m"
               memory: 256Mi
             limits:
-              cpu: \"350m\"
+              cpu: "350m"
               memory: 512Mi
 
 ---
