@@ -5,6 +5,11 @@ metadata:
   namespace: polytech-dams5-02
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: flowershop-user-service
@@ -71,10 +76,10 @@ spec:
           value: flowershop-kafka:9092
         resources:
           requests:
-            cpu: 100m
+            cpu: \"50m\"
             memory: 256Mi
           limits:
-            cpu: 500m
+            cpu: \"350m\"
             memory: 768Mi
         startupProbe:
           httpGet:

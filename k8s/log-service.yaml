@@ -5,6 +5,11 @@ metadata:
   namespace: polytech-dams5-02
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: flowershop-log-service
@@ -84,10 +89,10 @@ spec:
             failureThreshold: 3
           resources:
             requests:
-              cpu: 250m
+              cpu: \"50m\"
               memory: 512Mi
             limits:
-              cpu: 500m
+              cpu: \"350m\"
               memory: 1Gi
 ---
 apiVersion: v1
