@@ -14,17 +14,171 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     # Keep the integration-branch pipeline when a promotion MR is open.
     - if: '$CI_COMMIT_BRANCH == "dev"'
-    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
 
-# Preserve branch jobs and run the same checks in the promotion MR.
-.promotion_checks:
+# Full verification runs on shared branches. Other pipelines select jobs by changes.
+.ci_checks:
+  rules:
+    - &full_checks
+      if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
+
+.ci_yaml:
+  rules: &yaml_checks
+    - *full_checks
+    - if: &mr_changes '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: &branch_changes '$CI_COMMIT_BRANCH'
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths:
+          - '**/*.yaml'
+          - '**/*.yml'
+          - '.gitlab/**/*'
+          - '**/*.md'
+
+.ci_image_workflow:
+  rules: &image_workflow_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &image_workflow_checks_paths
+        - '.gitlab-ci.yml'
+        - 'ci/**/*'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *image_workflow_checks_paths
+
+.ci_order:
+  rules: &order_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &order_checks_paths
+        - 'order-service/**/*'
+        - 'cart-service/**/*'
+        - 'product-service/**/*'
+        - 'promotion-service/**/*'
+        - 'flowershop-realm.json'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *order_checks_paths
+
+.ci_log:
+  rules: &log_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &log_checks_paths
+        - 'log-service/**/*'
+        - 'log-client/**/*'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *log_checks_paths
+
+.ci_product:
+  rules: &product_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &product_checks_paths
+        - 'product-service/**/*'
+        - 'log-client/**/*'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *product_checks_paths
+
+.ci_gateway:
+  rules: &gateway_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &gateway_checks_paths
+        - 'api-gateway/**/*'
+        - 'log-client/**/*'
+        - 'flowershop-realm.json'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *gateway_checks_paths
+
+.ci_config:
+  rules: &config_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &config_checks_paths
+        - 'config-server/**/*'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *config_checks_paths
+
+.ci_promotion:
   rules: &promotion_checks
-    - if: '$CI_COMMIT_BRANCH || ($CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "dev" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main")'
+    - *full_checks
+    - if: *mr_changes
+      changes: &promotion_checks_paths
+        - 'promotion-service/**/*'
+        - 'log-client/**/*'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *promotion_checks_paths
+
+.ci_cart:
+  rules: &cart_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &cart_checks_paths
+        - 'cart-service/**/*'
+        - 'product-service/**/*'
+        - 'promotion-service/**/*'
+        - 'log-client/**/*'
+        - 'flowershop-realm.json'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *cart_checks_paths
+
+.ci_user:
+  rules: &user_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &user_checks_paths
+        - 'user-service/**/*'
+        - 'log-client/**/*'
+        - 'flowershop-realm.json'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *user_checks_paths
+
+.ci_frontend:
+  rules: &frontend_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &frontend_checks_paths
+        - 'frontend/**/*'
+        - 'i18n/**/*'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *frontend_checks_paths
+
+.ci_storefront:
+  rules: &storefront_checks
+    - *full_checks
+    - if: *mr_changes
+      changes: &storefront_checks_paths
+        - 'frontend/**/*'
+        - 'i18n/**/*'
+        - 'hello/**/*'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *storefront_checks_paths
 
 validate_yaml:
-  rules: *promotion_checks
+  rules: *yaml_checks
   stage: validate
   image: python:3.13.7-slim
   script:
@@ -129,22 +283,6 @@ deploy_hello:
       grep -q 'data-app="eden-storefront"' /tmp/hello.html
       echo "Déploiement et contrôle HTTPS réussis."
 
-# Jobs OrderService sur les MR de feature et les pipelines d’intégration.
-.order_checks:
-  rules: &order_checks
-    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "dev" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes: &order_paths
-        - order-service/**/*
-        - flowershop-realm.json
-        - .gitlab-ci.yml
-        - ci/**/*
-    - if: '$CI_COMMIT_BRANCH'
-      changes:
-        compare_to: 'refs/heads/dev'
-        paths: *order_paths
-
 validate_order_service:
   rules: *order_checks
   stage: validate
@@ -190,7 +328,7 @@ test_order_service:
     expire_in: 2 days
 
 validate_log_service:
-  rules: *promotion_checks
+  rules: *log_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -207,7 +345,7 @@ validate_log_service:
     expire_in: 7 days
 
 test_log_service:
-  rules: *promotion_checks
+  rules: *log_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -291,7 +429,7 @@ deploy_log_service:
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/log-service-monitor.yaml
 
 validate_product_service:
-  rules: *promotion_checks
+  rules: *product_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -308,7 +446,7 @@ validate_product_service:
     expire_in: 7 days
 
 test_product_service:
-  rules: *promotion_checks
+  rules: *product_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -335,7 +473,7 @@ test_product_service:
     expire_in: 2 days
 
 validate_api_gateway:
-  rules: *promotion_checks
+  rules: *gateway_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -352,7 +490,7 @@ validate_api_gateway:
     expire_in: 7 days
 
 test_api_gateway:
-  rules: *promotion_checks
+  rules: *gateway_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -376,7 +514,7 @@ test_api_gateway:
     expire_in: 7 days
 
 build_api_gateway:
-  rules: *promotion_checks
+  rules: *gateway_checks
   stage: build
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -392,7 +530,7 @@ build_api_gateway:
     expire_in: 2 days
 
 test_config_server:
-  rules: *promotion_checks
+  rules: *config_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -583,7 +721,7 @@ test_promotion_service:
     expire_in: 7 days
 
 validate_cart_service:
-  rules: *promotion_checks
+  rules: *cart_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -600,7 +738,7 @@ validate_cart_service:
     expire_in: 7 days
 
 test_cart_service:
-  rules: *promotion_checks
+  rules: *cart_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -627,7 +765,6 @@ test_cart_service:
     expire_in: 7 days
 
 .image_local:
-  rules: *promotion_checks
   stage: scan
   tags: [buildah]
   image:
@@ -650,7 +787,7 @@ test_cart_service:
     expire_in: 7 days
 
 validate_image_workflow:
-  rules: *promotion_checks
+  rules: *image_workflow_checks
   stage: validate
   image: python:3.13.7-slim
   dependencies: []
@@ -658,6 +795,7 @@ validate_image_workflow:
     - python -m unittest discover -s ci/tests -v
 
 image_hello:
+  rules: *storefront_checks
   extends: .image_local
   dependencies: [build_storefront]
   variables:
@@ -666,6 +804,7 @@ image_hello:
     IMAGE_DIGEST_FILE: image-digest.txt
 
 image_log_service:
+  rules: *log_checks
   extends: .image_local
   dependencies: [test_log_service]
   variables:
@@ -675,6 +814,7 @@ image_log_service:
     IMAGE_JAR: log-service/build/libs/app.jar
 
 image_product_service:
+  rules: *product_checks
   extends: .image_local
   dependencies: [test_product_service]
   variables:
@@ -684,6 +824,7 @@ image_product_service:
     IMAGE_JAR: product-service/build/libs/app.jar
 
 image_config_server:
+  rules: *config_checks
   extends: .image_local
   dependencies: [test_config_server]
   variables:
@@ -693,6 +834,7 @@ image_config_server:
     IMAGE_JAR: config-server/build/libs/app.jar
 
 image_promotion_service:
+  rules: *promotion_checks
   extends: .image_local
   dependencies: [test_promotion_service]
   variables:
@@ -702,6 +844,7 @@ image_promotion_service:
     IMAGE_JAR: promotion-service/build/libs/app.jar
 
 image_cart_service:
+  rules: *cart_checks
   extends: .image_local
   dependencies: [test_cart_service]
   variables:
@@ -872,7 +1015,7 @@ deploy_cart_service:
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-cart-service --timeout=600s
 
 validate_user_service:
-  rules: *promotion_checks
+  rules: *user_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   dependencies: []
@@ -888,7 +1031,7 @@ validate_user_service:
     expire_in: 7 days
 
 test_user_service:
-  rules: *promotion_checks
+  rules: *user_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -920,6 +1063,7 @@ test_user_service:
     expire_in: 2 days
 
 image_user_service:
+  rules: *user_checks
   extends: .image_local
   dependencies: [test_user_service]
   variables:
@@ -957,14 +1101,10 @@ deploy_auth:
 
 # Frontend : installation reproductible, sans images intermédiaires.
 .frontend_job:
+  rules: *frontend_checks
   image: node:24-bookworm-slim
   timeout: 15m
   dependencies: []
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main" || ($CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "dev" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main")'
-    - changes:
-        - frontend/**/*
-        - .gitlab-ci.yml
   cache:
     key:
       files:
@@ -1008,6 +1148,7 @@ build_frontend:
       - frontend/apps/mobile/dist/
 
 image_api_gateway:
+  rules: *gateway_checks
   extends: .image_local
   dependencies: [build_api_gateway]
   variables:
@@ -1045,12 +1186,10 @@ deploy_api_gateway:
       export GATEWAY_IMAGE="${EXTERNAL_REGISTRY_IMAGE}/api-gateway@$(cat api-gateway-image-digest.txt)"
       sh ci/deploy-api-gateway.sh
 
-# Toujours présent : image_hello consomme cet artifact dans chaque pipeline.
 build_storefront:
+  rules: *storefront_checks
   extends: .frontend_job
   stage: build
-  rules:
-    - when: on_success
   script:
     - npm run build:storefront
     - mkdir -p ../hello/dist
