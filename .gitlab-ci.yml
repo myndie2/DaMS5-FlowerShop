@@ -129,8 +129,24 @@ deploy_hello:
       grep -q 'data-app="eden-storefront"' /tmp/hello.html
       echo "Déploiement et contrôle HTTPS réussis."
 
+# Jobs OrderService sur les MR de feature et les pipelines d’intégration.
+.order_checks:
+  rules: &order_checks
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "dev" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: &order_paths
+        - order-service/**/*
+        - flowershop-realm.json
+        - .gitlab-ci.yml
+        - ci/**/*
+    - if: '$CI_COMMIT_BRANCH'
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *order_paths
+
 validate_order_service:
-  rules: *promotion_checks
+  rules: *order_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -147,7 +163,7 @@ validate_order_service:
     expire_in: 7 days
 
 test_order_service:
-  rules: *promotion_checks
+  rules: *order_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m

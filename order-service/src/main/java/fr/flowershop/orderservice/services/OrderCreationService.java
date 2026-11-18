@@ -31,11 +31,13 @@ public class OrderCreationService {
     private final PromotionSource promotions;
     private final CheckoutProperties settings;
     private final Clock clock;
+    private final OrderLifecycleService lifecycle;
     private final TransactionTemplate transaction;
 
     public OrderCreationService(OrderRepository orders, OutboxEventRepository outbox, CartSource carts,
                                 CatalogSource catalog, AddressSource addresses, PromotionSource promotions,
-                                CheckoutProperties settings, Clock clock, PlatformTransactionManager manager) {
+                                CheckoutProperties settings, Clock clock, PlatformTransactionManager manager,
+                                OrderLifecycleService lifecycle) {
         this.orders = orders;
         this.outbox = outbox;
         this.carts = carts;
@@ -44,6 +46,7 @@ public class OrderCreationService {
         this.promotions = promotions;
         this.settings = settings;
         this.clock = clock;
+        this.lifecycle = lifecycle;
         this.transaction = new TransactionTemplate(manager);
     }
 
@@ -110,6 +113,7 @@ public class OrderCreationService {
         try {
             return transaction.execute(status -> {
                 Order persisted = orders.saveAndFlush(order);
+                lifecycle.onCreated(persisted, now);
                 outbox.saveAndFlush(new OutboxEvent(persisted.getId(), "order.created",
                         Map.of("orderId", persisted.getId().toString()), now));
                 return new Result(OrderView.from(persisted), false);

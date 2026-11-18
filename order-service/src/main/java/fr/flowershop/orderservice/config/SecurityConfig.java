@@ -3,7 +3,9 @@ package fr.flowershop.orderservice.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -15,14 +17,16 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-/** Socle fermé : les API métier seront ouvertes avec leur contrôle JWT/propriétaire. */
+/** API fermées par défaut ; droits HTTP complétés par les contrôles de propriétaire et de service. */
 @Configuration(proxyBeanMethods = false)
+@EnableMethodSecurity
 public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, CheckoutProperties settings,
-                                             ObjectProvider<JwtDecoder> decoders) throws Exception {
+            @Value("${flowershop.orders.consultation-enabled:false}") boolean consultationEnabled,
+            ObjectProvider<JwtDecoder> decoders) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        if (settings.creationEnabled()) {
+        if (settings.creationEnabled() || consultationEnabled) {
             JwtDecoder decoder = decoders.getObject();
             JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
             converter.setJwtGrantedAuthoritiesConverter(jwt -> {
@@ -30,16 +34,23 @@ public class SecurityConfig {
                 if (!(access instanceof Map<?, ?> claims) || !(claims.get("roles") instanceof Collection<?> roles)) {
                     return List.of();
                 }
-                return roles.stream().filter(role -> "USER".equals(role) || "ADMIN".equals(role))
+                return roles.stream().filter(role -> "USER".equals(role) || "ADMIN".equals(role)).distinct()
                         .map(role -> (org.springframework.security.core.GrantedAuthority)
                                 new SimpleGrantedAuthority("ROLE_" + role)).toList();
             });
             http.csrf(csrf -> csrf.ignoringRequestMatchers("/orders", "/orders/**"))
-                    .authorizeHttpRequests(auth -> auth
-                            .requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll()
-                            .requestMatchers(HttpMethod.POST, "/orders").hasAnyRole("USER", "ADMIN")
-                            .requestMatchers(HttpMethod.GET, "/orders/*").hasAnyRole("USER", "ADMIN")
-                            .anyRequest().denyAll())
+                    .authorizeHttpRequests(auth -> {
+                        auth.requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll();
+                        if (settings.creationEnabled()) {
+                            auth.requestMatchers(HttpMethod.POST, "/orders").hasAnyRole("USER", "ADMIN")
+                                    .requestMatchers(HttpMethod.POST, "/orders/*/cancel").hasAnyRole("USER", "ADMIN");
+                        }
+                        if (consultationEnabled) {
+                            auth.requestMatchers(HttpMethod.GET, "/admin/orders", "/admin/orders/*").hasRole("ADMIN")
+                                    .requestMatchers(HttpMethod.GET, "/orders", "/orders/*").hasAnyRole("USER", "ADMIN");
+                        }
+                        auth.anyRequest().denyAll();
+                    })
                     .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(decoder)
                             .jwtAuthenticationConverter(converter)));
         } else {

@@ -20,12 +20,21 @@ spring:
 flowershop:
   orders:
     creation-enabled: ${ORDER_CREATION_ENABLED:false}
+    consultation-enabled: ${ORDER_CONSULTATION_ENABLED:${flowershop.orders.creation-enabled}}
     shipping-cents: ${ORDER_SHIPPING_CENTS:}
     payment-window: ${ORDER_PAYMENT_WINDOW:30m}
     cart-base-url: ${CART_SERVICE_URL:}
     catalog-base-url: ${PRODUCT_SERVICE_URL:}
     user-base-url: ${USER_SERVICE_URL:}
     promotion-base-url: ${PROMOTION_SERVICE_URL:}
+    stock:
+      enabled: ${ORDER_STOCK_ENABLED:false}
+      scheduler-enabled: ${ORDER_STOCK_SCHEDULER_ENABLED:false}
+      lease-duration: 30s
+      retry-delay: 10s
+      max-attempts: 8
+      batch-size: 20
+      poll-delay: PT5S
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
