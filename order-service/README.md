@@ -1,4 +1,4 @@
-# OrderService — socle #61 et création de commande #62
+# OrderService — socle, création et cycle de vie #61–#64
 
 OrderService possède les commandes, leurs lignes figées, les tentatives de paiement,
 les remboursements et les livraisons. CartService reste indépendant. Sa base
@@ -8,7 +8,13 @@ Le socle #61 fournit le modèle JPA, Flyway, les règles locales de transition,
 les repositories et les sondes. #62 ajoute `POST /orders`, son idempotence,
 la revalidation serveur des données et `GET /orders/{id}` pour le propriétaire.
 La création est **désactivée par défaut** : voir [son activation et ses limites](docs/checkout.md).
-Les paiements Stripe, remboursements et livraisons restent proposés, non implémentés.
+Le ticket #63 ajoute l’annulation propriétaire et le workflow persistant de stock et
+d’expiration, activable séparément. Le raccordement à une API atomique de
+ProductService reste à réaliser : voir [le cycle de vie et ses limites](docs/stock-lifecycle.md).
+Le ticket #64 ajoute les listes paginées, les détails enrichis et la consultation
+ADMIN. La lecture peut être activée indépendamment de la création :
+voir [consultation et recette Keycloak](docs/consultation.md).
+Les appels Stripe, remboursements effectifs et livraisons restent non implémentés.
 
 ## Prérequis et lancement
 
@@ -40,7 +46,7 @@ curl --fail http://127.0.0.1:8086/readyz
 
 La santé doit répondre UP sans détails internes. La readiness inclut l'état
 de la base ; la liveness n'en dépend pas. Les accès métier sont refusés par
-défaut. Après activation explicite, seuls la création et le détail du propriétaire
+défaut. Après activation explicite, la création, le détail et l’annulation du propriétaire
 sont accessibles avec JWT valide et rôle USER/ADMIN. Le webhook reste fermé.
 Les endpoints de gestion autres que
 la santé sont également refusés dans ce socle ; l'accès Prometheus sera raccordé
@@ -84,7 +90,9 @@ déploiement ni accès aux autres services n'est requis. Les jobs de validation
 et de test construisent le JAR ; aucune image ni ressource cluster n'est livrée
 par ces tickets. Les tests #62 ajoutent des serveurs HTTP simulant les contrats
 existants, les accès JWT, les erreurs et les créations concurrentes. Ils ne
-contactent aucun service de Tom ni base déployée.
+contactent aucun service de Tom ni base déployée. Les tests #63 couvrent aussi
+les réservations simulées, reprises, annulations, expirations et courses avec
+les confirmations de paiement sur PostgreSQL.
 Rapports dans `build/reports/`, JAR dans `build/libs/app.jar`.
 
 ## Documentation et décisions à relire
@@ -93,6 +101,8 @@ Rapports dans `build/reports/`, JAR dans `build/libs/app.jar`.
 - [Contrat HTTP proposé](docs/openapi.yaml)
 - [Contrats inter-services et événements proposés](docs/integration.md)
 - [Création depuis le panier : fonctionnement, activation et recette](docs/checkout.md)
+- [Stock, annulation, expiration et rapprochement des paiements](docs/stock-lifecycle.md)
+- [Consultation paginée et accès Keycloak](docs/consultation.md)
 
 Les règles de frais, réservations, durée d'expiration, retours et droits de
 remboursement doivent être convenues avec l'équipe. Le socle ne choisit ni

@@ -99,6 +99,19 @@ public class Order {
     }
 
     /** Opération interne après confirmation serveur vérifiée. */
+    public void requireStockReservation() {
+        requirePending();
+        status = OrderStatus.PENDING_STOCK;
+    }
+
+    public void stockReserved() {
+        if (status != OrderStatus.PENDING_STOCK) {
+            throw new IllegalStateException("La commande n’attend pas de réservation.");
+        }
+        status = OrderStatus.PENDING_PAYMENT;
+    }
+
+    /** Opération interne après confirmation serveur vérifiée. */
     public void confirmPayment(Payment payment) {
         if (payment == null || !id.equals(payment.getOrderId())
                 || payment.getStatus() != PaymentStatus.SUCCEEDED
@@ -116,7 +129,7 @@ public class Order {
         if (status == OrderStatus.CANCELLED) {
             return;
         }
-        requirePending();
+        requireUnpaid();
         status = OrderStatus.CANCELLED;
     }
 
@@ -125,7 +138,7 @@ public class Order {
         if (status == OrderStatus.EXPIRED) {
             return;
         }
-        requirePending();
+        requireUnpaid();
         if (now.isBefore(expiresAt)) {
             throw new IllegalStateException("La commande n’a pas encore expiré.");
         }
@@ -134,6 +147,12 @@ public class Order {
 
     private void requirePending() {
         if (status != OrderStatus.PENDING_PAYMENT) {
+            throw new IllegalStateException("Transition de commande interdite.");
+        }
+    }
+
+    private void requireUnpaid() {
+        if (status != OrderStatus.PENDING_PAYMENT && status != OrderStatus.PENDING_STOCK) {
             throw new IllegalStateException("Transition de commande interdite.");
         }
     }

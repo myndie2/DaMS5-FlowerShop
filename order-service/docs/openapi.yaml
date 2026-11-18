@@ -1,10 +1,12 @@
 openapi: 3.0.3
 info:
-  title: FlowerShop OrderService — création et contrats futurs
-  version: 0.2.0
+  title: FlowerShop OrderService — commandes et contrats futurs
+  version: 0.4.0
   description: >-
-    POST /orders et GET /orders/{orderId} sont implémentés dans #62, après
-    activation explicite et configuration JWT. Les autres opérations sont
+    POST /orders et GET /orders/{orderId} sont implémentés dans #62, l'annulation
+    POST /orders/{orderId}/cancel est ajoutée dans #63, après
+    activation explicite et configuration JWT. #64 ajoute les listes paginées et
+    les détails enrichis, propriétaires ou ADMIN sur /admin/orders. Les autres opérations sont
     planifiées, non implémentées et refusées.
     Les chemins sont internes ; le préfixe Gateway reste à valider avec l'équipe.
     EUR uniquement. Montants en centimes TTC. Identité issue du JWT, jamais du corps.
@@ -14,6 +16,34 @@ security:
   - bearerAuth: []
 paths:
   /orders:
+    get:
+      operationId: listOwnOrders
+      x-implementation: ticket-64-opt-in
+      summary: Lister uniquement ses commandes, même avec le rôle ADMIN
+      description: >-
+        Propriétaire tiré du sub du JWT. Aucun customerId/customerSubject n'est accepté.
+        Paramètres inconnus, vides ou répétés refusés en 400. Tri stable complété par id croissant.
+        Une page hors résultats est vide avec totalElements conservé.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/CreatedFrom'
+        - $ref: '#/components/parameters/CreatedBefore'
+        - $ref: '#/components/parameters/OrderSort'
+      responses:
+        '200':
+          description: Résumés paginés sans lignes ni informations personnelles
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
     post:
       operationId: createOrder
       x-implementation: ticket-62-opt-in
@@ -58,17 +88,67 @@ paths:
       - $ref: '#/components/parameters/OrderId'
     get:
       operationId: getOrder
-      x-implementation: ticket-62-opt-in
-      summary: Lire uniquement une commande autorisée
+      x-implementation: ticket-64-opt-in
+      summary: Lire sa commande et ses états de paiement, remboursement et livraison
       responses:
         '200':
           description: Détail de commande ; aucun client_secret ni secret serveur
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/OrderView'}
+              schema: {$ref: '#/components/schemas/OrderDetailView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/orders:
+    get:
+      operationId: listAllOrders
+      x-implementation: ticket-64-opt-in
+      summary: Lister toutes les commandes — rôle realm ADMIN uniquement
+      description: >-
+        Consultation back-office distincte des opérations du propriétaire. Aucun filtre client libre.
+        Paramètres inconnus, vides ou répétés refusés en 400. Tri stable complété par id croissant.
+        Une page hors résultats est vide avec totalElements conservé.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/CreatedFrom'
+        - $ref: '#/components/parameters/CreatedBefore'
+        - $ref: '#/components/parameters/OrderSort'
+      responses:
+        '200':
+          description: Résumés paginés sans lignes ni informations personnelles
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/orders/{orderId}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getAdminOrder
+      x-implementation: ticket-64-opt-in
+      summary: Consulter une commande — rôle realm ADMIN uniquement
+      description: Droit de lecture uniquement ; n'autorise aucune mutation administrative.
+      responses:
+        '200':
+          description: Même DTO minimal que le détail propriétaire ; Cache-Control no-store
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderDetailView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /orders/{orderId}/payments:
     parameters:
       - $ref: '#/components/parameters/OrderId'
@@ -93,6 +173,39 @@ paths:
                 properties:
                   paymentId: {type: string, format: uuid}
                   clientSecret: {type: string, writeOnly: false}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /orders/{orderId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: cancelOrder
+      x-implementation: ticket-63
+      summary: Annuler sa commande non encaissée ; aucun remboursement automatique
+      description: >-
+        Propriétaire uniquement. Répéter l'annulation déjà appliquée est sans effet.
+        La demande de libération de stock est persistée dans la même transaction.
+        Le paiement encaissé et les commandes payées ne passent pas par cette opération.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion]
+              properties:
+                expectedVersion: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200':
+          description: Commande annulée ; la libération distante peut encore être en attente
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -194,6 +307,35 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+    Size:
+      name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    Status:
+      name: status
+      in: query
+      schema: {$ref: '#/components/schemas/OrderStatus'}
+    CreatedFrom:
+      name: createdFrom
+      in: query
+      description: Borne inclusive sur createdAt, Instant ISO-8601 ; doit précéder createdBefore.
+      schema: {type: string, format: date-time}
+    CreatedBefore:
+      name: createdBefore
+      in: query
+      description: Borne exclusive sur createdAt, Instant ISO-8601.
+      schema: {type: string, format: date-time}
+    OrderSort:
+      name: sort
+      in: query
+      schema:
+        type: string
+        default: createdAt,desc
+        enum: ['createdAt,desc', 'createdAt,asc', 'totalCents,desc', 'totalCents,asc']
     OrderId:
       name: orderId
       in: path
@@ -210,7 +352,7 @@ components:
   schemas:
     OrderStatus:
       type: string
-      enum: [PENDING_PAYMENT, PAID, CANCELLED, EXPIRED]
+      enum: [PENDING_STOCK, PENDING_PAYMENT, PAID, CANCELLED, EXPIRED]
     PaymentStatus:
       type: string
       enum: [CREATED, REQUIRES_ACTION, PROCESSING, SUCCEEDED, FAILED, CANCELLED]
@@ -236,6 +378,76 @@ components:
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
         version: {type: integer, format: int64, minimum: 0}
+    OrderPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/OrderSummary'}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1, maximum: 100}
+        totalElements: {type: integer, format: int64, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    OrderSummary:
+      type: object
+      required: [id, status, currency, itemsTotalCents, shippingCents, totalCents, createdAt, expiresAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/OrderStatus'}
+        currency: {type: string, enum: [eur]}
+        itemsTotalCents: {type: integer, format: int64, minimum: 0}
+        shippingCents: {type: integer, format: int64, minimum: 0}
+        totalCents: {type: integer, format: int64, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        version: {type: integer, format: int64, minimum: 0}
+    OrderDetailView:
+      allOf:
+        - $ref: '#/components/schemas/OrderView'
+        - type: object
+          required: [itemsTotalCents, payments, refunds, delivery]
+          properties:
+            itemsTotalCents: {type: integer, format: int64, minimum: 0}
+            payments:
+              type: array
+              description: Historique local trié par création puis id ; ne contient aucun secret/identifiant Stripe.
+              items: {$ref: '#/components/schemas/PaymentView'}
+            refunds:
+              type: array
+              description: Historique local, montants dans la devise de la commande.
+              items: {$ref: '#/components/schemas/RefundView'}
+            delivery:
+              $ref: '#/components/schemas/DeliveryView'
+    PaymentView:
+      type: object
+      required: [id, status, amountCents, currency, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/PaymentStatus'}
+        amountCents: {type: integer, format: int64, minimum: 1}
+        currency: {type: string, enum: [eur]}
+        createdAt: {type: string, format: date-time}
+    RefundView:
+      type: object
+      required: [id, paymentId, status, amountCents, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        paymentId: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/RefundStatus'}
+        amountCents: {type: integer, format: int64, minimum: 1}
+        createdAt: {type: string, format: date-time}
+    DeliveryView:
+      type: object
+      nullable: true
+      required: [id, status, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/DeliveryStatus'}
+        carrier: {type: string, nullable: true}
+        trackingNumber: {type: string, nullable: true}
+        updatedAt: {type: string, format: date-time}
     OrderItemView:
       type: object
       required: [productId, variantId, sku, label, quantity, unitPriceCents, vatRate, discountCents, totalCents]
