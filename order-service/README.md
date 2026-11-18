@@ -1,21 +1,22 @@
-# OrderService — socle, ticket #61
+# OrderService — socle #61 et création de commande #62
 
 OrderService possède les commandes, leurs lignes figées, les tentatives de paiement,
 les remboursements et les livraisons. CartService reste indépendant. Sa base
 PostgreSQL est dédiée : aucun accès aux bases Cart/Product/User/Promotion.
 
-Ce ticket fournit le modèle JPA, une migration Flyway, les règles locales de
-transition, les repositories, les sondes et les contrats proposés. Il ne crée
-pas encore de commande depuis un panier et n'appelle pas Stripe. Les API métier
-du contrat sont **proposées, non implémentées et non exposées**. Le ticket #62
-implémentera la création avec revalidation serveur des données du panier.
+Le socle #61 fournit le modèle JPA, Flyway, les règles locales de transition,
+les repositories et les sondes. #62 ajoute `POST /orders`, son idempotence,
+la revalidation serveur des données et `GET /orders/{id}` pour le propriétaire.
+La création est **désactivée par défaut** : voir [son activation et ses limites](docs/checkout.md).
+Les paiements Stripe, remboursements et livraisons restent proposés, non implémentés.
 
 ## Prérequis et lancement
 
 - JDK 21, wrapper Gradle fourni (9.7.1).
 - Docker/OrbStack pour PostgreSQL local et les tests Testcontainers.
 - Premier build : accès aux dépendances Maven/Gradle.
-- Aucun compte/secret Stripe, Kafka, Keycloak ou Config Server nécessaire au socle.
+- Aucun compte Stripe, Kafka ou Config Server nécessaire au socle. Keycloak et les
+  services métier ne sont requis que pour activer les API de commande.
 
 Depuis `order-service/` :
 
@@ -39,9 +40,9 @@ curl --fail http://127.0.0.1:8086/readyz
 
 La santé doit répondre UP sans détails internes. La readiness inclut l'état
 de la base ; la liveness n'en dépend pas. Les accès métier sont refusés par
-défaut, y compris avec une session ou un utilisateur par défaut. JWT, rôles,
-contrôle du propriétaire et exception signée du webhook seront intégrés dans
-leurs tickets avant ouverture des routes. Les endpoints de gestion autres que
+défaut. Après activation explicite, seuls la création et le détail du propriétaire
+sont accessibles avec JWT valide et rôle USER/ADMIN. Le webhook reste fermé.
+Les endpoints de gestion autres que
 la santé sont également refusés dans ce socle ; l'accès Prometheus sera raccordé
 avec l'observabilité, sans exposer le port de gestion sur la Gateway.
 
@@ -81,13 +82,17 @@ Dans GitLab, `test_order_service` fournit une base `orderservice_ci` jetable via
 le service PostgreSQL, avec `ORDERSERVICE_TEST_DB=gitlab`. Aucun secret de
 déploiement ni accès aux autres services n'est requis. Les jobs de validation
 et de test construisent le JAR ; aucune image ni ressource cluster n'est livrée
-par ce ticket. Rapports dans `build/reports/`, JAR dans `build/libs/app.jar`.
+par ces tickets. Les tests #62 ajoutent des serveurs HTTP simulant les contrats
+existants, les accès JWT, les erreurs et les créations concurrentes. Ils ne
+contactent aucun service de Tom ni base déployée.
+Rapports dans `build/reports/`, JAR dans `build/libs/app.jar`.
 
 ## Documentation et décisions à relire
 
 - [Modèle, états et limites transactionnelles](docs/model.md)
 - [Contrat HTTP proposé](docs/openapi.yaml)
 - [Contrats inter-services et événements proposés](docs/integration.md)
+- [Création depuis le panier : fonctionnement, activation et recette](docs/checkout.md)
 
 Les règles de frais, réservations, durée d'expiration, retours et droits de
 remboursement doivent être convenues avec l'équipe. Le socle ne choisit ni
