@@ -7,6 +7,7 @@ import java.util.List;
 import fr.flowershop.orderservice.models.PaymentStatus;
 
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
+    List<Payment> findByOrderIdOrderByCreatedAtAscIdAsc(UUID orderId);
     List<Payment> findByOrderIdAndStatus(UUID orderId, PaymentStatus status);
 }
 

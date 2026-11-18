@@ -1,14 +1,14 @@
 package fr.flowershop.orderservice.config;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jwt.*;
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = "flowershop.orders.creation-enabled", havingValue = "true")
+@ConditionalOnExpression("${flowershop.orders.creation-enabled:false} or ${flowershop.orders.consultation-enabled:false}")
 public class CheckoutJwtConfiguration {
     @Bean
     JwtDecoder checkoutJwtDecoder(@Value("${flowershop.security.issuer-uri}") String issuer,

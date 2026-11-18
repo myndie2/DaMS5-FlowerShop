@@ -1,4 +1,4 @@
-# OrderService — socle, création et cycle de vie #61–#63
+# OrderService — socle, création et cycle de vie #61–#64
 
 OrderService possède les commandes, leurs lignes figées, les tentatives de paiement,
 les remboursements et les livraisons. CartService reste indépendant. Sa base
@@ -11,6 +11,9 @@ La création est **désactivée par défaut** : voir [son activation et ses limi
 Le ticket #63 ajoute l’annulation propriétaire et le workflow persistant de stock et
 d’expiration, activable séparément. Le raccordement à une API atomique de
 ProductService reste à réaliser : voir [le cycle de vie et ses limites](docs/stock-lifecycle.md).
+Le ticket #64 ajoute les listes paginées, les détails enrichis et la consultation
+ADMIN. La lecture peut être activée indépendamment de la création :
+voir [consultation et recette Keycloak](docs/consultation.md).
 Les appels Stripe, remboursements effectifs et livraisons restent non implémentés.
 
 ## Prérequis et lancement
@@ -99,6 +102,7 @@ Rapports dans `build/reports/`, JAR dans `build/libs/app.jar`.
 - [Contrats inter-services et événements proposés](docs/integration.md)
 - [Création depuis le panier : fonctionnement, activation et recette](docs/checkout.md)
 - [Stock, annulation, expiration et rapprochement des paiements](docs/stock-lifecycle.md)
+- [Consultation paginée et accès Keycloak](docs/consultation.md)
 
 Les règles de frais, réservations, durée d'expiration, retours et droits de
 remboursement doivent être convenues avec l'équipe. Le socle ne choisit ni

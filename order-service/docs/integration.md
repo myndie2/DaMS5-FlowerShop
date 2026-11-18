@@ -1,9 +1,9 @@
-# Intégration OrderService — #61–#63 et contrats futurs
+# Intégration OrderService — #61–#64 et contrats futurs
 
 ## HTTP et sécurité
 
 Le fichier `openapi.yaml` distingue la création et le détail propriétaire
-implémentés dans #62, l’annulation #63 et les opérations futures. Les chemins internes pourront être exposés par la Gateway sous
+implémentés dans #62, l’annulation #63, la consultation #64 et les opérations futures. Les chemins internes pourront être exposés par la Gateway sous
 `/api/v1/orders/...`, avec fiches de route conformes à #25. Les routes métier sont
 désactivées par défaut et aucune route Gateway n'est ajoutée par #62.
 
@@ -16,6 +16,11 @@ JWT, avec validation Stripe-Signature sur corps brut dans OrderService.
 Les clés Stripe et secrets de webhook n'entrent jamais dans le contrat client.
 Le `clientSecret` appartient à une réponse dédiée au propriétaire du paiement,
 jamais aux listes de commandes, logs, événements ou URL.
+
+La consultation paginée, les chemins ADMIN et la matrice de droits sont décrits
+dans [consultation.md](consultation.md). La lecture peut être activée seule,
+avec validation JWT dans OrderService et contrôle de propriétaire systématique
+sur les chemins clients.
 
 ## Collaborations à confirmer
 

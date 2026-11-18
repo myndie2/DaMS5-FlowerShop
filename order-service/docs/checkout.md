@@ -8,8 +8,9 @@ Keycloak ou les routes Gateway. Le travail de Tom reste indépendant.
 
 Implémenté : `POST /orders` (201 à la création, 200 au rejeu) et
 `GET /orders/{id}` (propriétaire seulement, même pour un utilisateur ADMIN).
-Le détail minimal rend la Location de création utilisable ; la liste, les filtres
-et les accès de gestion feront partie du ticket de consultation.
+Le détail rend la Location de création utilisable. #64 enrichit cette lecture
+et ajoute les listes, filtres et accès de consultation ADMIN : voir
+[consultation.md](consultation.md).
 
 Par défaut, la commande est créée en `PENDING_PAYMENT`, comme dans #62.
 Avec le workflow #63 activé, elle commence en `PENDING_STOCK` et n’atteint

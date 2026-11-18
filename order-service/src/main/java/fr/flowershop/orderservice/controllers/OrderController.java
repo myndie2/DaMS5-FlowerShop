@@ -2,6 +2,11 @@ package fr.flowershop.orderservice.controllers;
 
 import fr.flowershop.orderservice.dto.CreateOrderRequest;
 import fr.flowershop.orderservice.dto.OrderView;
+import fr.flowershop.orderservice.dto.OrderPage;
+import fr.flowershop.orderservice.dto.OrderQuery;
+import fr.flowershop.orderservice.dto.OrderDetailView;
+import fr.flowershop.orderservice.services.OrderConsultationService;
+import org.springframework.util.MultiValueMap;
 import fr.flowershop.orderservice.dto.CancelOrderRequest;
 import fr.flowershop.orderservice.services.OrderLifecycleService;
 import fr.flowershop.orderservice.ports.CheckoutSources.Caller;
@@ -20,10 +25,12 @@ import java.util.UUID;
 public class OrderController {
     private final OrderCreationService service;
     private final OrderLifecycleService lifecycle;
+    private final OrderConsultationService consultation;
 
-    public OrderController(OrderCreationService service, OrderLifecycleService lifecycle) {
+    public OrderController(OrderCreationService service, OrderLifecycleService lifecycle, OrderConsultationService consultation) {
         this.service = service;
         this.lifecycle = lifecycle;
+        this.consultation = consultation;
     }
 
     @PostMapping
@@ -36,9 +43,16 @@ public class OrderController {
                 .header("Cache-Control", "no-store").body(result.order());
     }
 
+    @GetMapping
+    public ResponseEntity<OrderPage> list(@RequestParam MultiValueMap<String, String> parameters,
+                                         @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(consultation.ownOrders(jwt.getSubject(), OrderQuery.parse(parameters)));
+    }
+
     @GetMapping("/{id}")
-    public ResponseEntity<OrderView> get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok().header("Cache-Control", "no-store").body(service.get(id, jwt.getSubject()));
+    public ResponseEntity<OrderDetailView> get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(consultation.ownOrder(id, jwt.getSubject()));
     }
 
     @PostMapping("/{id}/cancel")
