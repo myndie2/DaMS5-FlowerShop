@@ -1,14 +1,14 @@
-# Contrats proposés d'intégration — non activés dans #61
+# Intégration OrderService — socle #61, création #62 et contrats futurs
 
 ## HTTP et sécurité
 
-Le fichier `openapi.yaml` est une proposition de contrat à relire avant
-implémentation. Les chemins internes pourront être exposés par la Gateway sous
+Le fichier `openapi.yaml` distingue la création et le détail propriétaire
+implémentés dans #62 des opérations futures. Les chemins internes pourront être exposés par la Gateway sous
 `/api/v1/orders/...`, avec fiches de route conformes à #25. Les routes métier ne
-sont ni créées dans la Gateway ni ouvertes dans OrderService par le socle.
+sont désactivées par défaut et aucune route Gateway n'est ajoutée par #62.
 
-Toutes les opérations clients devront valider le JWT et le propriétaire avec
-le `sub` de Keycloak. Les rôles actuels USER/ADMIN doivent être confirmés avant
+Les opérations de #62 valident le JWT (signature, issuer, audience, expiration,
+sub) et le propriétaire avec le `sub` de Keycloak. Les rôles actuels USER/ADMIN sont utilisés avant
 d'introduire d'autres rôles. Remboursement et modification de livraison seront
 réservés au personnel autorisé. Le webhook POST sera la seule exception sans
 JWT, avec validation Stripe-Signature sur corps brut dans OrderService.
@@ -27,8 +27,10 @@ jamais aux listes de commandes, logs, événements ou URL.
 | UserService #43 | Identité et adresse du propriétaire | Copie de l'adresse ; aucun lien mutable sur le profil |
 | Stripe | Création/reprise d'intent, événements et remboursements | Mode test, idempotence, version SDK/API et vérification officielle |
 
-Aucune URL ou méthode des services distants n'est inventée dans le code du
-socle. Leurs adaptateurs seront ajoutés avec leurs tests de contrat.
+Les adaptateurs de lecture #62 utilisent les endpoints présents dans cette
+version de main et sont vérifiés par des serveurs HTTP simulés. Aucun endpoint
+n'est ajouté à CartService ou aux autres services. Voir [checkout.md](checkout.md)
+pour les chemins, les identités techniques, l'activation et la recette restante.
 
 ## Événements métier — proposition version 1
 

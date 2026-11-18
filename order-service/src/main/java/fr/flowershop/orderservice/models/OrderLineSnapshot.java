@@ -22,6 +22,8 @@ public record OrderLineSnapshot(UUID productId, UUID variantId, String sku, Stri
                 || vatRate.stripTrailingZeros().scale() > 2) {
             throw new IllegalArgumentException("Taux de TVA invalide.");
         }
+        // NUMERIC(5,2) relit 20.00 même si le catalogue envoyait 20 ou 20.0.
+        vatRate = vatRate.setScale(2);
         if (discountCents > Math.multiplyExact(unitPriceCents, quantity)) {
             throw new IllegalArgumentException("Remise supérieure au montant de la ligne.");
         }
