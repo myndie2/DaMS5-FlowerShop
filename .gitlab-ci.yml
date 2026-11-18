@@ -12,11 +12,19 @@ variables:
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    # Keep the integration-branch pipeline when a promotion MR is open.
+    - if: '$CI_COMMIT_BRANCH == "dev"'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
 
+# Preserve branch jobs and run the same checks in the promotion MR.
+.promotion_checks:
+  rules: &promotion_checks
+    - if: '$CI_COMMIT_BRANCH || ($CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "dev" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main")'
+
 validate_yaml:
+  rules: *promotion_checks
   stage: validate
   image: python:3.13.7-slim
   script:
@@ -122,6 +130,7 @@ deploy_hello:
       echo "Déploiement et contrôle HTTPS réussis."
 
 validate_order_service:
+  rules: *promotion_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -138,6 +147,7 @@ validate_order_service:
     expire_in: 7 days
 
 test_order_service:
+  rules: *promotion_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -164,6 +174,7 @@ test_order_service:
     expire_in: 2 days
 
 validate_log_service:
+  rules: *promotion_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -180,6 +191,7 @@ validate_log_service:
     expire_in: 7 days
 
 test_log_service:
+  rules: *promotion_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -263,6 +275,7 @@ deploy_log_service:
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/log-service-monitor.yaml
 
 validate_product_service:
+  rules: *promotion_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -279,6 +292,7 @@ validate_product_service:
     expire_in: 7 days
 
 test_product_service:
+  rules: *promotion_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -305,6 +319,7 @@ test_product_service:
     expire_in: 2 days
 
 validate_api_gateway:
+  rules: *promotion_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -321,6 +336,7 @@ validate_api_gateway:
     expire_in: 7 days
 
 test_api_gateway:
+  rules: *promotion_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -344,6 +360,7 @@ test_api_gateway:
     expire_in: 7 days
 
 build_api_gateway:
+  rules: *promotion_checks
   stage: build
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -359,6 +376,7 @@ build_api_gateway:
     expire_in: 2 days
 
 test_config_server:
+  rules: *promotion_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -505,6 +523,7 @@ deploy_config_server:
         deployment/flowershop-config-server --timeout=300s
 
 validate_promotion_service:
+  rules: *promotion_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -521,6 +540,7 @@ validate_promotion_service:
     expire_in: 7 days
 
 test_promotion_service:
+  rules: *promotion_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -547,6 +567,7 @@ test_promotion_service:
     expire_in: 7 days
 
 validate_cart_service:
+  rules: *promotion_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -563,6 +584,7 @@ validate_cart_service:
     expire_in: 7 days
 
 test_cart_service:
+  rules: *promotion_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -589,6 +611,7 @@ test_cart_service:
     expire_in: 7 days
 
 .image_local:
+  rules: *promotion_checks
   stage: scan
   tags: [buildah]
   image:
@@ -611,6 +634,7 @@ test_cart_service:
     expire_in: 7 days
 
 validate_image_workflow:
+  rules: *promotion_checks
   stage: validate
   image: python:3.13.7-slim
   dependencies: []
@@ -832,6 +856,7 @@ deploy_cart_service:
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-cart-service --timeout=600s
 
 validate_user_service:
+  rules: *promotion_checks
   stage: validate
   image: eclipse-temurin:21-jdk
   dependencies: []
@@ -847,6 +872,7 @@ validate_user_service:
     expire_in: 7 days
 
 test_user_service:
+  rules: *promotion_checks
   stage: test
   image: eclipse-temurin:21-jdk
   timeout: 20m
@@ -919,6 +945,7 @@ deploy_auth:
   timeout: 15m
   dependencies: []
   rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main" || ($CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "dev" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main")'
     - changes:
         - frontend/**/*
         - .gitlab-ci.yml
