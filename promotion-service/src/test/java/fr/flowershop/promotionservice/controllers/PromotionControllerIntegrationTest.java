@@ -2,6 +2,7 @@ package fr.flowershop.promotionservice.controllers;
 
 import fr.flowershop.promotionservice.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@WithMockUser(authorities = {"ROLE_ADMIN", "SCOPE_promotion-service:validate"})
 class PromotionControllerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired

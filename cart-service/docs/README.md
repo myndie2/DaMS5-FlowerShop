@@ -128,6 +128,21 @@ PRODUCT_SERVICE_CLIENT_SECRET=<secret fourni par Keycloak>
 Le secret doit être injecté par l’environnement local ou un Secret Kubernetes,
 jamais ajouté au dépôt.
 
+## Authentification technique vers PromotionService
+
+Les appels de validation transmettent un Bearer obtenu par client_credentials,
+avec le client cart-service existant et le scope promotion-service:validate.
+Le cache OAuth de Promotion est distinct de celui de Product.
+Une impossibilité d'obtenir le token retourne 503 et annule l'opération panier.
+Les réponses Promotion 401/403 sont traitées comme une erreur d'intégration 502,
+sans effacer silencieusement le code promotionnel.
+
+Préparer Keycloak avant livraison et déployer Cart avant Promotion :
+voir la [procédure de sécurité Promotion](../../promotion-service/docs/security.md).
+Les paramètres product-service.oauth2 existants fournissent le client, le secret
+et l'endpoint Keycloak communs aux deux enregistrements techniques.
+Aucun rôle ADMIN ni nouveau Secret n'est attribué au compte technique Cart.
+
 ## Promotions par code
 
 CartService accepte un code promotionnel via une route dédiée :

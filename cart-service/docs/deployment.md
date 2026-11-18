@@ -1,5 +1,14 @@
 # Déploiement CartService
 
+## Prérequis de sécurité Cart vers Promotion
+
+Avant de déployer cette version, configurer le scope promotion-service:validate
+et son mapper d'audience dans Keycloak, puis exécuter :
+python cart-service/scripts/check-promotion-oauth.py
+Le Secret OAuth Cart existant est conservé.
+La CI applique ce contrôle avant de modifier Cart ; Promotion est déployé ensuite.
+Voir le [contrat de sécurité Promotion](../../promotion-service/docs/security.md).
+
 ## Prérequis et configuration Kubernetes
 
 

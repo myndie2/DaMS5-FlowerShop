@@ -20,10 +20,10 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 
 @Configuration(proxyBeanMethods = false)
-public class ProductServiceClientConfiguration {
+public class DownstreamClientConfiguration {
 
     @Bean
-    public ClientRegistrationRepository productServiceClientRegistration(
+    public ClientRegistrationRepository downstreamClientRegistrations(
             @Value("${product-service.oauth2.client-id}") String clientId,
             @Value("${product-service.oauth2.client-secret}") String clientSecret,
             @Value("${product-service.oauth2.token-uri}") String tokenUri
@@ -36,18 +36,25 @@ public class ProductServiceClientConfiguration {
                 .scope("product-service:read")
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
                 .build();
-        return new InMemoryClientRegistrationRepository(registration);
+        ClientRegistration promotion = ClientRegistration.withRegistrationId("promotion-service")
+                .tokenUri(tokenUri)
+                .clientId(clientId)
+                .clientSecret(clientSecret)
+                .scope("promotion-service:validate")
+                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                .build();
+        return new InMemoryClientRegistrationRepository(registration, promotion);
     }
 
     @Bean
-    public OAuth2AuthorizedClientService productServiceAuthorizedClientService(
+    public OAuth2AuthorizedClientService downstreamAuthorizedClientService(
             ClientRegistrationRepository registrations
     ) {
         return new InMemoryOAuth2AuthorizedClientService(registrations);
     }
 
     @Bean
-    public OAuth2AuthorizedClientManager productServiceAuthorizedClientManager(
+    public OAuth2AuthorizedClientManager downstreamAuthorizedClientManager(
             ClientRegistrationRepository registrations,
             OAuth2AuthorizedClientService authorizedClientService,
             ClientHttpRequestFactory requestFactory
