@@ -11,6 +11,13 @@
 
 Un test de régression vérifie qu’un comportement existant fonctionne toujours. Les suites des services détectent des régressions dans leurs périmètres. Les tests transverses détectent des problèmes entre services, par exemple sur le parcours Panier → Commande. Vérifier quels parcours la CI exécute réellement et ajouter les scénarios manquants dans les tickets des fonctionnalités concernées.
 
+## Tests à ajouter dans une MR de feature
+
+- Ajouter les tests des comportements modifiés avec le code de la feature. Pour une correction, couvrir le cas qui échouait. Si un contrat ou un échange entre services change, ajouter un test d’intégration ciblé.
+- Placer chaque test dans la suite qui doit le rejouer. Vérifier que la commande du job lance cette suite dans la MR, sur `dev`, sur la MR `dev → main` et sur `main`. Si une suite ou un composant n’a aucun job, prévoir ce job dans la MR du composant concerné.
+- Indiquer dans la MR les jobs attendus et les retrouver dans sa pipeline GitLab sur le dernier commit. Une pipeline verte valide les jobs qu’elle a exécutés. Pour une fusion, vérifier aussi que les contrôles attendus sont présents et que les tests requis ont effectivement tourné.
+- Après fusion, consulter la pipeline de `dev` sur le commit intégré. Les tests sont versionnés avec la feature et suivent sa promotion vers `main`.
+
 ## Préparer la CI d’une feature
 
 1. Créer une branche depuis `dev` selon les conventions du projet, lier le ticket et ouvrir la MR vers `dev`.
@@ -34,6 +41,8 @@ rules:
       compare_to: 'refs/heads/dev'
       paths: *service_paths
 ```
+
+Pour la revue, utiliser la pipeline de MR du dernier commit. Une pipeline de push peut déjà exister, notamment si le premier push a précédé l’ouverture de la MR. Sur `dev`, la pipeline de branche contrôle le résultat intégré. La pipeline de promotion vérifie la version candidate destinée à `main`.
 
 Les MR déjà ouvertes peuvent terminer sur leur cible actuelle. Réintégrer les changements qui arrivent sur `main` dans `dev` avant la prochaine promotion.
 
