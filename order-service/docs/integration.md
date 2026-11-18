@@ -1,11 +1,11 @@
-# Intégration OrderService — socle #61, création #62 et contrats futurs
+# Intégration OrderService — #61–#63 et contrats futurs
 
 ## HTTP et sécurité
 
 Le fichier `openapi.yaml` distingue la création et le détail propriétaire
-implémentés dans #62 des opérations futures. Les chemins internes pourront être exposés par la Gateway sous
-`/api/v1/orders/...`, avec fiches de route conformes à #25. Les routes métier ne
-sont désactivées par défaut et aucune route Gateway n'est ajoutée par #62.
+implémentés dans #62, l’annulation #63 et les opérations futures. Les chemins internes pourront être exposés par la Gateway sous
+`/api/v1/orders/...`, avec fiches de route conformes à #25. Les routes métier sont
+désactivées par défaut et aucune route Gateway n'est ajoutée par #62.
 
 Les opérations de #62 valident le JWT (signature, issuer, audience, expiration,
 sub) et le propriétaire avec le `sub` de Keycloak. Les rôles actuels USER/ADMIN sont utilisés avant
@@ -32,10 +32,17 @@ version de main et sont vérifiés par des serveurs HTTP simulés. Aucun endpoin
 n'est ajouté à CartService ou aux autres services. Voir [checkout.md](checkout.md)
 pour les chemins, les identités techniques, l'activation et la recette restante.
 
+#63 fournit un port interne et un workflow durable pour réserver, confirmer et
+libérer le stock. ProductService ne possède pas encore l’API atomique nécessaire ;
+aucun adaptateur HTTP de mutation n’est livré. Le contrat à convenir, les reprises
+et la coordination avec le futur webhook sont dans
+[stock-lifecycle.md](stock-lifecycle.md). CartService reste inchangé.
+
 ## Événements métier — proposition version 1
 
 Types proposés : `order.created`, `order.paid`, `order.cancelled`,
-`order.expired`, `refund.succeeded`, `delivery.shipped`, `delivery.delivered`.
+`order.expired`, `order.stock_reserved`, `order.stock_review_required`,
+`payment.compensation_required`, `refund.succeeded`, `delivery.shipped`, `delivery.delivered`.
 Les topics exacts et les besoins de Notification/KPI/Customer doivent être
 convenus avec leurs responsables. Clé Kafka : orderId.
 

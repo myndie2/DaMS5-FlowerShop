@@ -11,10 +11,15 @@ Implémenté : `POST /orders` (201 à la création, 200 au rejeu) et
 Le détail minimal rend la Location de création utilisable ; la liste, les filtres
 et les accès de gestion feront partie du ticket de consultation.
 
-La commande est créée en `PENDING_PAYMENT`. Aucun appel Stripe, paiement, débit
-de stock, réservation ou suppression de panier. La lecture des disponibilités
-ne garantit pas le stock jusqu'au paiement : le futur ticket stocks doit ajouter
-la réservation/confirmation/compensation avant un achat complet.
+Par défaut, la commande est créée en `PENDING_PAYMENT`, comme dans #62.
+Avec le workflow #63 activé, elle commence en `PENDING_STOCK` et n’atteint
+`PENDING_PAYMENT` qu’après réservation confirmée. L’annulation propriétaire
+est disponible sur `POST /orders/{id}/cancel`.
+
+La lecture des disponibilités ne garantit pas le stock jusqu’au paiement.
+Le port de réservation #63 attend encore son adaptateur et une API atomique
+ProductService ; voir [stock-lifecycle.md](stock-lifecycle.md) avant activation.
+Aucun appel Stripe ni suppression de panier n’est effectué.
 
 ## Lectures du contrat existant
 
@@ -84,6 +89,10 @@ est persistée sur Order (migration V2). Elle ne contient aucun jeton ni adresse
   lignes et `order.created` dans l'outbox sont ensuite écrits atomiquement.
   Une erreur d'outbox annule aussi la commande et ses lignes.
 
+Avec #63 activé, le workflow initial de réservation est lui aussi persisté dans
+la transaction de création. Les appels de réservation sont effectués ensuite,
+hors transaction.
+
 Le panier est seulement relu : rien n'est vidé après création ni en cas d'échec.
 La consommation future d'une version après paiement sera coordonnée avec Tom,
 sans effacer ses modifications ultérieures. Une modification après la dernière
@@ -91,13 +100,13 @@ lecture ne réécrit pas le snapshot de la commande.
 
 La contrainte de version interdit pour l'instant de recommander une version
 déjà commandée, même si sa commande devient expirée/annulée. La politique de
-reprise de panier sera précisée avec le ticket de cycle de vie ; ne pas contourner
+reprise de panier reste à préciser avec l’équipe ; ne pas contourner
 la contrainte pour ouvrir plusieurs paiements concurrents sur la même version.
 
 ## Activation locale ou recette
 
 La configuration par défaut démarre le socle sans tenter de joindre ces services.
-Pour activer les deux endpoints, définir les paramètres suivants dans
+Pour activer les endpoints de commande, définir les paramètres suivants dans
 l'environnement **local de recette**, avec les URLs réellement convenues :
 
 ```text

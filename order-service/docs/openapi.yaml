@@ -1,9 +1,10 @@
 openapi: 3.0.3
 info:
   title: FlowerShop OrderService — création et contrats futurs
-  version: 0.2.0
+  version: 0.3.0
   description: >-
-    POST /orders et GET /orders/{orderId} sont implémentés dans #62, après
+    POST /orders et GET /orders/{orderId} sont implémentés dans #62, l'annulation
+    POST /orders/{orderId}/cancel est ajoutée dans #63, après
     activation explicite et configuration JWT. Les autres opérations sont
     planifiées, non implémentées et refusées.
     Les chemins sont internes ; le préfixe Gateway reste à valider avec l'équipe.
@@ -93,6 +94,39 @@ paths:
                 properties:
                   paymentId: {type: string, format: uuid}
                   clientSecret: {type: string, writeOnly: false}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /orders/{orderId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: cancelOrder
+      x-implementation: ticket-63
+      summary: Annuler sa commande non encaissée ; aucun remboursement automatique
+      description: >-
+        Propriétaire uniquement. Répéter l'annulation déjà appliquée est sans effet.
+        La demande de libération de stock est persistée dans la même transaction.
+        Le paiement encaissé et les commandes payées ne passent pas par cette opération.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion]
+              properties:
+                expectedVersion: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200':
+          description: Commande annulée ; la libération distante peut encore être en attente
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -210,7 +244,7 @@ components:
   schemas:
     OrderStatus:
       type: string
-      enum: [PENDING_PAYMENT, PAID, CANCELLED, EXPIRED]
+      enum: [PENDING_STOCK, PENDING_PAYMENT, PAID, CANCELLED, EXPIRED]
     PaymentStatus:
       type: string
       enum: [CREATED, REQUIRES_ACTION, PROCESSING, SUCCEEDED, FAILED, CANCELLED]

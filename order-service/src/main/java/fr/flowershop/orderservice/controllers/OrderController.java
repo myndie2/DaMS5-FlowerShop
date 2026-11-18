@@ -2,6 +2,8 @@ package fr.flowershop.orderservice.controllers;
 
 import fr.flowershop.orderservice.dto.CreateOrderRequest;
 import fr.flowershop.orderservice.dto.OrderView;
+import fr.flowershop.orderservice.dto.CancelOrderRequest;
+import fr.flowershop.orderservice.services.OrderLifecycleService;
 import fr.flowershop.orderservice.ports.CheckoutSources.Caller;
 import fr.flowershop.orderservice.services.OrderCreationService;
 import jakarta.validation.Valid;
@@ -17,9 +19,11 @@ import java.util.UUID;
 @RequestMapping("/orders")
 public class OrderController {
     private final OrderCreationService service;
+    private final OrderLifecycleService lifecycle;
 
-    public OrderController(OrderCreationService service) {
+    public OrderController(OrderCreationService service, OrderLifecycleService lifecycle) {
         this.service = service;
+        this.lifecycle = lifecycle;
     }
 
     @PostMapping
@@ -35,5 +39,12 @@ public class OrderController {
     @GetMapping("/{id}")
     public ResponseEntity<OrderView> get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok().header("Cache-Control", "no-store").body(service.get(id, jwt.getSubject()));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<OrderView> cancel(@PathVariable UUID id, @Valid @RequestBody CancelOrderRequest request,
+                                            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(lifecycle.cancel(id, jwt.getSubject(), request.expectedVersion()));
     }
 }

@@ -38,6 +38,7 @@ public class SecurityConfig {
                     .authorizeHttpRequests(auth -> auth
                             .requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/orders").hasAnyRole("USER", "ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/orders/*/cancel").hasAnyRole("USER", "ADMIN")
                             .requestMatchers(HttpMethod.GET, "/orders/*").hasAnyRole("USER", "ADMIN")
                             .anyRequest().denyAll())
                     .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(decoder)
