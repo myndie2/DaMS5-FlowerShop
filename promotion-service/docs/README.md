@@ -24,6 +24,12 @@ Gateway sur `8085`. Le script `scripts/start-infrastructure.ps1` démarre
 uniquement PostgreSQL/Kafka ; le script `scripts/start-promotion-service.ps1`
 charge le `.env` et lance l'application PromotionService.
 
+## Authentification et autorisations
+
+L'administration des promotions exige un JWT d'audience promotion-service avec
+le rôle ADMIN. La validation exige le scope technique promotion-service:validate.
+Voir le [contrat de sécurité et la procédure de déploiement coordonné](security.md).
+
 ## Validation d'une promotion
 
 `POST /promotions/validate?code=...` reçoit les lignes du panier :

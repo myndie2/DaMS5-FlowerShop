@@ -3,6 +3,10 @@ package fr.flowershop.cartservice.clients;
 import com.sun.net.httpserver.HttpServer;
 import fr.flowershop.cartservice.configuration.CartHttpClientConfiguration;
 import java.time.Duration;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,11 +26,18 @@ class HttpPromotionClientTest {
 
     private HttpServer server;
     private String requestBody;
+    private String authorization;
+    private OAuth2AuthorizedClientManager manager;
 
     @BeforeEach
     void startServer() throws IOException {
+        manager = mock(OAuth2AuthorizedClientManager.class);
+        var authorized = mock(OAuth2AuthorizedClient.class, RETURNS_DEEP_STUBS);
+        when(authorized.getAccessToken().getTokenValue()).thenReturn("promotion-test-token");
+        when(manager.authorize(any())).thenReturn(authorized);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/promotions/validate", exchange -> {
+            authorization = exchange.getRequestHeaders().getFirst("Authorization");
             requestBody = new String(
                     exchange.getRequestBody().readAllBytes(),
                     StandardCharsets.UTF_8);
@@ -52,6 +63,7 @@ class HttpPromotionClientTest {
     void sendsCodeAndServerCalculatedItems() {
         HttpPromotionClient client = new HttpPromotionClient(
                 "http://127.0.0.1:" + server.getAddress().getPort(),
+                manager,
                 new CartHttpClientConfiguration().cartHttpRequestFactory(
                         Duration.ofSeconds(1), Duration.ofSeconds(3)));
 
@@ -62,6 +74,7 @@ class HttpPromotionClientTest {
                         new java.math.BigDecimal("12.50"),
                         2)));
 
+        assertEquals("Bearer promotion-test-token", authorization);
         assertEquals("SPRING", discount.code());
         assertEquals(new java.math.BigDecimal("5.00"), discount.discountAmount());
         assertTrue(requestBody.contains("\"quantity\":2"));
@@ -85,6 +98,7 @@ class HttpPromotionClientTest {
         });
         var client = new HttpPromotionClient(
                 "http://127.0.0.1:" + server.getAddress().getPort(),
+                manager,
                 new CartHttpClientConfiguration().cartHttpRequestFactory(
                         Duration.ofSeconds(1), Duration.ofSeconds(3)));
         String valid = "{\"code\":\"SPRING\",\"eligible\":true,\"subtotal\":25.00,"
@@ -103,6 +117,19 @@ class HttpPromotionClientTest {
     }
 
     @Test
+    void missingAuthorizedClientFailsClosed() {
+        when(manager.authorize(any())).thenReturn(null);
+        var client = new HttpPromotionClient(
+                "http://127.0.0.1:" + server.getAddress().getPort(), manager,
+                new CartHttpClientConfiguration().cartHttpRequestFactory(
+                        Duration.ofSeconds(1), Duration.ofSeconds(3)));
+        var error = assertThrows(ResponseStatusException.class,
+                () -> client.validate("SPRING", List.of()));
+        assertEquals(503, error.getStatusCode().value());
+        org.junit.jupiter.api.Assertions.assertNull(requestBody);
+    }
+
+    @Test
     void mapsPromotionNotFoundToNotFound() throws IOException {
         server.removeContext("/promotions/validate");
         server.createContext("/promotions/validate", exchange -> {
@@ -111,6 +138,7 @@ class HttpPromotionClientTest {
         });
         HttpPromotionClient client = new HttpPromotionClient(
                 "http://127.0.0.1:" + server.getAddress().getPort(),
+                manager,
                 new CartHttpClientConfiguration().cartHttpRequestFactory(
                         Duration.ofSeconds(1), Duration.ofSeconds(3)));
 
@@ -130,6 +158,7 @@ class HttpPromotionClientTest {
         });
         HttpPromotionClient client = new HttpPromotionClient(
                 "http://127.0.0.1:" + server.getAddress().getPort(),
+                manager,
                 new CartHttpClientConfiguration().cartHttpRequestFactory(
                         Duration.ofSeconds(1), Duration.ofSeconds(3)));
 

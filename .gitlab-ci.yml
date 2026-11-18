@@ -732,6 +732,8 @@ deploy_promotion_service:
       artifacts: false
     - job: deploy_config_server
       artifacts: false
+    - job: deploy_cart_service
+      artifacts: false
   image: alpine:3.22.1
   resource_group: production
   timeout: 20m
@@ -795,6 +797,8 @@ deploy_cart_service:
     - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
   before_script: *kubectl_setup
   script:
+    - apk add --no-cache python3
+    - python3 cart-service/scripts/check-promotion-oauth.py
     - |
       test -s cart-service-image-digest.txt
       IMAGE_DIGEST="$(cat cart-service-image-digest.txt)"

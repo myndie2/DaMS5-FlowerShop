@@ -48,6 +48,12 @@ spec:
                 secretKeyRef:
                   name: flowershop-promotion-db
                   key: password
+            - name: PROMOTION_SERVICE_AUDIENCE
+              value: promotion-service
+            - name: KEYCLOAK_ISSUER_URI
+              value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: flowershop-kafka:9092
             - name: APP_ENVIRONMENT

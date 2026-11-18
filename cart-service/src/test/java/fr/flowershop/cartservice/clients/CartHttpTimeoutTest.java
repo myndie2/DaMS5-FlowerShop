@@ -2,7 +2,7 @@ package fr.flowershop.cartservice.clients;
 
 import com.sun.net.httpserver.HttpServer;
 import fr.flowershop.cartservice.configuration.CartHttpClientConfiguration;
-import fr.flowershop.cartservice.configuration.ProductServiceClientConfiguration;
+import fr.flowershop.cartservice.configuration.DownstreamClientConfiguration;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.List;
@@ -53,9 +53,17 @@ class CartHttpTimeoutTest {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
+    private OAuth2AuthorizedClientManager tokenManager() {
+        var manager = mock(OAuth2AuthorizedClientManager.class);
+        var authorized = mock(OAuth2AuthorizedClient.class, RETURNS_DEEP_STUBS);
+        when(authorized.getAccessToken().getTokenValue()).thenReturn("test-token");
+        when(manager.authorize(any())).thenReturn(authorized);
+        return manager;
+    }
+
     @Test
     void promotionReadTimeoutReturnsServiceUnavailable() {
-        var client = new HttpPromotionClient(url(), requests);
+        var client = new HttpPromotionClient(url(), tokenManager(), requests);
         assertTimeoutPreemptively(Duration.ofSeconds(3), () -> {
             var error = assertThrows(ResponseStatusException.class,
                     () -> client.validate("SPRING", List.of()));
@@ -79,11 +87,11 @@ class CartHttpTimeoutTest {
 
     @Test
     void tokenEndpointTimeoutIsAlsoBounded() {
-        var config = new ProductServiceClientConfiguration();
-        var registrations = config.productServiceClientRegistration(
+        var config = new DownstreamClientConfiguration();
+        var registrations = config.downstreamClientRegistrations(
                 "cart-service", "disposable-test-only", url() + "/token");
-        var manager = config.productServiceAuthorizedClientManager(registrations,
-                config.productServiceAuthorizedClientService(registrations), requests);
+        var manager = config.downstreamAuthorizedClientManager(registrations,
+                config.downstreamAuthorizedClientService(registrations), requests);
         var client = new HttpProductCatalogClient(url(), manager, requests);
         assertTimeoutPreemptively(Duration.ofSeconds(3), () -> {
             var error = assertThrows(ResponseStatusException.class,
