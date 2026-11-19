@@ -87,4 +87,5 @@ ajouté au dépôt.
 
 L'image est scannée par Trivy `0.69.3` avant publication avec le scanner
 `vuln`, les sévérités `HIGH,CRITICAL` et `--exit-code 1`. Une vulnérabilité de
-ces niveaux bloque donc la pipeline. Le rapport est conservé sept jours.
+ces niveaux bloque donc la pipeline. Le rapport expire après une heure, selon la
+[politique des artifacts CI](../../docs/ci-artifacts.md).

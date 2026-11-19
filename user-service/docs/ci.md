@@ -28,9 +28,10 @@ Aucun job de déploiement Kubernetes n’est ajouté par ce ticket.
 
 ## Conservation et échecs
 
-Rapports Checkstyle : 7 jours. Rapports JUnit/HTML et JAR : 2 jours.
-Rapport Trivy et digest après publication : 7 jours, via le modèle commun.
-La conservation GitLab du dernier succès peut prolonger ces durées.
+Rapports Checkstyle, JUnit/HTML, JAR, rapport Trivy et digest expirent après
+une heure, via les blocs et le modèle commun de la CI.
+Voir la [politique des artifacts](../../docs/ci-artifacts.md) pour le réglage
+GitLab nécessaire, le nettoyage asynchrone et les relances après expiration.
 L’archive locale temporaire est supprimée par le script commun.
 
 Un échec Gradle fait échouer le job. Un échec de construction ou de scan empêche

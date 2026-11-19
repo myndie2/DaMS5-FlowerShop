@@ -1,0 +1,12 @@
+# Faux positifs vérifiés : URL JDBC sans identifiants dans ces commits.
+41337379c1ee9c4556b85766a8ec7471e85196ae:k8s/keycloak.yaml:generic-api-key:45
+6370336c4e276b23983bd406dade14b734f2b395:k8s/keycloak.yaml:generic-api-key:45
+
+# Ancien secret client traité et confirmé inutilisable.
+f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:11
+f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:94
+f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:116
+f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:116
+
+# Secret de test fictif du webhook Stripe.
+109017def587ff60c3f921e86cd67995221b7ae2:order-service/src/test/java/fr/flowershop/orderservice/services/StripeWebhookIntegrationTest.java:generic-api-key:24

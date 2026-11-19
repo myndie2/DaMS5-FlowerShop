@@ -3,7 +3,7 @@
 ## Chaîne CI
 
 1. Checkstyle puis tests HTTP/JWT/Redis sur les branches et MR.
-2. `build_api_gateway` produit `build/libs/app.jar` (conservé 2 jours).
+2. `build_api_gateway` produit `build/libs/app.jar` (expiration après une heure, selon la [politique des artifacts](../../docs/ci-artifacts.md)).
 3. `image_api_gateway` construit l'image sans root à l'exécution, scanne son archive
    locale avec Trivy HIGH/CRITICAL, puis la publie uniquement sur main protégée :
    `registry.gitlab.com/laysa66/flowershop-images/api-gateway:<SHA>`.
