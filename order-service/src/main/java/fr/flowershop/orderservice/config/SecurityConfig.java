@@ -24,9 +24,10 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, CheckoutProperties settings,
             @Value("${flowershop.orders.consultation-enabled:false}") boolean consultationEnabled,
+            @Value("${flowershop.orders.payments-enabled:false}") boolean paymentsEnabled,
             ObjectProvider<JwtDecoder> decoders) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        if (settings.creationEnabled() || consultationEnabled) {
+        if (settings.creationEnabled() || consultationEnabled || paymentsEnabled) {
             JwtDecoder decoder = decoders.getObject();
             JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
             converter.setJwtGrantedAuthoritiesConverter(jwt -> {
@@ -44,6 +45,9 @@ public class SecurityConfig {
                         if (settings.creationEnabled()) {
                             auth.requestMatchers(HttpMethod.POST, "/orders").hasAnyRole("USER", "ADMIN")
                                     .requestMatchers(HttpMethod.POST, "/orders/*/cancel").hasAnyRole("USER", "ADMIN");
+                        }
+                        if (paymentsEnabled) {
+                            auth.requestMatchers(HttpMethod.POST, "/orders/*/payments").hasAnyRole("USER", "ADMIN");
                         }
                         if (consultationEnabled) {
                             auth.requestMatchers(HttpMethod.GET, "/admin/orders", "/admin/orders/*").hasRole("ADMIN")

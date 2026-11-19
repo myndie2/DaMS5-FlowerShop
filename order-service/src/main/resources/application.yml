@@ -19,6 +19,7 @@ spring:
       fail-on-unknown-properties: true
 flowershop:
   orders:
+    payments-enabled: ${ORDER_PAYMENTS_ENABLED:false}
     creation-enabled: ${ORDER_CREATION_ENABLED:false}
     consultation-enabled: ${ORDER_CONSULTATION_ENABLED:${flowershop.orders.creation-enabled}}
     shipping-cents: ${ORDER_SHIPPING_CENTS:}
