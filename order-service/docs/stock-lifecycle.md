@@ -118,8 +118,8 @@ que le serveur réel respecte ce contrat.
 
 ## Paiement, expiration et compensation
 
-Le futur webhook Stripe vérifiera la signature et mettra Payment à SUCCEEDED
-dans une transaction prenant le verrou de la commande, puis appellera
+Le webhook Stripe vérifie la signature et met Payment à SUCCEEDED
+dans une transaction prenant le verrou de la commande, puis appelle
 `recordVerifiedPayment(paymentId, verifiedPaidAt)` dans cette même transaction.
 Cette méthode interne n'est exposée par aucun endpoint HTTP. Le timestamp doit
 provenir de la preuve de paiement vérifiée, jamais de l'app mobile.

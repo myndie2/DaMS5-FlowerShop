@@ -10,7 +10,7 @@ désactivées par défaut et aucune route Gateway n'est ajoutée par #62.
 Les opérations de #62 valident le JWT (signature, issuer, audience, expiration,
 sub) et le propriétaire avec le `sub` de Keycloak. Les rôles actuels USER/ADMIN sont utilisés avant
 d'introduire d'autres rôles. Remboursement et modification de livraison seront
-réservés au personnel autorisé. Le webhook POST sera la seule exception sans
+réservés au personnel autorisé. Le webhook POST est la seule exception métier sans
 JWT, avec validation Stripe-Signature sur corps brut dans OrderService.
 
 Les clés Stripe et secrets de webhook n'entrent jamais dans le contrat client.
@@ -40,7 +40,7 @@ pour les chemins, les identités techniques, l'activation et la recette restante
 #63 fournit un port interne et un workflow durable pour réserver, confirmer et
 libérer le stock. ProductService ne possède pas encore l’API atomique nécessaire ;
 aucun adaptateur HTTP de mutation n’est livré. Le contrat à convenir, les reprises
-et la coordination avec le futur webhook sont dans
+et la coordination avec le webhook sont dans
 [stock-lifecycle.md](stock-lifecycle.md). CartService reste inchangé.
 
 ## Événements métier — proposition version 1
