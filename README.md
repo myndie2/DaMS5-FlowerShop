@@ -8,17 +8,11 @@ To make it easy for you to get started with GitLab, here's a list of recommended
 
 Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
 
-## Add your files
+## Contribuer à FlowerShop
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Créer les nouvelles branches de travail depuis `dev` et ouvrir leurs MR vers `dev`. La pipeline de la MR sert à relire la feature. La pipeline de `dev` vérifie le résultat intégré. La livraison suit une MR `dev → main`.
 
-```
-cd existing_repo
-git remote add origin https://gitlab.polytech.umontpellier.fr/lysa.matmar/flowershop.git
-git branch -M main
-git push -uf origin main
-```
+Voir le [guide d’intégration et de livraison](docs/ci-branches.md) pour les tests attendus, la configuration de la CI et la procédure de promotion.
 
 ## Integrate with your tools
 

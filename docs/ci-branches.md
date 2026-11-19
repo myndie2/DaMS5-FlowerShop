@@ -4,31 +4,37 @@
 
 | Référence | Contrôles attendus |
 | --- | --- |
-| Branche de feature et MR vers `dev` | Tests du périmètre modifié. Inclure un test d’intégration ciblé quand un contrat ou une interaction change. |
+| Push sur une branche de feature sans MR | Jobs du périmètre modifié et des dépendances concernées. |
+| MR de feature vers `dev` | Contrôles du périmètre de la MR et de ses dépendances, à l’ouverture puis sur chaque nouveau commit. |
 | `dev` | CI d’intégration complète du dépôt, suites des services, builds et scans existants, tests transverses disponibles. |
-| MR `dev → main` | Contrôles complets de la version candidate. |
+| MR `dev → main` | Contrôles ciblés sur le diff de livraison et vérification de la CI complète du commit source sur `dev`. |
 | `main` protégée | Contrôles complets après fusion et déploiement actuel. |
 
 Un test de régression vérifie qu’un comportement existant fonctionne toujours. Les suites des services détectent des régressions dans leurs périmètres. Les tests transverses détectent des problèmes entre services, par exemple sur le parcours Panier → Commande. Vérifier quels parcours la CI exécute réellement et ajouter les scénarios manquants dans les tickets des fonctionnalités concernées.
 
+## Tests à ajouter dans une MR de feature
+
+- Ajouter les tests des comportements modifiés avec le code de la feature. Pour une correction, couvrir le cas qui échouait. Si un contrat ou un échange entre services change, ajouter un test d’intégration ciblé.
+- Placer chaque test dans la suite qui doit le rejouer. Vérifier que la commande du job lance cette suite dans la MR de feature et qu’elle sera rejouée sur `dev` et `main`. Si une suite ou un composant n’a aucun job, prévoir ce job dans la MR du composant concerné.
+- Indiquer dans la MR les jobs attendus et les retrouver dans sa pipeline GitLab sur le dernier commit. Une pipeline verte valide les jobs qu’elle a exécutés. Pour une fusion, vérifier aussi que les contrôles attendus sont présents et que les tests requis ont effectivement tourné.
+- Après fusion, consulter la pipeline de `dev` sur le commit intégré. Les tests sont versionnés avec la feature et suivent sa promotion vers `main`.
+
 ## Préparer la CI d’une feature
 
-1. Créer une branche depuis `dev` selon les conventions du projet, lier le ticket et ouvrir la MR vers `dev`.
-2. Dans la MR de feature, l’équipe qui maintient le composant définit les chemins qui déclenchent ses jobs. Utiliser `rules:changes` avec les chemins du service et de ses dépendances utiles. Pour une MR, GitLab compare les changements à sa cible. Sur une nouvelle branche sans MR, utiliser une référence de comparaison explicite si l’on veut limiter les jobs dès le premier push.
-3. Garder une règle de priorité qui inclut les jobs dans les pipelines de `dev`, de `main` et de la MR `dev → main`. Garder les contrôles partagés qui couvrent les changements de CI, de contrats ou de configuration. Aligner les règles de chaque job avec celles des jobs dont il consomme les artifacts.
-4. Vérifier dans la MR quels jobs se déclenchent sur un changement du service, puis vérifier qu’ils figurent toujours dans la pipeline d’intégration. La réduction des jobs se fait progressivement, dans les MR des composants concernés.
+1. Créer une branche depuis `dev` selon les conventions du projet et lier le ticket.
+2. Pousser la branche. Avant l’ouverture de la MR, GitLab sélectionne les jobs à partir du diff avec `dev`. Attendre la fin de la pipeline du dernier push, puis vérifier que les jobs attendus sont présents et ont réussi.
+3. Ouvrir la MR vers `dev`. GitLab sélectionne les contrôles à partir du diff cumulé de la MR avec sa cible. Après ouverture, chaque push relance la pipeline ciblée de MR et la règle commune écarte la pipeline de push de la feature.
+4. Après revue et validation du dernier commit, fusionner. La pipeline complète de `dev` vérifie le commit intégré. Lorsqu’une MR `dev → main` est ouverte, un nouveau commit sur `dev` peut déclencher la CI complète de branche et les contrôles ciblés du diff de livraison.
 
-Exemple de règles à adapter aux jobs existants d'un service. Ajouter les chemins des fichiers partagés qui peuvent affecter le service.
+Si un service nécessite un ajustement, mettre à jour ses chemins, en incluant ses dépendances utiles. Conserver la règle commune qui active les contrôles complets sur les branches d’intégration. Aligner les règles des jobs qui produisent et consomment les mêmes artifacts, par exemple `build_storefront` et `image_hello`.
 
 ```yaml
 rules:
   - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
-  - if: '$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "dev" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
   - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     changes: &service_paths
       - mon-service/**/*
-      - .gitlab-ci.yml
-      - ci/**/*
+      - bibliotheque-partagee/**/*
   - if: '$CI_COMMIT_BRANCH'
     changes:
       compare_to: 'refs/heads/dev'
@@ -40,7 +46,7 @@ Les MR déjà ouvertes peuvent terminer sur leur cible actuelle. Réintégrer le
 ## Promouvoir dev vers main
 
 1. Si `main` a avancé, intégrer ses changements dans `dev` et résoudre les conflits avec les équipes concernées. Relancer les contrôles de `dev` après cette synchronisation.
-2. Ouvrir une MR GitLab avec `dev` comme source et `main` comme cible. Vérifier le diff, faire relire les changements et consulter les résultats de la pipeline pour la version candidate. Lorsque la préproduction existe, joindre aussi les résultats de validation de cette version.
+2. Ouvrir une MR GitLab avec `dev` comme source et `main` comme cible. Vérifier le diff, faire relire les changements et vérifier les jobs ciblés de la MR ainsi que la pipeline complète de `dev` pour le même commit source. Lorsque la préproduction existe, joindre aussi les résultats de validation de cette version.
 3. Fusionner selon les protections du projet, en conservant l’ascendance de `dev` et en gardant sa branche distante. Éviter le squash de la branche d’intégration pour que la promotion suivante reprenne uniquement les nouveaux changements.
 4. Vérifier la pipeline de `main` et, si applicable, le déploiement. Reporter leurs liens dans la MR.
 
