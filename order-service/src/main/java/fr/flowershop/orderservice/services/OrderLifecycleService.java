@@ -247,7 +247,9 @@ public class OrderLifecycleService {
                 order.confirmPayment(payments.findById(outcome.getPaymentId()).orElseThrow());
                 outcome.complete();
                 workflow.done();
-                event(order, "order.paid", "STOCK_CONFIRMED");
+                outbox.save(new OutboxEvent(order.getId(), "order.paid", Map.of(
+                        "orderId", order.getId().toString(), "reason", "STOCK_CONFIRMED",
+                        "cartId", order.getCartId().toString(), "cartVersion", Long.toString(order.getCartVersion())), now()));
             }
         }
     }

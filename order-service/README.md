@@ -30,7 +30,7 @@ OrderService reprend la tentative avec son UUID comme clé d’idempotence dista
 relit l’intent et revérifie la commande avant de transmettre le secret. Une tentative
 sans identifiant distant après 23 heures demande un rapprochement manuel. Un intent annulé
 chez Stripe ferme la tentative locale lors de sa relecture ; une nouvelle clé est alors requise.
-Le webhook qui confirme le paiement de la commande relève du ticket suivant.
+Le webhook Stripe de test confirme le paiement et déclenche la confirmation du stock. Voir la [recette locale et la procédure de reprise](docs/stripe-webhook.md).
 
 ## Prérequis et lancement
 
@@ -63,7 +63,7 @@ curl --fail http://127.0.0.1:8086/readyz
 La santé doit répondre UP sans détails internes. La readiness inclut l'état
 de la base ; la liveness n'en dépend pas. Les accès métier sont refusés par
 défaut. Après activation explicite, la création, le détail et l’annulation du propriétaire
-sont accessibles avec JWT valide et rôle USER/ADMIN. Le webhook reste fermé.
+sont accessibles avec JWT valide et rôle USER/ADMIN. Le webhook possède son propre indicateur d’activation.
 Les endpoints de gestion autres que
 la santé sont également refusés dans ce socle ; l'accès Prometheus sera raccordé
 avec l'observabilité, sans exposer le port de gestion sur la Gateway.

@@ -1,12 +1,12 @@
 openapi: 3.0.3
 info:
   title: FlowerShop OrderService — commandes et contrats futurs
-  version: 0.5.0
+  version: 0.6.0
   description: >-
     POST /orders et GET /orders/{orderId} sont implémentés dans #62, l'annulation
     POST /orders/{orderId}/cancel est ajoutée dans #63, après
     activation explicite et configuration JWT. #64 ajoute les listes paginées et
-    les détails enrichis, propriétaires ou ADMIN sur /admin/orders. #65 prépare un PaymentIntent Stripe en mode test. Les autres opérations sont
+    les détails enrichis, propriétaires ou ADMIN sur /admin/orders. #65 prépare un PaymentIntent Stripe en mode test. Le webhook du #66 traite ses événements signés. Les autres opérations sont
     planifiées, non implémentées et refusées.
     Les chemins sont internes ; le préfixe Gateway reste à valider avec l'équipe.
     EUR uniquement. Montants en centimes TTC. Identité issue du JWT, jamais du corps.
@@ -282,7 +282,7 @@ paths:
   /webhooks/stripe:
     post:
       operationId: stripeWebhook
-      x-implementation: planned
+      x-implementation: ticket-66-opt-in
       summary: Recevoir un événement signé Stripe
       description: >-
         Sans JWT. Vérifier le corps brut et Stripe-Signature via le SDK officiel.
@@ -301,7 +301,8 @@ paths:
               type: object
               description: Événement Stripe ; valider sa signature avant toute désérialisation métier.
       responses:
-        '200': {description: Événement durablement traité, doublon ou type ignoré}
+        '200': {description: Événement traité ou mis en attente de rapprochement, doublon ou type ignoré}
+        '413': {description: Corps supérieur à 1 Mio}
         '400': {$ref: '#/components/responses/BadRequest'}
         '503': {$ref: '#/components/responses/Unavailable'}
 components:
