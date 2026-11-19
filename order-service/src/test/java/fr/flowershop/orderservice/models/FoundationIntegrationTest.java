@@ -74,7 +74,7 @@ class FoundationIntegrationTest extends PostgresIntegrationTest {
         Order order = orders.saveAndFlush(OrderModelTest.order());
         assertEquals(0, flyway.migrate().migrationsExecuted);
         assertTrue(orders.existsById(order.getId()));
-        assertEquals(8, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class));
+        assertEquals(9, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class));
     }
 
     @Test
@@ -92,11 +92,48 @@ class FoundationIntegrationTest extends PostgresIntegrationTest {
                     + "total_cents,status,created_at,expires_at,version,delivery_mode) "
                     + "VALUES (?,?,?,0,?,'eur',100,0,100,'PENDING_PAYMENT',now(),now()+interval '1 hour',0,'STORE_PICKUP')",
                     orderId, "alice", UUID.randomUUID(), "pickup-migration");
-            assertEquals(1, latest.migrate().migrationsExecuted);
+            assertEquals(2, latest.migrate().migrationsExecuted);
             assertEquals("Polytech Montpellier", jdbc.queryForObject(
                     "SELECT recipient FROM " + schema + ".orders WHERE id=?", String.class, orderId));
             assertEquals("34095", jdbc.queryForObject(
                     "SELECT postal_code FROM " + schema + ".orders WHERE id=?", String.class, orderId));
+        } finally {
+            latest.clean();
+        }
+    }
+
+    @Test
+    void outboxMigrationPreservesEarlierEventsAndAssignsStableSequence() {
+        String schema = "outbox_" + UUID.randomUUID().toString().replace("-", "");
+        Flyway v8 = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
+                .locations("classpath:db/migration").target("8").cleanDisabled(false).load();
+        Flyway latest = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
+                .locations("classpath:db/migration").cleanDisabled(false).load();
+        try {
+            v8.migrate();
+            UUID orderId = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".orders "
+                    + "(id,customer_subject,cart_id,cart_version,idempotency_key,currency,items_total_cents,shipping_cents,"
+                    + "total_cents,recipient,address_line,postal_code,city,country_code,status,created_at,expires_at,version) "
+                    + "VALUES (?,?,?,0,?,'eur',100,0,100,'Alice','Rue','34000','Montpellier','FR',"
+                    + "'PENDING_PAYMENT',now(),now()+interval '1 hour',0)", orderId, "alice", UUID.randomUUID(), "outbox-migration");
+            UUID late = UUID.randomUUID();
+            UUID early = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".outbox_events "
+                    + "(id,order_id,event_type,schema_version,payload,occurred_at,attempts,version) "
+                    + "VALUES (?,?,'order.paid',1,'{}'::jsonb,now(),0,0), (?,?,'order.created',1,'{}'::jsonb,now()-interval '1 second',0,0)",
+                    late, orderId, early, orderId);
+            assertEquals(1, latest.migrate().migrationsExecuted);
+            Long earlier = jdbc.queryForObject("SELECT outbox_sequence FROM " + schema + ".outbox_events WHERE id=?", Long.class, early);
+            Long later = jdbc.queryForObject("SELECT outbox_sequence FROM " + schema + ".outbox_events WHERE id=?", Long.class, late);
+            assertNotNull(earlier);
+            assertNotNull(later);
+            assertTrue(earlier < later);
+            UUID next = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".outbox_events "
+                    + "(id,order_id,event_type,schema_version,payload,occurred_at,attempts,version) "
+                    + "VALUES (?,?,'delivery.shipped',1,'{}'::jsonb,now(),0,0)", next, orderId);
+            assertTrue(jdbc.queryForObject("SELECT outbox_sequence FROM " + schema + ".outbox_events WHERE id=?", Long.class, next) > later);
         } finally {
             latest.clean();
         }

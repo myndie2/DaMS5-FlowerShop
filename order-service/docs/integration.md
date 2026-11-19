@@ -43,15 +43,9 @@ aucun adaptateur HTTP de mutation n’est livré. Le contrat à convenir, les re
 et la coordination avec le webhook sont dans
 [stock-lifecycle.md](stock-lifecycle.md). CartService reste inchangé.
 
-## Événements métier — proposition version 1
+## Événements métier — contrat version 1
 
-Types proposés : `order.created`, `order.paid`, `order.cancelled`,
-`order.expired`, `order.stock_reserved`, `order.stock_review_required`,
-`payment.compensation_required`, `refund.succeeded`, `delivery.shipped`, `delivery.delivered`.
-Les topics exacts et les besoins de Notification/KPI/Customer doivent être
-convenus avec leurs responsables. Clé Kafka : orderId.
-
-Exemple d'enveloppe à assembler par le futur relais depuis OutboxEvent :
+OrderService conserve ses événements en outbox dans la transaction métier. Le relais les publie sur un topic Kafka configurable, avec `orderId` comme clé. Le nom du topic et les besoins précis de NotificationService et KPIService restent à convenir avec leurs responsables. Le relais est désactivé par défaut.
 
 ```json
 {
@@ -61,20 +55,16 @@ Exemple d'enveloppe à assembler par le futur relais depuis OutboxEvent :
   "orderId": "00000000-0000-4000-8000-000000000002",
   "occurredAt": "2026-11-17T12:00:00Z",
   "data": {
-    "paymentId": "00000000-0000-4000-8000-000000000003",
-    "amountCents": "3998",
-    "currency": "eur"
+    "orderId": "00000000-0000-4000-8000-000000000002",
+    "reason": "STOCK_CONFIRMED"
   }
 }
 ```
 
-Les valeurs du payload de ce socle sont des chaînes (`Map<String,String>`) ;
-le schéma définitif devra être versionné avant publication. Aucun numéro de
-carte, client_secret, jeton, adresse ou payload Stripe brut. Les consommateurs
-dédupliquent par eventId et tolèrent une livraison au moins une fois. Les
-notifications client pourront relire les informations autorisées depuis leur
-service propriétaire, selon les contrats convenus.
+Les champs d'enveloppe sont obligatoires et `data` contient uniquement des chaînes. Selon l'événement, les clés autorisées sont `orderId`, `cartId`, `cartVersion`, `paymentId`, `refundId`, `deliveryId`, `status` et `reason`. Les identifiants sont des UUID, les états et motifs sont contrôlés par liste autorisée. Une donnée inconnue met l'événement en attente de correction au lieu de la publier.
 
-Le relais, les retries/DLQ et les consommateurs restent à implémenter. Les
-structures inbox/outbox sont testées en base, sans promettre une livraison
-Kafka ou une confirmation Stripe déjà opérationnelle.
+Les événements actuellement produits couvrent `order.created`, `order.paid`, `order.cancelled`, `order.expired`, les états de stock, `payment.*`, `refund.*` et `delivery.*`. Les données disponibles varient selon le type ; elles ne contiennent ni adresse, ni données de carte, ni clé Stripe, ni jeton, ni corps brut. Les modifications de contrat demandent une nouvelle version et une coordination avec les consommateurs.
+
+Une publication peut être reçue plusieurs fois, notamment si le relais s'arrête après l'acquittement Kafka et avant la mise à jour PostgreSQL. Les consommateurs doivent dédupliquer durablement par `eventId`. Une livraison exactement unique n'est pas garantie. Les événements en attente pour une commande sont traités dans l'ordre de leur séquence locale ; un doublon retardé reste possible après expiration d'un bail. Les événements antérieurs à la migration sont classés par date et identifiant, sans garantie sur l'ordre initial lorsque leurs dates sont identiques.
+
+Les modalités d'activation, de supervision et de reprise sont détaillées dans [observability.md](observability.md). Aucun consommateur NotificationService ou KPIService n'est implémenté ici.

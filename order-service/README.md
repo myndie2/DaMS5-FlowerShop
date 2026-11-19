@@ -40,6 +40,10 @@ Le ticket #68 ajoute le suivi manuel d'une livraison par commande payée. Le pro
 consulte sa livraison et l'ADMIN la gère après activation de `ORDER_DELIVERY_ENABLED=true`.
 Voir le [guide de livraison](docs/delivery.md).
 
+Le ticket #69 ajoute un relais Kafka pour l'outbox et l'observabilité. Le topic est
+à convenir avec l'équipe et le relais reste désactivé par défaut. Voir le
+[guide de publication et de supervision](docs/observability.md).
+
 ## Prérequis et lancement
 
 - JDK 21, wrapper Gradle fourni (9.7.1).

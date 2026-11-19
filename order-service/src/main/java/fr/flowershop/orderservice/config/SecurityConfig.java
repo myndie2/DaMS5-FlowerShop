@@ -38,6 +38,7 @@ public class SecurityConfig {
             @Value("${flowershop.orders.payments-enabled:false}") boolean paymentsEnabled,
             @Value("${flowershop.orders.refunds-enabled:false}") boolean refundsEnabled,
             @Value("${flowershop.orders.delivery-enabled:false}") boolean deliveryEnabled,
+            @Value("${flowershop.orders.metrics-enabled:false}") boolean metricsEnabled,
             ObjectProvider<JwtDecoder> decoders) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         if (settings.creationEnabled() || consultationEnabled || paymentsEnabled || refundsEnabled || deliveryEnabled) {
@@ -55,6 +56,7 @@ public class SecurityConfig {
             http.csrf(csrf -> csrf.ignoringRequestMatchers("/orders", "/orders/**", "/admin/orders/**"))
                     .authorizeHttpRequests(auth -> {
                         auth.requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll();
+                        if (metricsEnabled) { auth.requestMatchers("/actuator/prometheus").permitAll(); }
                         if (settings.creationEnabled()) {
                             auth.requestMatchers(HttpMethod.POST, "/orders").hasAnyRole("USER", "ADMIN")
                                     .requestMatchers(HttpMethod.POST, "/orders/*/cancel").hasAnyRole("USER", "ADMIN");
@@ -84,9 +86,11 @@ public class SecurityConfig {
                     .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(decoder)
                             .jwtAuthenticationConverter(converter)));
         } else {
-            http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll()
-                    .anyRequest().denyAll());
+            http.authorizeHttpRequests(auth -> {
+                auth.requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll();
+                if (metricsEnabled) { auth.requestMatchers("/actuator/prometheus").permitAll(); }
+                auth.anyRequest().denyAll();
+            });
         }
         return http.build();
     }

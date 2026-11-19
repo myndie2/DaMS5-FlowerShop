@@ -28,11 +28,13 @@ public class StripeWebhookService {
     private final OrderLifecycleService lifecycle;
     private final OutboxEventRepository outbox;
     private final Clock clock;
+    private final io.micrometer.core.instrument.MeterRegistry metrics;
     private final org.springframework.beans.factory.ObjectProvider<StripeRefundEvents> refundEvents;
 
     public StripeWebhookService(JdbcTemplate db, PaymentRepository payments, OrderRepository orders,
                                 OrderLifecycleService lifecycle, OutboxEventRepository outbox, Clock clock,
-                                org.springframework.beans.factory.ObjectProvider<StripeRefundEvents> refundEvents) {
+                                org.springframework.beans.factory.ObjectProvider<StripeRefundEvents> refundEvents,
+                                io.micrometer.core.instrument.MeterRegistry metrics) {
         this.db = db;
         this.payments = payments;
         this.orders = orders;
@@ -40,6 +42,7 @@ public class StripeWebhookService {
         this.outbox = outbox;
         this.clock = clock;
         this.refundEvents = refundEvents;
+        this.metrics = metrics;
     }
 
     @Transactional
@@ -114,6 +117,12 @@ public class StripeWebhookService {
                             ? payment.getCreatedAt() : paidAt);
                 }
                 if (current != next) {
+                    org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                            new org.springframework.transaction.support.TransactionSynchronization() {
+                                @Override public void afterCommit() {
+                                    metrics.counter("orders.payment.transitions", "status", next.name()).increment();
+                                }
+                            });
                     outbox.save(new OutboxEvent(order.getId(), "payment." + next.name().toLowerCase(java.util.Locale.ROOT),
                             Map.of("paymentId", payment.getId().toString(), "status", next.name()), clock.instant()));
                 }

@@ -116,6 +116,7 @@ gitleaks:
     - if: *mr_changes
       changes: &order_checks_paths
         - 'order-service/**/*'
+        - 'log-client/**/*'
         - 'cart-service/**/*'
         - 'product-service/**/*'
         - 'promotion-service/**/*'

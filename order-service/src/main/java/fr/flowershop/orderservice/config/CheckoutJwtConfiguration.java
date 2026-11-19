@@ -8,7 +8,7 @@ import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jwt.*;
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnExpression("${flowershop.orders.creation-enabled:false} or ${flowershop.orders.consultation-enabled:false} or ${flowershop.orders.payments-enabled:false}")
+@ConditionalOnExpression("${flowershop.orders.creation-enabled:false} or ${flowershop.orders.consultation-enabled:false} or ${flowershop.orders.payments-enabled:false} or ${flowershop.orders.refunds-enabled:false} or ${flowershop.orders.delivery-enabled:false}")
 public class CheckoutJwtConfiguration {
     @Bean
     JwtDecoder checkoutJwtDecoder(@Value("${flowershop.security.issuer-uri}") String issuer,
