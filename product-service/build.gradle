@@ -81,11 +81,14 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	maxParallelForks = 1
 
 	// Les tests restent indépendants de Config Server.
 	systemProperty 'spring.profiles.active', 'test'
 	systemProperty 'spring.cloud.config.enabled', 'false'
 	systemProperty 'spring.cloud.bus.enabled', 'false'
+	systemProperty 'spring.datasource.hikari.maximum-pool-size', '2'
+	systemProperty 'spring.datasource.hikari.minimum-idle', '0'
 }
 
 // Nom stable pour le transfert du JAR entre les jobs CI.
