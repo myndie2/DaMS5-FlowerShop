@@ -22,6 +22,17 @@ import java.util.Map;
 @EnableMethodSecurity
 public class SecurityConfig {
     @Bean
+    @org.springframework.core.annotation.Order(1)
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flowershop.orders.webhook-enabled", havingValue = "true")
+    SecurityFilterChain stripeWebhookChain(HttpSecurity http) throws Exception {
+        var route = org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/webhooks/stripe");
+        return http.securityMatcher(route).csrf(csrf -> csrf.ignoringRequestMatchers(route))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll()).build();
+    }
+
+    @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, CheckoutProperties settings,
             @Value("${flowershop.orders.consultation-enabled:false}") boolean consultationEnabled,
             @Value("${flowershop.orders.payments-enabled:false}") boolean paymentsEnabled,

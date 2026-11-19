@@ -77,14 +77,13 @@ pas une commande impayée. Ni Refund ni Delivery ne manipulent le stock.
 
 `Order.confirmPayment` exige un Payment réussi lié à la même commande avec le
 même montant/devise. `Payment.applyVerifiedStatus` représente une opération
-interne réservée au futur adaptateur Stripe vérifié ; aucun contrôleur ne permet
-au client d'appeler ces méthodes. Le socle ne vérifie pas encore de signature.
+interne réservée au traitement vérifié de Stripe.
 
 Un succès tardif sur commande annulée/expirée ne la réactive pas. #63 conserve
 une résolution `COMPENSATION_REQUIRED` et un événement d’outbox ; le remboursement
 effectif dépend du futur ticket Stripe/Refund. Une confirmation à temps ne passe
-la commande à `PAID` qu’après confirmation du stock. Le futur webhook doit fournir
-une preuve temporelle vérifiée et utiliser l’entrée interne décrite dans
+la commande à `PAID` qu’après confirmation du stock. Le webhook fournit
+une preuve temporelle vérifiée et utilise l’entrée interne décrite dans
 [stock-lifecycle.md](stock-lifecycle.md), jamais un timestamp client.
 
 ## Transactions et concurrence
@@ -99,7 +98,7 @@ une preuve temporelle vérifiée et utiliser l’entrée interne décrite dans
   Une FK composite empêche un refund de pointer le paiement d'une autre commande.
 - L'inbox se déduplique par **insertion** SQL ou `EntityManager.persist` avec
   contrainte unique, pas par `existsById` suivi de `save` (course possible et merge).
-- À réaliser dans le ticket webhook : transaction locale unique pour événement
+- Le webhook utilise une transaction locale unique pour événement
   Stripe traité + Payment + Order + outbox. Aucun aller-retour Kafka entre les
   modules internes paiement/commande n'est nécessaire.
 - Le futur relais Kafka ne marque publié qu'après acquittement. Un crash entre
