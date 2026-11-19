@@ -3,6 +3,7 @@ package fr.flowershop.orderservice.models;
 import fr.flowershop.orderservice.repositories.*;
 import fr.flowershop.orderservice.support.PostgresIntegrationTest;
 import jakarta.persistence.EntityManager;
+import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,7 @@ class FoundationIntegrationTest extends PostgresIntegrationTest {
     @Autowired private EntityManager entityManager;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private Flyway flyway;
+    @Autowired private DataSource dataSource;
     @Autowired private PlatformTransactionManager transactionManager;
     @Value("${local.server.port}") private int port;
     @Value("${local.management.port}") private int managementPort;
@@ -62,7 +64,7 @@ class FoundationIntegrationTest extends PostgresIntegrationTest {
         assertEquals("Montpellier", loaded.getAddress().getCity());
         assertEquals(PaymentStatus.SUCCEEDED, payments.findById(payment.getId()).orElseThrow().getStatus());
         assertEquals(100, refunds.findById(refund.getId()).orElseThrow().getAmountCents());
-        assertEquals(DeliveryStatus.PREPARING, deliveries.findById(delivery.getId()).orElseThrow().getStatus());
+        assertEquals(DeliveryStatus.TO_PREPARE, deliveries.findById(delivery.getId()).orElseThrow().getStatus());
         assertEquals(event.getEventType(), stripeEvents.findById(event.getEventId()).orElseThrow().getEventType());
         assertEquals(message.getPayload(), outbox.findById(message.getId()).orElseThrow().getPayload());
     }
@@ -72,7 +74,32 @@ class FoundationIntegrationTest extends PostgresIntegrationTest {
         Order order = orders.saveAndFlush(OrderModelTest.order());
         assertEquals(0, flyway.migrate().migrationsExecuted);
         assertTrue(orders.existsById(order.getId()));
-        assertEquals(5, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class));
+        assertEquals(8, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class));
+    }
+
+    @Test
+    void migrationAddsStoreAddressToExistingPickupOrders() {
+        String schema = "pickup_" + UUID.randomUUID().toString().replace("-", "");
+        Flyway v7 = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
+                .locations("classpath:db/migration").target("7").cleanDisabled(false).load();
+        Flyway latest = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
+                .locations("classpath:db/migration").cleanDisabled(false).load();
+        try {
+            v7.migrate();
+            UUID orderId = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".orders "
+                    + "(id,customer_subject,cart_id,cart_version,idempotency_key,currency,items_total_cents,shipping_cents,"
+                    + "total_cents,status,created_at,expires_at,version,delivery_mode) "
+                    + "VALUES (?,?,?,0,?,'eur',100,0,100,'PENDING_PAYMENT',now(),now()+interval '1 hour',0,'STORE_PICKUP')",
+                    orderId, "alice", UUID.randomUUID(), "pickup-migration");
+            assertEquals(1, latest.migrate().migrationsExecuted);
+            assertEquals("Polytech Montpellier", jdbc.queryForObject(
+                    "SELECT recipient FROM " + schema + ".orders WHERE id=?", String.class, orderId));
+            assertEquals("34095", jdbc.queryForObject(
+                    "SELECT postal_code FROM " + schema + ".orders WHERE id=?", String.class, orderId));
+        } finally {
+            latest.clean();
+        }
     }
 
     @Test

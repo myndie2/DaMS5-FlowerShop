@@ -40,7 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {"flowershop.orders.creation-enabled=true", "flowershop.orders.shipping-cents=500",
         "flowershop.orders.stock.enabled=true", "flowershop.orders.stock.scheduler-enabled=false",
         "flowershop.orders.stock.max-attempts=2", "flowershop.orders.stock.retry-delay=1s",
-        "flowershop.orders.stock.lease-duration=5s"})
+        "flowershop.orders.stock.lease-duration=5s", "flowershop.orders.delivery-enabled=true",
+        "spring.datasource.hikari.maximum-pool-size=2"})
 @AutoConfigureMockMvc
 class OrderLifecycleIntegrationTest extends PostgresIntegrationTest {
     @Autowired private OrderCreationService creation;
@@ -337,6 +338,7 @@ class OrderLifecycleIntegrationTest extends PostgresIntegrationTest {
         assertEquals(OrderStatus.PAID, creation.get(order.id(), "alice").status());
         lifecycle.recordVerifiedPayment(payment.getId(), START);
         assertEquals(1, events("order.paid"));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM deliveries WHERE order_id=?", Integer.class, order.id()));
         assertEquals(0, events("payment.compensation_required"));
         assertThrows(CheckoutException.class, () -> lifecycle.cancel(order.id(), "alice", order.version()));
     }

@@ -158,6 +158,7 @@ class OrderModelTest {
         order.confirmPayment(paidPayment(order));
         Delivery delivery = new Delivery(order, NOW);
         assertThrows(IllegalStateException.class, () -> delivery.transitionTo(DeliveryStatus.DELIVERED, NOW));
+        delivery.transitionTo(DeliveryStatus.PREPARING, NOW.plusSeconds(5));
         delivery.transitionTo(DeliveryStatus.SHIPPED, NOW.plusSeconds(10));
         assertThrows(IllegalStateException.class, () -> delivery.transitionTo(DeliveryStatus.DELIVERED, NOW));
         delivery.transitionTo(DeliveryStatus.DELIVERED, NOW.plusSeconds(20));

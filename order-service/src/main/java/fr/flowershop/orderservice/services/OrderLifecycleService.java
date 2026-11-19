@@ -33,10 +33,12 @@ public class OrderLifecycleService {
     private final StockLifecycleProperties settings;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final DeliveryService delivery;
 
     public OrderLifecycleService(OrderRepository orders, PaymentRepository payments, StockWorkflowRepository workflows,
             PaymentResolutionRepository resolutions, OutboxEventRepository outbox, StockReservationPort stock,
-            StockLifecycleProperties settings, Clock clock, PlatformTransactionManager manager) {
+            StockLifecycleProperties settings, Clock clock, PlatformTransactionManager manager, DeliveryService delivery) {
+        this.delivery = delivery;
         this.orders = orders;
         this.payments = payments;
         this.workflows = workflows;
@@ -247,6 +249,7 @@ public class OrderLifecycleService {
                 order.confirmPayment(payments.findById(outcome.getPaymentId()).orElseThrow());
                 outcome.complete();
                 workflow.done();
+                delivery.onPaid(order);
                 outbox.save(new OutboxEvent(order.getId(), "order.paid", Map.of(
                         "orderId", order.getId().toString(), "reason", "STOCK_CONFIRMED",
                         "cartId", order.getCartId().toString(), "cartVersion", Long.toString(order.getCartVersion())), now()));

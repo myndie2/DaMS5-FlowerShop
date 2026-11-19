@@ -37,9 +37,10 @@ public class SecurityConfig {
             @Value("${flowershop.orders.consultation-enabled:false}") boolean consultationEnabled,
             @Value("${flowershop.orders.payments-enabled:false}") boolean paymentsEnabled,
             @Value("${flowershop.orders.refunds-enabled:false}") boolean refundsEnabled,
+            @Value("${flowershop.orders.delivery-enabled:false}") boolean deliveryEnabled,
             ObjectProvider<JwtDecoder> decoders) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        if (settings.creationEnabled() || consultationEnabled || paymentsEnabled || refundsEnabled) {
+        if (settings.creationEnabled() || consultationEnabled || paymentsEnabled || refundsEnabled || deliveryEnabled) {
             JwtDecoder decoder = decoders.getObject();
             JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
             converter.setJwtGrantedAuthoritiesConverter(jwt -> {
@@ -60,6 +61,11 @@ public class SecurityConfig {
                         }
                         if (paymentsEnabled) {
                             auth.requestMatchers(HttpMethod.POST, "/orders/*/payments").hasAnyRole("USER", "ADMIN");
+                        }
+                        if (deliveryEnabled) {
+                            auth.requestMatchers(HttpMethod.GET, "/orders/*/delivery", "/orders/*/delivery/history")
+                                    .hasAnyRole("USER", "ADMIN")
+                                    .requestMatchers("/admin/orders/*/delivery", "/admin/orders/*/delivery/**").hasRole("ADMIN");
                         }
                         if (refundsEnabled) {
                             auth.requestMatchers(HttpMethod.POST, "/orders/*/refunds")

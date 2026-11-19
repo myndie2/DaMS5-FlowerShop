@@ -36,6 +36,10 @@ Le ticket #67 ajoute les demandes de remboursement du propriétaire et leur déc
 L'activation explicite nécessite `ORDER_REFUNDS_ENABLED=true`, le JWT et une clé Stripe de test
 `STRIPE_SECRET_KEY`. Voir la [recette et les reprises](docs/refunds.md).
 
+Le ticket #68 ajoute le suivi manuel d'une livraison par commande payée. Le propriétaire
+consulte sa livraison et l'ADMIN la gère après activation de `ORDER_DELIVERY_ENABLED=true`.
+Voir le [guide de livraison](docs/delivery.md).
+
 ## Prérequis et lancement
 
 - JDK 21, wrapper Gradle fourni (9.7.1).
