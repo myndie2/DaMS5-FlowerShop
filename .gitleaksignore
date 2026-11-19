@@ -7,3 +7,6 @@ f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:11
 f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:94
 f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:116
 f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:116
+
+# Secret de test fictif du webhook Stripe.
+109017def587ff60c3f921e86cd67995221b7ae2:order-service/src/test/java/fr/flowershop/orderservice/services/StripeWebhookIntegrationTest.java:generic-api-key:24
