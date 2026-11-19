@@ -32,6 +32,10 @@ sans identifiant distant après 23 heures demande un rapprochement manuel. Un in
 chez Stripe ferme la tentative locale lors de sa relecture ; une nouvelle clé est alors requise.
 Le webhook Stripe de test confirme le paiement et déclenche la confirmation du stock. Voir la [recette locale et la procédure de reprise](docs/stripe-webhook.md).
 
+Le ticket #67 ajoute les demandes de remboursement du propriétaire et leur décision par un ADMIN.
+L'activation explicite nécessite `ORDER_REFUNDS_ENABLED=true`, le JWT et une clé Stripe de test
+`STRIPE_SECRET_KEY`. Voir la [recette et les reprises](docs/refunds.md).
+
 ## Prérequis et lancement
 
 - JDK 21, wrapper Gradle fourni (9.7.1).

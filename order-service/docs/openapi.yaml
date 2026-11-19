@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: FlowerShop OrderService — commandes et contrats futurs
-  version: 0.6.0
+  version: 0.7.0
   description: >-
     POST /orders et GET /orders/{orderId} sont implémentés dans #62, l'annulation
     POST /orders/{orderId}/cancel est ajoutée dans #63, après
@@ -220,8 +220,8 @@ paths:
       - $ref: '#/components/parameters/OrderId'
     post:
       operationId: requestRefund
-      x-implementation: planned
-      summary: Demander un remboursement — personnel autorisé uniquement
+      x-implementation: ticket-67-opt-in
+      summary: Demander un remboursement pour sa commande
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -243,12 +243,77 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [refundId, status]
-                properties:
-                  refundId: {type: string, format: uuid}
-                  status: {$ref: '#/components/schemas/RefundStatus'}
+                $ref: '#/components/schemas/RefundRequestView'
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    get:
+      operationId: listOwnRefundRequests
+      summary: Consulter les demandes de sa commande
+      responses:
+        '200':
+          description: Demandes de remboursement
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RefundRequestView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/orders/{orderId}/refunds:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: listAdminRefundRequests
+      summary: Consulter les demandes de la commande — ADMIN
+      responses:
+        '200':
+          description: Demandes de remboursement
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RefundRequestView'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/orders/{orderId}/refunds/{refundId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+      - name: refundId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: approveRefund
+      summary: Accepter la demande et lancer son traitement Stripe de test — ADMIN
+      responses:
+        '202':
+          description: Décision enregistrée et résultat Stripe connu à cet instant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RefundRequestView'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/orders/{orderId}/refunds/{refundId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+      - name: refundId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: rejectRefund
+      summary: Refuser la demande — ADMIN
+      responses:
+        '200':
+          description: Décision enregistrée
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RefundRequestView'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -355,6 +420,17 @@ components:
         refuser en 409 une réutilisation avec un contenu différent.
       schema: {type: string, minLength: 1, maxLength: 100, pattern: '^[A-Za-z0-9._:-]+$'}
   schemas:
+    RefundRequestView:
+      type: object
+      required: [id, orderId, paymentId, amountCents, reason, reviewStatus, status]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        paymentId: {type: string, format: uuid}
+        amountCents: {type: integer, format: int64}
+        reason: {type: string}
+        reviewStatus: {type: string, enum: [REQUESTED, APPROVED, REJECTED, LEGACY]}
+        status: {$ref: '#/components/schemas/RefundStatus'}
     OrderStatus:
       type: string
       enum: [PENDING_STOCK, PENDING_PAYMENT, PAID, CANCELLED, EXPIRED]

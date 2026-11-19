@@ -28,15 +28,18 @@ public class StripeWebhookService {
     private final OrderLifecycleService lifecycle;
     private final OutboxEventRepository outbox;
     private final Clock clock;
+    private final org.springframework.beans.factory.ObjectProvider<StripeRefundEvents> refundEvents;
 
     public StripeWebhookService(JdbcTemplate db, PaymentRepository payments, OrderRepository orders,
-                                OrderLifecycleService lifecycle, OutboxEventRepository outbox, Clock clock) {
+                                OrderLifecycleService lifecycle, OutboxEventRepository outbox, Clock clock,
+                                org.springframework.beans.factory.ObjectProvider<StripeRefundEvents> refundEvents) {
         this.db = db;
         this.payments = payments;
         this.orders = orders;
         this.lifecycle = lifecycle;
         this.outbox = outbox;
         this.clock = clock;
+        this.refundEvents = refundEvents;
     }
 
     @Transactional
@@ -46,6 +49,11 @@ public class StripeWebhookService {
         String type = event.path("type").asText("");
         if (!id.matches("evt_[A-Za-z0-9_-]{1,251}") || type.isBlank() || !"event".equals(event.path("object").asText(""))) {
             throw invalid();
+        }
+        if (type.equals("refund.created") || type.equals("refund.updated") || type.equals("refund.failed")) {
+            StripeRefundEvents handler = refundEvents.getIfAvailable();
+            if (handler != null) { handler.process(event); }
+            return;
         }
         Transition transition = TYPES.get(type);
         if (transition == null) { return; }

@@ -36,9 +36,10 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, CheckoutProperties settings,
             @Value("${flowershop.orders.consultation-enabled:false}") boolean consultationEnabled,
             @Value("${flowershop.orders.payments-enabled:false}") boolean paymentsEnabled,
+            @Value("${flowershop.orders.refunds-enabled:false}") boolean refundsEnabled,
             ObjectProvider<JwtDecoder> decoders) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        if (settings.creationEnabled() || consultationEnabled || paymentsEnabled) {
+        if (settings.creationEnabled() || consultationEnabled || paymentsEnabled || refundsEnabled) {
             JwtDecoder decoder = decoders.getObject();
             JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
             converter.setJwtGrantedAuthoritiesConverter(jwt -> {
@@ -50,7 +51,7 @@ public class SecurityConfig {
                         .map(role -> (org.springframework.security.core.GrantedAuthority)
                                 new SimpleGrantedAuthority("ROLE_" + role)).toList();
             });
-            http.csrf(csrf -> csrf.ignoringRequestMatchers("/orders", "/orders/**"))
+            http.csrf(csrf -> csrf.ignoringRequestMatchers("/orders", "/orders/**", "/admin/orders/**"))
                     .authorizeHttpRequests(auth -> {
                         auth.requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll();
                         if (settings.creationEnabled()) {
@@ -59,6 +60,14 @@ public class SecurityConfig {
                         }
                         if (paymentsEnabled) {
                             auth.requestMatchers(HttpMethod.POST, "/orders/*/payments").hasAnyRole("USER", "ADMIN");
+                        }
+                        if (refundsEnabled) {
+                            auth.requestMatchers(HttpMethod.POST, "/orders/*/refunds")
+                                    .hasAnyRole("USER", "ADMIN")
+                                    .requestMatchers(HttpMethod.GET, "/orders/*/refunds")
+                                    .hasAnyRole("USER", "ADMIN")
+                                    .requestMatchers("/admin/orders/*/refunds", "/admin/orders/*/refunds/**")
+                                    .hasRole("ADMIN");
                         }
                         if (consultationEnabled) {
                             auth.requestMatchers(HttpMethod.GET, "/admin/orders", "/admin/orders/*").hasRole("ADMIN")
