@@ -298,7 +298,7 @@ validate_order_service:
     when: always
     paths:
       - order-service/build/reports/checkstyle/
-    expire_in: 7 days
+    expire_in: 1 hour
 
 test_order_service:
   rules: *order_checks
@@ -325,7 +325,7 @@ test_order_service:
     paths:
       - order-service/build/reports/tests/test/
       - order-service/build/libs/app.jar
-    expire_in: 2 days
+    expire_in: 1 hour
 
 validate_log_service:
   rules: *log_checks
@@ -342,7 +342,7 @@ validate_log_service:
     when: always
     paths:
       - log-service/build/reports/checkstyle/
-    expire_in: 7 days
+    expire_in: 1 hour
 
 test_log_service:
   rules: *log_checks
@@ -369,7 +369,7 @@ test_log_service:
     paths:
       - log-service/build/reports/tests/test/
       - log-service/build/libs/app.jar
-    expire_in: 2 days
+    expire_in: 1 hour
 
 deploy_log_service:
   stage: deploy
@@ -443,7 +443,7 @@ validate_product_service:
     when: always
     paths:
       - product-service/build/reports/checkstyle/
-    expire_in: 7 days
+    expire_in: 1 hour
 
 test_product_service:
   rules: *product_checks
@@ -470,7 +470,7 @@ test_product_service:
     paths:
       - product-service/build/reports/tests/test/
       - product-service/build/libs/app.jar
-    expire_in: 2 days
+    expire_in: 1 hour
 
 validate_api_gateway:
   rules: *gateway_checks
@@ -487,7 +487,7 @@ validate_api_gateway:
     when: always
     paths:
       - api-gateway/build/reports/checkstyle/
-    expire_in: 7 days
+    expire_in: 1 hour
 
 test_api_gateway:
   rules: *gateway_checks
@@ -511,7 +511,7 @@ test_api_gateway:
       junit: api-gateway/build/test-results/test/TEST-*.xml
     paths:
       - api-gateway/build/reports/tests/test/
-    expire_in: 7 days
+    expire_in: 1 hour
 
 build_api_gateway:
   rules: *gateway_checks
@@ -527,7 +527,7 @@ build_api_gateway:
   artifacts:
     paths:
       - api-gateway/build/libs/app.jar
-    expire_in: 2 days
+    expire_in: 1 hour
 
 test_config_server:
   rules: *config_checks
@@ -547,7 +547,7 @@ test_config_server:
     paths:
       - config-server/build/reports/tests/test/
       - config-server/build/libs/app.jar
-    expire_in: 2 days
+    expire_in: 1 hour
 
 deploy_kafka:
   stage: deploy
@@ -691,7 +691,7 @@ validate_promotion_service:
     when: always
     paths:
       - promotion-service/build/reports/checkstyle/
-    expire_in: 7 days
+    expire_in: 1 hour
 
 test_promotion_service:
   rules: *promotion_checks
@@ -718,7 +718,7 @@ test_promotion_service:
     paths:
       - promotion-service/build/reports/tests/test/
       - promotion-service/build/libs/app.jar
-    expire_in: 7 days
+    expire_in: 1 hour
 
 validate_cart_service:
   rules: *cart_checks
@@ -735,7 +735,7 @@ validate_cart_service:
     when: always
     paths:
       - cart-service/build/reports/checkstyle/
-    expire_in: 7 days
+    expire_in: 1 hour
 
 test_cart_service:
   rules: *cart_checks
@@ -762,7 +762,7 @@ test_cart_service:
     paths:
       - cart-service/build/reports/tests/test/
       - cart-service/build/libs/app.jar
-    expire_in: 7 days
+    expire_in: 1 hour
 
 .image_local:
   stage: scan
@@ -784,7 +784,7 @@ test_cart_service:
     paths:
       - ci-reports/$IMAGE_SERVICE/
       - $IMAGE_DIGEST_FILE
-    expire_in: 7 days
+    expire_in: 1 hour
 
 validate_image_workflow:
   rules: *image_workflow_checks
@@ -1028,7 +1028,7 @@ validate_user_service:
     when: always
     paths:
       - user-service/build/reports/checkstyle/
-    expire_in: 7 days
+    expire_in: 1 hour
 
 test_user_service:
   rules: *user_checks
@@ -1060,7 +1060,7 @@ test_user_service:
     paths:
       - user-service/build/reports/tests/test/
       - user-service/build/libs/user-service.jar
-    expire_in: 2 days
+    expire_in: 1 hour
 
 image_user_service:
   rules: *user_checks
@@ -1130,7 +1130,7 @@ test_frontend:
     - npm run test:ci
   artifacts:
     when: always
-    expire_in: 3 days
+    expire_in: 1 hour
     reports:
       junit: frontend/reports/junit.xml
 
@@ -1142,7 +1142,7 @@ build_frontend:
     - npm run build:mobile:web
     - npm run build:mobile:android
   artifacts:
-    expire_in: 3 days
+    expire_in: 1 hour
     paths:
       - frontend/apps/backoffice/dist/
       - frontend/apps/mobile/dist/
@@ -1195,6 +1195,6 @@ build_storefront:
     - mkdir -p ../hello/dist
     - cp -R apps/storefront/dist/. ../hello/dist/
   artifacts:
-    expire_in: 2 days
+    expire_in: 1 hour
     paths:
       - hello/dist/
