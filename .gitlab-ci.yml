@@ -18,6 +18,67 @@ workflow:
       when: never
     - if: '$CI_COMMIT_BRANCH'
 
+gitleaks:
+  stage: validate
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.30.1
+    entrypoint: [""]
+  dependencies: []
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+  script:
+    - |
+      set -eu
+
+      TEST_DIR="$(mktemp -d)"
+      trap 'rm -rf "$TEST_DIR"' EXIT
+
+      TOKEN_BODY="$(head -c 27 /dev/urandom | base64 | tr '+/' 'AZ' | tr -d '\n')"
+
+      printf 'github_token = "ghp_%s"\n' "$TOKEN_BODY" \
+        > "$TEST_DIR/synthetic-secret.txt"
+
+      unset TOKEN_BODY
+
+      TEST_STATUS=0
+      gitleaks dir "$TEST_DIR" \
+        --no-banner \
+        --redact=100 \
+        --exit-code=42 \
+        --report-format=json \
+        --report-path="$TEST_DIR/report.json" \
+        || TEST_STATUS=$?
+
+      if [ "$TEST_STATUS" -ne 42 ]; then
+        echo "Échec du contrôle : la détection synthétique n'a pas fonctionné."
+        exit 1
+      fi
+
+      if ! grep -Eq '"RuleID"[[:space:]]*:[[:space:]]*"github-pat"' \
+          "$TEST_DIR/report.json"; then
+        echo "Échec du contrôle : la règle attendue n'a pas détecté le faux token."
+        exit 1
+      fi
+
+      echo "Contrôle synthétique réussi."
+
+    - |
+      gitleaks git . \
+        --log-opts="HEAD" \
+        --gitleaks-ignore-path=.gitleaksignore \
+        --redact=100 \
+        --verbose \
+        --report-format=json \
+        --report-path=gitleaks-report.json
+  artifacts:
+    when: always
+    paths:
+      - gitleaks-report.json
+    expire_in: 1 day
+
 # Full verification runs on shared branches. Other pipelines select jobs by changes.
 .ci_checks:
   rules:
