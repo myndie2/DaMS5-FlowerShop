@@ -85,7 +85,7 @@ public class VariantPriceService {
         return toResult(price, context);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('SCOPE_product-service:read')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VariantPriceResult findResultByVariantId(UUID variantId) {
         PriceContext context = requirePriceContext(variantId);
@@ -131,7 +131,7 @@ public class VariantPriceService {
         return toResult(price, context);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('SCOPE_product-service:read')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<VariantPriceResult> findAllByProductId(UUID productId) {
         Product product = requireProduct(productId);

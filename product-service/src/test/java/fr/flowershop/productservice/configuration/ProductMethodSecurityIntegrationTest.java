@@ -16,6 +16,12 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
+import fr.flowershop.productservice.exceptions.ProductNotFoundException;
+import fr.flowershop.productservice.exceptions.VariantNotFoundException;
+import fr.flowershop.productservice.exceptions.VariantPriceProductNotFoundException;
+import fr.flowershop.productservice.exceptions.VariantPriceVariantNotFoundException;
+import fr.flowershop.productservice.services.VariantPriceService;
+import fr.flowershop.productservice.services.VariantStockService;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -42,6 +48,12 @@ class ProductMethodSecurityIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private VatService vatService;
+
+    @Autowired
+    private VariantPriceService variantPriceService;
+
+    @Autowired
+    private VariantStockService variantStockService;
 
     @Test
     @WithAnonymousUser
@@ -118,6 +130,78 @@ class ProductMethodSecurityIntegrationTest extends PostgresIntegrationTest {
 
         assertTrue(vatService.findById(created.getVatId()).isPresent());
         assertEquals(0, new BigDecimal("5.50").compareTo(created.getRate()));
+    }
+
+    @Test
+    @WithMockUser(authorities = "SCOPE_product-service:read")
+    void allowsTechnicalScopeOnPriceAndStockReads() {
+        assertPriceAndStockReadsReachBusinessLogic();
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void preservesAdminAccessToPriceAndStockReads() {
+        assertPriceAndStockReadsReachBusinessLogic();
+    }
+
+    @Test
+    @WithMockUser(authorities = "SCOPE_product-service:read")
+    void refusesPriceAndStockWritesWithReadScopeOnly() {
+        UUID variantId = UUID.randomUUID();
+        BigDecimal amount = new BigDecimal("12.50");
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantPriceService.initialize(variantId, amount));
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantPriceService.update(variantId, amount, 0L));
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantStockService.initialize(variantId, 10));
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantStockService.update(variantId, 10, 0L));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void refusesPriceAndStockReadsWithoutRequiredAuthority() {
+        UUID unknownId = UUID.randomUUID();
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantPriceService.findResultByVariantId(unknownId));
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantPriceService.findAllByProductId(unknownId));
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantStockService.findByVariantId(unknownId));
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantStockService.findResultByVariantId(unknownId));
+
+        assertThrows(AccessDeniedException.class,
+                () -> variantStockService.findAllByProductId(unknownId));
+    }
+
+    private void assertPriceAndStockReadsReachBusinessLogic() {
+        UUID unknownId = UUID.randomUUID();
+
+        // Un identifiant absent provoque une erreur métier :
+        assertThrows(VariantPriceVariantNotFoundException.class,
+                () -> variantPriceService.findResultByVariantId(unknownId));
+
+        assertThrows(VariantPriceProductNotFoundException.class,
+                () -> variantPriceService.findAllByProductId(unknownId));
+
+        assertThrows(VariantNotFoundException.class,
+                () -> variantStockService.findByVariantId(unknownId));
+
+        assertThrows(VariantNotFoundException.class,
+                () -> variantStockService.findResultByVariantId(unknownId));
+
+        assertThrows(ProductNotFoundException.class,
+                () -> variantStockService.findAllByProductId(unknownId));
     }
 
     private VatRequest validVat() {
