@@ -14,7 +14,23 @@ ProductService reste à réaliser : voir [le cycle de vie et ses limites](docs/s
 Le ticket #64 ajoute les listes paginées, les détails enrichis et la consultation
 ADMIN. La lecture peut être activée indépendamment de la création :
 voir [consultation et recette Keycloak](docs/consultation.md).
-Les appels Stripe, remboursements effectifs et livraisons restent non implémentés.
+#65 ajoute la préparation d’un PaymentIntent en environnement Stripe de test.
+Pour la recette, définir `ORDER_PAYMENTS_ENABLED=true`, les paramètres JWT de consultation
+et `STRIPE_SECRET_KEY` dans l’environnement local du backend. Le serveur accepte les clés
+de test et la fonctionnalité est désactivée par défaut.
+
+Envoyer `POST /orders/{id}/payments` avec le JWT du propriétaire et un en-tête
+`Idempotency-Key` propre à la tentative, sans corps. Le montant en centimes et la devise
+proviennent de la commande. Une commande non expirée en PENDING_PAYMENT doit disposer
+d’une réservation RESERVED/DONE. Le raccordement réel du stock dépend de #63.
+
+La réponse privée contient paymentId et clientSecret pour le SDK mobile. La tentative locale
+est enregistrée avant l’appel Stripe. Après une réponse perdue, renvoyer la même clé.
+OrderService reprend la tentative avec son UUID comme clé d’idempotence distante, puis
+relit l’intent et revérifie la commande avant de transmettre le secret. Une tentative
+sans identifiant distant après 23 heures demande un rapprochement manuel. Un intent annulé
+chez Stripe ferme la tentative locale lors de sa relecture ; une nouvelle clé est alors requise.
+Le webhook qui confirme le paiement de la commande relève du ticket suivant.
 
 ## Prérequis et lancement
 

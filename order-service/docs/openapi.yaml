@@ -1,12 +1,12 @@
 openapi: 3.0.3
 info:
   title: FlowerShop OrderService — commandes et contrats futurs
-  version: 0.4.0
+  version: 0.5.0
   description: >-
     POST /orders et GET /orders/{orderId} sont implémentés dans #62, l'annulation
     POST /orders/{orderId}/cancel est ajoutée dans #63, après
     activation explicite et configuration JWT. #64 ajoute les listes paginées et
-    les détails enrichis, propriétaires ou ADMIN sur /admin/orders. Les autres opérations sont
+    les détails enrichis, propriétaires ou ADMIN sur /admin/orders. #65 prépare un PaymentIntent Stripe en mode test. Les autres opérations sont
     planifiées, non implémentées et refusées.
     Les chemins sont internes ; le préfixe Gateway reste à valider avec l'équipe.
     EUR uniquement. Montants en centimes TTC. Identité issue du JWT, jamais du corps.
@@ -154,9 +154,12 @@ paths:
       - $ref: '#/components/parameters/OrderId'
     post:
       operationId: preparePayment
-      x-implementation: planned
+      x-implementation: ticket-65-opt-in
       summary: Préparer ou reprendre un paiement du propriétaire
-      description: Montant lu depuis la commande ; aucune donnée carte reçue ici.
+      description: >-
+        JWT propriétaire et réservation confirmée requis. Corps absent. La clé identifie la tentative
+        sur cette commande. Réutiliser la même clé pour reprendre le paiement.
+        Une nouvelle clé est admise après annulation définitive de la tentative Stripe.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
@@ -173,6 +176,7 @@ paths:
                 properties:
                   paymentId: {type: string, format: uuid}
                   clientSecret: {type: string, writeOnly: false}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}

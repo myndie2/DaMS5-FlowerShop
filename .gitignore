@@ -14,6 +14,8 @@ node_modules/
 # Sorties de compilation generees par l IDE
 /api-gateway/bin/
 /product-service/bin/
+/order-service/bin/
+/promotion-service/bin/
 
 /user-service/bin/
 
