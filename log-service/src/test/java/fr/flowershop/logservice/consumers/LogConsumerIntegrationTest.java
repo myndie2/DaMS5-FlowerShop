@@ -9,6 +9,9 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.junit.jupiter.api.BeforeEach;
+import org.apache.kafka.common.TopicPartition;
+import org.springframework.kafka.test.utils.ContainerTestUtils;
 
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -58,6 +61,18 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     MeterRegistry registry;
+
+    @BeforeEach
+    void waitForConsumerAssignment() {
+        assertFalse(
+                listenerRegistry.getListenerContainers().isEmpty(),
+                "The Kafka listener must be registered"
+        );
+
+        listenerRegistry.getListenerContainers().forEach(container ->
+                ContainerTestUtils.waitForAssignment(container, 1)
+        );
+    }
 
     @Test
     void savesValidKafkaLogInPostgres() throws Exception {
@@ -173,7 +188,9 @@ class LogConsumerIntegrationTest extends PostgresIntegrationTest {
                 new StringDeserializer(),
                 new StringDeserializer()
         )) {
-            consumer.subscribe(List.of("logs-test-dlt"));
+            TopicPartition partition = new TopicPartition("logs-test-dlt", 0);
+            consumer.assign(List.of(partition));
+            consumer.seekToBeginning(List.of(partition));
 
             // Publie le log invalide dans le topic habituel.
             kafkaTemplate.send("logs-test", id.toString(), json).get(10, TimeUnit.SECONDS);

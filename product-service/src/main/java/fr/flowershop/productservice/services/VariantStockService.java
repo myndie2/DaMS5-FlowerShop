@@ -76,7 +76,7 @@ public class VariantStockService {
         return toResult(stock, context);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('SCOPE_product-service:read')")
     @Transactional(readOnly = true)
     public VariantStock findByVariantId(UUID variantId) {
         requireVariantContext(variantId);
@@ -85,7 +85,7 @@ public class VariantStockService {
                 .orElseThrow(() -> new VariantStockNotInitializedException(variantId));
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('SCOPE_product-service:read')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VariantStockResult findResultByVariantId(UUID variantId) {
         VariantContext context = requireVariantContext(variantId);
@@ -131,7 +131,7 @@ public class VariantStockService {
         return toResult(stock, context);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('SCOPE_product-service:read')")
     @Transactional(readOnly = true)
     public List<VariantStockState> findAllByProductId(UUID productId) {
         Product product = requireProduct(productId);
