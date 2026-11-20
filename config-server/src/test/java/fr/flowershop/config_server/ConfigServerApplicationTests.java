@@ -22,7 +22,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 		"spring.cloud.config.server.native.search-locations=classpath:/config-fixtures/",
 		"spring.security.user.name=config-test",
 		"spring.security.user.password=test-only-password",
-		"encrypt.key=test-only-encryption-key"
+		"encrypt.key=test-only-encryption-key",
+		"flowershop.monitoring.enabled=true",
+		"flowershop.monitoring.username=monitoring-test",
+		"flowershop.monitoring.password=monitoring-test-password",
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("native")
@@ -105,5 +108,63 @@ class ConfigServerApplicationTests {
 						.content(encrypted))
 				.andExpect(status().isOk())
 				.andExpect(content().string(plaintext));
+	}
+
+	@Test
+	void rejectsMetricsWithoutAuthentication() throws Exception {
+		mockMvc.perform(get("/actuator/prometheus"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void allowsMetricsWithMonitoringCredentials() throws Exception {
+		mockMvc.perform(get("/actuator/prometheus")
+						.with(httpBasic(
+								"monitoring-test",
+								"monitoring-test-password"
+						)))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void rejectsMetricsWithInvalidMonitoringPassword() throws Exception {
+		mockMvc.perform(get("/actuator/prometheus")
+						.with(httpBasic(
+								"monitoring-test",
+								"incorrect-password"
+						)))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void rejectsConfigurationCredentialsOnMetricsEndpoint() throws Exception {
+		mockMvc.perform(get("/actuator/prometheus")
+						.with(httpBasic(
+								"config-test",
+								"test-only-password"
+						)))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void rejectsMonitoringCredentialsOnConfigurationEndpoint() throws Exception {
+		mockMvc.perform(get("/log-service/default")
+						.with(httpBasic(
+								"monitoring-test",
+								"monitoring-test-password"
+						)))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void rejectsMonitoringCredentialsOnDecryptionEndpoint() throws Exception {
+		mockMvc.perform(post("/decrypt")
+						.with(httpBasic(
+								"monitoring-test",
+								"monitoring-test-password"
+						))
+						.contentType(MediaType.TEXT_PLAIN)
+						.content("test-only-ciphertext"))
+				.andExpect(status().isUnauthorized());
 	}
 }
