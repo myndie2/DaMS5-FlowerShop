@@ -1,6 +1,9 @@
 spring:
   application:
     name: order-service
+  cloud:
+    config:
+      enabled: false
   profiles:
     default: local
   kafka:

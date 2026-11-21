@@ -51,7 +51,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         properties = {
                 "flowershop.security.allowed-origins=https://backoffice.example",
                 "flowershop.security.audience=user-service",
-                "flowershop.security.product-audience=product-service"
+                "flowershop.security.product-audience=product-service",
+                "flowershop.services.order.enabled=true"
         })
 @ActiveProfiles({"test", "local"})
 @AutoConfigureMetrics
@@ -72,6 +73,8 @@ class CatalogGatewayTest {
             "http://127.0.0.1:" + JWKS.getAddress().getPort()
                     + "/realms/test";
 
+    private static final Queue<String> STRIPE_HEADERS = new ConcurrentLinkedQueue<>();
+
     private static final Queue<ReceivedRequest> REQUESTS =
             new ConcurrentLinkedQueue<>();
 
@@ -84,6 +87,10 @@ class CatalogGatewayTest {
                             .asString(StandardCharsets.UTF_8)
                             .defaultIfEmpty("")
                             .flatMap(body -> {
+                                String signature = request.requestHeaders().get("Stripe-Signature");
+                                if (signature != null) {
+                                    STRIPE_HEADERS.add(signature);
+                                }
                                 String method = request.method().name();
                                 String uri = request.uri();
 
@@ -146,6 +153,9 @@ class CatalogGatewayTest {
                 () -> "http://127.0.0.1:"
                         + JWKS.getAddress().getPort() + "/certs");
         properties.add(
+                "flowershop.services.order.url",
+                () -> "http://127.0.0.1:" + TARGET.port());
+        properties.add(
                 "flowershop.services.product.url",
                 () -> "http://127.0.0.1:" + TARGET.port());
         properties.add(
@@ -159,6 +169,7 @@ class CatalogGatewayTest {
     @BeforeEach
     void connect() {
         REQUESTS.clear();
+        STRIPE_HEADERS.clear();
         client = WebTestClient.bindToServer()
                 .baseUrl("http://127.0.0.1:"
                         + environment.getRequiredProperty("local.server.port"))
@@ -169,6 +180,88 @@ class CatalogGatewayTest {
     static void stop() {
         TARGET.disposeNow();
         JWKS.stop(0);
+    }
+
+    @Test
+    void orderWebhookPreservesBytesAndSignatureWithoutJwt() {
+        String body = "{\n  \"object\": \"payment_intent\"\n}";
+        client.post().uri("/api/v1/order/webhooks/stripe")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Stripe-Signature", "t=123,v1=example")
+                .bodyValue(body).exchange().expectStatus().isCreated();
+        assertThat(STRIPE_HEADERS).containsExactly("t=123,v1=example");
+        assertThat(REQUESTS).singleElement().satisfies(request -> {
+            assertThat(request.uri()).isEqualTo("/webhooks/stripe");
+            assertThat(request.body()).isEqualTo(body);
+        });
+    }
+
+    @Test
+    void orderRoutesEnforceAudienceRolesAndDeclaredMethods() throws Exception {
+        String path = "/api/v1/order/orders";
+        String adminPath = "/api/v1/order/admin/orders";
+        String user = token(claims -> claims.audience("order-service"));
+        String wrongAudience = token(claims -> { });
+        String admin = token(claims -> claims.audience("order-service")
+                .claim("realm_access", Map.of("roles", List.of("ADMIN"))));
+        client.get().uri(path).exchange().expectStatus().isUnauthorized();
+        client.get().uri(adminPath).headers(h -> h.setBearerAuth(user))
+                .exchange().expectStatus().isForbidden();
+        client.get().uri(path).headers(h -> h.setBearerAuth(wrongAudience))
+                .exchange().expectStatus().isUnauthorized();
+        client.delete().uri(path).headers(h -> h.setBearerAuth(admin))
+                .exchange().expectStatus().isForbidden();
+        client.get().uri("/api/v1/order/actuator/health").headers(h -> h.setBearerAuth(admin))
+                .exchange().expectStatus().isForbidden();
+        assertThat(REQUESTS).isEmpty();
+        client.get().uri(path).headers(h -> h.setBearerAuth(user))
+                .exchange().expectStatus().isOk();
+        client.get().uri(adminPath).headers(h -> h.setBearerAuth(admin))
+                .exchange().expectStatus().isOk();
+        assertThat(REQUESTS).extracting(ReceivedRequest::uri)
+                .containsExactly("/orders", "/admin/orders");
+    }
+
+    static Stream<Operation> orderOperations() {
+        return Stream.of(
+                operation("GET", "/orders", null, 200),
+                operation("POST", "/orders", "{}", 201),
+                operation("GET", "/orders/123", null, 200),
+                operation("POST", "/orders/123/cancel", "{}", 201),
+                operation("POST", "/orders/123/payments", "{}", 201),
+                operation("POST", "/orders/123/refunds", "{}", 201),
+                operation("GET", "/orders/123/refunds", null, 200),
+                operation("GET", "/orders/123/delivery", null, 200),
+                operation("GET", "/orders/123/delivery/history", null, 200),
+                operation("GET", "/admin/orders", null, 200),
+                operation("GET", "/admin/orders/123", null, 200),
+                operation("GET", "/admin/orders/123/refunds", null, 200),
+                operation("POST", "/admin/orders/123/refunds/456/approve", "{}", 201),
+                operation("POST", "/admin/orders/123/refunds/456/reject", "{}", 201),
+                operation("POST", "/admin/orders/123/delivery", "{}", 201),
+                operation("GET", "/admin/orders/123/delivery", null, 200),
+                operation("PATCH", "/admin/orders/123/delivery", "{}", 200),
+                operation("GET", "/admin/orders/123/delivery/history", null, 200));
+    }
+
+    @ParameterizedTest
+    @MethodSource("orderOperations")
+    void orderDeclaredRoutesReachTargetWithCorrectPath(Operation operation) throws Exception {
+        String jwt = token(claims -> claims.audience("order-service")
+                .claim("realm_access", Map.of("roles", List.of("ADMIN"))));
+        WebTestClient.RequestBodySpec request = client.method(operation.method())
+                .uri("/api/v1/order" + operation.path())
+                .headers(headers -> headers.setBearerAuth(jwt));
+        if (operation.body() != null) {
+            request.contentType(MediaType.APPLICATION_JSON).bodyValue(operation.body())
+                    .exchange().expectStatus().isEqualTo(operation.status());
+        } else {
+            request.exchange().expectStatus().isEqualTo(operation.status());
+        }
+        assertThat(REQUESTS).singleElement().satisfies(received -> {
+            assertThat(received.method()).isEqualTo(operation.method().name());
+            assertThat(received.uri()).isEqualTo(operation.path());
+        });
     }
 
     // Une entrée par chemin de lecture publique déclaré dans routes.yml.
