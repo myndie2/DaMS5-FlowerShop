@@ -66,9 +66,9 @@ cd api-gateway
 ./gradlew checkstyleMain checkstyleTest test bootJar
 ```
 
-`ResilienceTest` utilise un serveur HTTP local : reponse normale, erreur metier,
+`ResilienceIntegrationTest` utilise un serveur HTTP local : reponse normale, erreur metier,
 reponse trop lente, connexion refusee, interruption pendant un POST, absence de
-repetition et conservation de la correlation. `UpstreamErrorHandlerTest` couvre
+repetition et conservation de la correlation. `UpstreamErrorHandlerUnitTest` couvre
 les timeouts de connexion/lecture, le DNS, les causes imbriquees et les erreurs
 qui doivent rester gerees par Spring. Aucun Keycloak, Kafka, Redis ou microservice
 reel n'est necessaire. Les routes de resilience sont dans `src/test` uniquement.

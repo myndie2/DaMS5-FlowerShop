@@ -1,0 +1,9 @@
+{
+  "id": "10775a7c-ca34-4b5b-b57f-25d1235646a9",
+  "timestamp": "2026-10-19T08:00:00Z",
+  "service": "product-service",
+  "level": "INFO",
+  "message": "Product \"Rose\"\nCatalog viewed",
+  "environment": "test",
+  "trace_id": "0123456789abcdef0123456789abcdef"
+}

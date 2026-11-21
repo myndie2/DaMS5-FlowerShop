@@ -77,7 +77,7 @@ tasks.register('jaegerDemo', JavaExec) {
     description = 'Lance la Gateway et un service simule avec export vers Jaeger local.'
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'fr.flowershop.gateway.demo.JaegerDemo'
+    mainClass = 'fr.flowershop.gateway.support.demo.JaegerDemo'
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(21)
     }

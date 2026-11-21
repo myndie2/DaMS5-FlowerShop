@@ -1,0 +1,16 @@
+{
+  "path": "/promotions/validate",
+  "authority": "SCOPE_promotion-service:validate",
+  "request": {
+    "items": [{"productId":"22222222-2222-4222-8222-222222222222","unitPrice":12.50,"quantity":2}]
+  },
+  "success": {
+    "code": "spring",
+    "status": 200,
+    "body": {"code":"SPRING","eligible":true,"subtotal":25.00,"discountAmount":5.00,"total":20.00}
+  },
+  "unknownCode": {
+    "code": "CONTRACT-UNKNOWN",
+    "status": 404
+  }
+}

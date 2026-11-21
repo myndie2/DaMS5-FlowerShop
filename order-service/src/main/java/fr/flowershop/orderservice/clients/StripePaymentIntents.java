@@ -25,7 +25,7 @@ public class StripePaymentIntents implements PaymentIntentPort {
         client = new StripeClient(key);
     }
 
-    StripePaymentIntents(StripeClient client) { this.client = client; }
+    public StripePaymentIntents(StripeClient client) { this.client = client; }
 
     public Intent prepare(Attempt attempt) {
         try {

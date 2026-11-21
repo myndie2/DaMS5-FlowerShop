@@ -319,7 +319,7 @@ Il ne garantit pas une livraison après une panne de durée quelconque.
 
 Aucune route artificielle d’erreur n’est exposée.
 
-Le test `CategoryLoggingTest` simule une exception technique du service
+Le test `CategoryLoggingIntegrationTest` simule une exception technique du service
 pendant une requête HTTP de création.
 
 Il vérifie :
@@ -340,10 +340,10 @@ Depuis `product-service` :
 
 | Classe | Vérification |
 |---|---|
-| `ProductServiceLogClientTest` | Activation du client et de l’appender |
+| `ProductServiceLogClientIntegrationTest` | Activation du client et de l’appender |
 | `CategoryControllerIntegrationTest` | Conservation du comportement HTTP des catégories |
-| `CategoryLoggingTest` | Niveaux INFO, WARN, ERROR et corrélation |
-| `tracing/RequestCorrelationFilterTest` | Génération, propagation et nettoyage du MDC |
+| `CategoryLoggingIntegrationTest` | Niveaux INFO, WARN, ERROR et corrélation |
+| `unit/tracing/RequestCorrelationFilterUnitTest` | Génération, propagation et nettoyage du MDC |
 
 Depuis `log-client` :
 
@@ -358,7 +358,7 @@ Depuis `log-service` :
 
 ```bash
 ./gradlew test \
-  --tests 'fr.flowershop.logservice.consumers.LogConsumerIntegrationTest'
+  --tests 'fr.flowershop.logservice.integration.consumers.LogConsumerIntegrationTest'
 ```
 
 Cette suite vérifie notamment l’enregistrement depuis Kafka
