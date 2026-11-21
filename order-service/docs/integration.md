@@ -38,9 +38,10 @@ n'est ajouté à CartService ou aux autres services. Voir [checkout.md](checkout
 pour les chemins, les identités techniques, l'activation et la recette restante.
 
 #63 fournit un port interne et un workflow durable pour réserver, confirmer et
-libérer le stock. ProductService ne possède pas encore l’API atomique nécessaire ;
-aucun adaptateur HTTP de mutation n’est livré. Le contrat à convenir, les reprises
-et la coordination avec le webhook sont dans
+libérer le stock. ProductService dispose désormais d'une création de réservation
+atomique interne. Les routes HTTP et les opérations de confirmation/libération
+restent à définir ; aucun adaptateur HTTP de mutation n’est livré. Les détails,
+les reprises et la coordination avec le webhook sont dans
 [stock-lifecycle.md](stock-lifecycle.md). CartService reste inchangé.
 
 ## Événements métier — contrat version 1

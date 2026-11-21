@@ -5,6 +5,8 @@
   "dependencies": {
     "@flowershop/api-client": "*",
     "@flowershop/design-tokens": "*",
+    "@flowershop/i18n": "*",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "^58.0.25",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",

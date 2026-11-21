@@ -738,6 +738,10 @@ deploy_config_server:
       kubectl -n "$KUBE_NAMESPACE" rollout status \
         deployment/flowershop-config-server --timeout=300s
 
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/config-server-monitor.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/config-server-monitor.yaml
+
 validate_promotion_service:
   rules: *promotion_checks
   stage: validate
@@ -967,6 +971,9 @@ deploy_product_service:
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/product-service-rendered.yaml
       kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-product-db --timeout=300s
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-product-service --timeout=600s
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/product-service-monitor.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/product-service-monitor.yaml
 
 deploy_promotion_service:
   stage: deploy
@@ -1022,6 +1029,9 @@ deploy_promotion_service:
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/promotion-service-rendered.yaml
       kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-promotion-db --timeout=300s
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-promotion-service --timeout=600s
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/promotion-service-monitor.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/promotion-service-monitor.yaml
 
 deploy_cart_service:
   stage: deploy
@@ -1075,6 +1085,9 @@ deploy_cart_service:
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/cart-service-rendered.yaml
       kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-cart-db --timeout=300s
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-cart-service --timeout=600s
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/cart-service-monitor.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/cart-service-monitor.yaml
 
 validate_user_service:
   rules: *user_checks

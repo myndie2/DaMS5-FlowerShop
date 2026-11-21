@@ -1,0 +1,20 @@
+{
+  "common": {
+    "language": "Language"
+  },
+  "backoffice": {
+    "navigation": "Main navigation",
+    "skip": "Skip to content",
+    "dashboard": "Dashboard",
+    "about": "About"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This address does not match any page.",
+    "back": "Back to dashboard"
+  },
+  "mobile": {
+    "home": "Home",
+    "account": "My account"
+  }
+}

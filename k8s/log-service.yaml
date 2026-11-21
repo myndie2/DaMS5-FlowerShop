@@ -67,6 +67,18 @@ spec:
                 secretKeyRef:
                   name: flowershop-config-access
                   key: password
+            - name: MONITORING_ENABLED
+              value: "true"
+            - name: MONITORING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: password
           startupProbe:
             httpGet:
               path: /actuator/health/liveness

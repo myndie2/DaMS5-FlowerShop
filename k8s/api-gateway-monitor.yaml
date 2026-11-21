@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-api-gateway-monitoring
+  namespace: polytech-dams5-02
+  labels:
+    app: flowershop-api-gateway-monitoring
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-api-gateway
+  ports:
+    - name: management
+      port: 9090
+      targetPort: management
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: flowershop-api-gateway
+  namespace: polytech-dams5-02
+spec:
+  selector:
+    matchLabels:
+      app: flowershop-api-gateway-monitoring
+  endpoints:
+    - port: management
+      path: /actuator/prometheus
+      interval: 30s
+      scrapeTimeout: 10s
+      basicAuth:
+        username:
+          name: flowershop-monitoring
+          key: username
+        password:
+          name: flowershop-monitoring
+          key: password

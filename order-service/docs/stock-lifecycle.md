@@ -2,20 +2,24 @@
 
 ## État du raccordement
 
-Le code présent de ProductService expose des opérations de lecture et de mise
-à jour du stock, **pas de réservation atomique par commande**. Ce ticket ne
-modifie ni ProductService, ni CartService, ni Keycloak, ni le cluster.
+La version de ProductService intégrée depuis `dev` contient une opération Java
+atomique de création de réservation par commande, avec persistance et contrôle
+d'idempotence. Elle reçoit un `orderId` et des couples `variantId` / `quantity`,
+puis renvoie notamment l'état et l'heure d'expiration de la réservation.
 
-La partie OrderService est implémentée et testable : annulation, expiration,
-file persistante de rapprochement, reprises, verrouillage et signalement des
-paiements à compenser. Le contrat `StockReservationPort` est une **proposition
-à valider avec le responsable du stock ProductService (#36)**. Aucun endpoint
-HTTP fictif ni réussite simulée n'est utilisé en production. Sans adaptateur,
-le port échoue et les opérations restent suivies comme indisponibles.
+Le service ne présente pas encore de route HTTP de réservation ni d'opérations
+métier de confirmation et de libération. Le contrat réseau, son authentification
+et les garanties face aux opérations retardées restent à convenir. Le port
+`StockReservationPort` d'OrderService prend en compte les générations et reste
+une proposition à aligner avec ProductService. Sans adaptateur, il échoue et
+ne marque aucune réservation comme confirmée.
 
-La validation du ticket complet demande encore le contrat serveur, l'adaptateur
-HTTP authentifié et une recette avec les deux services réels. Les simulateurs
-de réservation atomique et de pannes existent uniquement dans les tests.
+ProductService configure actuellement une durée de réservation de 15 minutes
+par défaut, tandis que la fenêtre de paiement d'OrderService est de 30 minutes
+par défaut. Ces valeurs sont configurables et leur cohérence doit être définie
+avec l'équipe pour éviter qu'une commande reste payable après la fin de sa
+réservation. La recette nécessite les deux services réels et un contrat de
+confirmation/libération disponible. Les ports simulés sont limités aux tests.
 
 ## Comportements implémentés
 

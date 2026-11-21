@@ -1,0 +1,20 @@
+{
+  "common": {
+    "language": "Langue"
+  },
+  "backoffice": {
+    "navigation": "Navigation principale",
+    "skip": "Aller au contenu",
+    "dashboard": "Tableau de bord",
+    "about": "À propos"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "description": "Cette adresse ne correspond à aucune page.",
+    "back": "Retour au tableau de bord"
+  },
+  "mobile": {
+    "home": "Accueil",
+    "account": "Mon compte"
+  }
+}
