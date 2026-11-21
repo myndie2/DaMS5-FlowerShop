@@ -18,6 +18,10 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
 flowershop:
+  monitoring:
+    enabled: ${MONITORING_ENABLED:false}
+    username: ${MONITORING_USERNAME:}
+    password: ${MONITORING_PASSWORD:}
   orders:
     webhook-enabled: ${ORDER_WEBHOOK_ENABLED:false}
     payments-enabled: ${ORDER_PAYMENTS_ENABLED:false}
@@ -49,8 +53,14 @@ server:
     include-stacktrace: never
     include-binding-errors: never
 management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   server:
-    address: 127.0.0.1
+    address: ${MANAGEMENT_SERVER_ADDRESS:127.0.0.1}
     port: ${MANAGEMENT_SERVER_PORT:9096}
   endpoints:
     web:

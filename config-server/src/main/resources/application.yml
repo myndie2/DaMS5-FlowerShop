@@ -27,10 +27,16 @@ spring:
           auto-create-topics: false
 
 management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:
-        include: health,busrefresh
+        include: health,busrefresh,prometheus
   endpoint:
     health:
       probes:
@@ -38,3 +44,9 @@ management:
 
 encrypt:
   key: ${CONFIG_KEY}
+
+flowershop:
+  monitoring:
+    enabled: ${MONITORING_ENABLED:false}
+    username: ${MONITORING_USERNAME:}
+    password: ${MONITORING_PASSWORD:}
