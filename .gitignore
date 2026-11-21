@@ -31,4 +31,5 @@ __pycache__/
 *.py[cod]
 /cart-service/bin/
 
-ci-reports
+# Rapports générés par les contrôles CI
+/ci-reports/
