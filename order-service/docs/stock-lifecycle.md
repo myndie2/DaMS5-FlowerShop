@@ -2,20 +2,17 @@
 
 ## État du raccordement
 
-Le code présent de ProductService expose des opérations de lecture et de mise
-à jour du stock, **pas de réservation atomique par commande**. Ce ticket ne
-modifie ni ProductService, ni CartService, ni Keycloak, ni le cluster.
+ProductService expose `PUT /internal/stock-reservations/{orderId}/reconcile`.
+L'adaptateur HTTP OrderService utilise generation, target, lines et expiresAt,
+et vérifie l'identité et l'état retournés avant de confirmer localement. Les
+conflits métier (409) sont distingués des pannes, refus d'authentification et
+timeouts qui restent des erreurs techniques et sont rejoués avec la même
+commande. Le code de refus métier est conservé pour la revue.
 
-La partie OrderService est implémentée et testable : annulation, expiration,
-file persistante de rapprochement, reprises, verrouillage et signalement des
-paiements à compenser. Le contrat `StockReservationPort` est une **proposition
-à valider avec le responsable du stock ProductService (#36)**. Aucun endpoint
-HTTP fictif ni réussite simulée n'est utilisé en production. Sans adaptateur,
-le port échoue et les opérations restent suivies comme indisponibles.
-
-La validation du ticket complet demande encore le contrat serveur, l'adaptateur
-HTTP authentifié et une recette avec les deux services réels. Les simulateurs
-de réservation atomique et de pannes existent uniquement dans les tests.
+L'adaptateur reste désactivé par défaut. La recette nécessite les deux services,
+un compte technique Keycloak `order-service`, le scope `product-service:reserve`
+et l'audience `product-service`. La politique de délai doit être coordonnée :
+ProductService accepte au plus 30 minutes par défaut pour une réservation.
 
 ## Comportements implémentés
 
@@ -84,8 +81,8 @@ elle n'est jamais marquée réussie automatiquement.
 `StockReservationPort.Command` porte orderId, generation, target, les couples
 variantId/quantity et expiresAt. Le serveur doit répondre APPLIED,
 INSUFFICIENT_STOCK ou REJECTED ; une panne/timeout est une erreur technique.
-Le chemin HTTP, le format exact des réponses et le scope technique dédié sont
-à convenir ; ils ne sont pas inventés dans ce ticket.
+Le contrat de réconciliation est documenté dans `product-service/docs/stock-reservations.md`.
+Le compte technique doit recevoir le scope `product-service:reserve`.
 
 1. **Atomicité** : toutes les lignes d'une commande sont réservées ou aucune.
    Deux commandes concurrentes sur le dernier article ne réussissent pas toutes
@@ -187,3 +184,22 @@ timeouts/réponses perdues, baux expirés, workers concurrents, annulation penda
 une réservation, concurrence sur le dernier article simulé, paiement tardif,
 confirmation échouée, compensation dédupliquée et rollback si l'outbox échoue.
 PostgreSQL est réel et éphémère ; ProductService/Stripe ne sont pas contactés.
+
+## Activation locale de l’adaptateur HTTP
+
+Configurer ProductService et Keycloak puis définir les variables suivantes dans
+l'environnement d'OrderService, sans les committer :
+
+- `PRODUCT_SERVICE_URL` : adresse interne de ProductService.
+- `ORDER_STOCK_HTTP_ENABLED=true` et `ORDER_STOCK_ENABLED=true` ;
+  `ORDER_STOCK_SCHEDULER_ENABLED=true` active le traitement périodique.
+- `ORDER_STOCK_TOKEN_URI`, `ORDER_STOCK_CLIENT_ID=order-service` et
+  `ORDER_STOCK_CLIENT_SECRET` : accès client credentials Keycloak. Le scope
+  `product-service:reserve` est demandé par l'adaptateur ; le JWT doit contenir
+  l'audience `product-service`. Il ne faut pas utiliser un JWT utilisateur.
+
+Les identifiants catalogue `ORDER_CATALOG_*` restent distincts et doivent aussi
+être configurés pour créer une commande. Les timeouts HTTP sont de trois secondes.
+Une réception réussie ne dispense pas de vérifier la confirmation du stock après
+paiement. Le code de compensation indique une intervention nécessaire ; il ne
+prouve pas qu'un remboursement Stripe a déjà eu lieu.

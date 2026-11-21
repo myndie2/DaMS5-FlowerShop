@@ -36,9 +36,12 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, CheckoutProperties settings,
             @Value("${flowershop.orders.consultation-enabled:false}") boolean consultationEnabled,
             @Value("${flowershop.orders.payments-enabled:false}") boolean paymentsEnabled,
+            @Value("${flowershop.orders.refunds-enabled:false}") boolean refundsEnabled,
+            @Value("${flowershop.orders.delivery-enabled:false}") boolean deliveryEnabled,
+            @Value("${flowershop.orders.metrics-enabled:false}") boolean metricsEnabled,
             ObjectProvider<JwtDecoder> decoders) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        if (settings.creationEnabled() || consultationEnabled || paymentsEnabled) {
+        if (settings.creationEnabled() || consultationEnabled || paymentsEnabled || refundsEnabled || deliveryEnabled) {
             JwtDecoder decoder = decoders.getObject();
             JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
             converter.setJwtGrantedAuthoritiesConverter(jwt -> {
@@ -50,15 +53,29 @@ public class SecurityConfig {
                         .map(role -> (org.springframework.security.core.GrantedAuthority)
                                 new SimpleGrantedAuthority("ROLE_" + role)).toList();
             });
-            http.csrf(csrf -> csrf.ignoringRequestMatchers("/orders", "/orders/**"))
+            http.csrf(csrf -> csrf.ignoringRequestMatchers("/orders", "/orders/**", "/admin/orders/**"))
                     .authorizeHttpRequests(auth -> {
                         auth.requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll();
+                        if (metricsEnabled) { auth.requestMatchers("/actuator/prometheus").permitAll(); }
                         if (settings.creationEnabled()) {
                             auth.requestMatchers(HttpMethod.POST, "/orders").hasAnyRole("USER", "ADMIN")
                                     .requestMatchers(HttpMethod.POST, "/orders/*/cancel").hasAnyRole("USER", "ADMIN");
                         }
                         if (paymentsEnabled) {
                             auth.requestMatchers(HttpMethod.POST, "/orders/*/payments").hasAnyRole("USER", "ADMIN");
+                        }
+                        if (deliveryEnabled) {
+                            auth.requestMatchers(HttpMethod.GET, "/orders/*/delivery", "/orders/*/delivery/history")
+                                    .hasAnyRole("USER", "ADMIN")
+                                    .requestMatchers("/admin/orders/*/delivery", "/admin/orders/*/delivery/**").hasRole("ADMIN");
+                        }
+                        if (refundsEnabled) {
+                            auth.requestMatchers(HttpMethod.POST, "/orders/*/refunds")
+                                    .hasAnyRole("USER", "ADMIN")
+                                    .requestMatchers(HttpMethod.GET, "/orders/*/refunds")
+                                    .hasAnyRole("USER", "ADMIN")
+                                    .requestMatchers("/admin/orders/*/refunds", "/admin/orders/*/refunds/**")
+                                    .hasRole("ADMIN");
                         }
                         if (consultationEnabled) {
                             auth.requestMatchers(HttpMethod.GET, "/admin/orders", "/admin/orders/*").hasRole("ADMIN")
@@ -69,9 +86,11 @@ public class SecurityConfig {
                     .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.decoder(decoder)
                             .jwtAuthenticationConverter(converter)));
         } else {
-            http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll()
-                    .anyRequest().denyAll());
+            http.authorizeHttpRequests(auth -> {
+                auth.requestMatchers("/livez", "/readyz", "/actuator/health", "/actuator/health/**").permitAll();
+                if (metricsEnabled) { auth.requestMatchers("/actuator/prometheus").permitAll(); }
+                auth.anyRequest().denyAll();
+            });
         }
         return http.build();
     }

@@ -968,3 +968,288 @@ spring:
                     redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
                     redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
                     redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-list-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-create-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-get-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders/{orderId}
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-cancel-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders/{orderId}/cancel
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-payment-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders/{orderId}/payments
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-refunds-create-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders/{orderId}/refunds
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-refunds-list-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders/{orderId}/refunds
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-delivery-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders/{orderId}/delivery
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-delivery-history-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/orders/{orderId}/delivery/history
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-list-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-get-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders/{orderId}
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-refunds-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders/{orderId}/refunds
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-refund-approve-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders/{orderId}/refunds/{refundId}/approve
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-refund-reject-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders/{orderId}/refunds/{refundId}/reject
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-delivery-create-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders/{orderId}/delivery
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-delivery-get-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders/{orderId}/delivery
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-delivery-update-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders/{orderId}/delivery
+                - Method=PATCH
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-admin-delivery-history-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/admin/orders/{orderId}/delivery/history
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: orders-stripe-webhook-v1
+              uri: ${flowershop.services.order.url}
+              predicates:
+                - name: OrderEnabled
+                - Path=/api/v1/order/webhooks/stripe
+                - Method=POST
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${ORDER_WEBHOOK_RATE_REPLENISH:20}
+                    redis-rate-limiter.burstCapacity: ${ORDER_WEBHOOK_RATE_BURST:100}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}

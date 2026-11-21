@@ -32,6 +32,18 @@ sans identifiant distant après 23 heures demande un rapprochement manuel. Un in
 chez Stripe ferme la tentative locale lors de sa relecture ; une nouvelle clé est alors requise.
 Le webhook Stripe de test confirme le paiement et déclenche la confirmation du stock. Voir la [recette locale et la procédure de reprise](docs/stripe-webhook.md).
 
+Le ticket #67 ajoute les demandes de remboursement du propriétaire et leur décision par un ADMIN.
+L'activation explicite nécessite `ORDER_REFUNDS_ENABLED=true`, le JWT et une clé Stripe de test
+`STRIPE_SECRET_KEY`. Voir la [recette et les reprises](docs/refunds.md).
+
+Le ticket #68 ajoute le suivi manuel d'une livraison par commande payée. Le propriétaire
+consulte sa livraison et l'ADMIN la gère après activation de `ORDER_DELIVERY_ENABLED=true`.
+Voir le [guide de livraison](docs/delivery.md).
+
+Le ticket #69 ajoute un relais Kafka pour l'outbox et l'observabilité. Le topic est
+à convenir avec l'équipe et le relais reste désactivé par défaut. Voir le
+[guide de publication et de supervision](docs/observability.md).
+
 ## Prérequis et lancement
 
 - JDK 21, wrapper Gradle fourni (9.7.1).

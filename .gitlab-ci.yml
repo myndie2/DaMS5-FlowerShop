@@ -138,6 +138,7 @@ sast:
     - if: *mr_changes
       changes: &order_checks_paths
         - 'order-service/**/*'
+        - 'log-client/**/*'
         - 'cart-service/**/*'
         - 'product-service/**/*'
         - 'promotion-service/**/*'
@@ -400,14 +401,13 @@ test_order_service:
     POSTGRES_PASSWORD: "ci-only-disposable-database"
   script:
     - cd order-service
-    - sh ./gradlew --no-daemon --console=plain test bootJar
+    - sh ./gradlew --no-daemon --console=plain test
   artifacts:
     when: always
     reports:
       junit: order-service/build/test-results/test/TEST-*.xml
     paths:
       - order-service/build/reports/tests/test/
-      - order-service/build/libs/app.jar
     expire_in: 1 hour
 
 validate_log_service:
@@ -900,6 +900,22 @@ image_log_service:
     IMAGE_DIGEST_FILE: log-service-image-digest.txt
     IMAGE_JAR: log-service/build/libs/app.jar
 
+image_order_service:
+  rules: *order_checks
+  extends: .image_local
+  dependencies: []
+  before_script:
+    - bash ci/install-image-tools.sh
+    - dnf install -y java-21-openjdk-devel
+    - cd order-service
+    - sh ./gradlew --no-daemon --console=plain bootJar
+    - cd ..
+  variables:
+    IMAGE_SERVICE: order-service
+    IMAGE_CONTEXT: order-service
+    IMAGE_DIGEST_FILE: order-service-image-digest.txt
+    IMAGE_JAR: order-service/build/libs/app.jar
+
 image_product_service:
   rules: *product_checks
   extends: .image_local
@@ -939,6 +955,69 @@ image_cart_service:
     IMAGE_CONTEXT: cart-service
     IMAGE_DIGEST_FILE: cart-service-image-digest.txt
     IMAGE_JAR: cart-service/build/libs/app.jar
+
+deploy_order_service:
+  stage: deploy
+  needs:
+    - job: image_order_service
+      artifacts: true
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+  before_script: *kubectl_setup
+  script:
+    - |
+      test -s order-service-image-digest.txt
+      IMAGE_DIGEST="$(cat order-service-image-digest.txt)"
+      printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'
+      RENDER_DIR="$(mktemp -d)"
+      cp k8s/order-service.yaml "$RENDER_DIR/order-service.yaml"
+      cat > "$RENDER_DIR/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+      - order-service.yaml
+      images:
+      - name: ${EXTERNAL_REGISTRY_IMAGE}/order-service
+        newName: ${EXTERNAL_REGISTRY_IMAGE}/order-service
+        digest: ${IMAGE_DIGEST}
+      EOF
+      kubectl kustomize "$RENDER_DIR" > /tmp/order-service-rendered.yaml
+      grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/order-service@${IMAGE_DIGEST}" /tmp/order-service-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-config-access -o name
+      (
+        umask 077
+        SECRET_DIR="$(mktemp -d)"
+        trap 'rm -rf "$SECRET_DIR"' EXIT
+        DB_SECRET="$(kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-db --ignore-not-found -o name)"
+        if [ -z "$DB_SECRET" ]; then
+          : "${ORDER_DB_PASSWORD:?Variable GitLab ORDER_DB_PASSWORD requise pour créer le secret de base}"
+          printf '%s' "$ORDER_DB_PASSWORD" > "$SECRET_DIR/password"
+          kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" create secret generic flowershop-order-db \
+            --from-file=password="$SECRET_DIR/password"
+        fi
+        STRIPE_SECRET="$(kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-stripe --ignore-not-found -o name)"
+        if [ -z "$STRIPE_SECRET" ] && { [ -n "${STRIPE_SECRET_KEY:-}" ] || [ -n "${STRIPE_WEBHOOK_SECRET:-}" ]; }; then
+          : "${STRIPE_SECRET_KEY:?Variable GitLab STRIPE_SECRET_KEY requise}"
+          : "${STRIPE_WEBHOOK_SECRET:?Variable GitLab STRIPE_WEBHOOK_SECRET requise}"
+          printf '%s' "$STRIPE_SECRET_KEY" > "$SECRET_DIR/api-key"
+          printf '%s' "$STRIPE_WEBHOOK_SECRET" > "$SECRET_DIR/webhook-secret"
+          kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" create secret generic flowershop-order-stripe \
+            --from-file=api-key="$SECRET_DIR/api-key" --from-file=webhook-secret="$SECRET_DIR/webhook-secret"
+        fi
+      )
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/order-service-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/order-service-rendered.yaml
+      kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-order-db --timeout=600s
+      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-order-service --timeout=600s
 
 deploy_product_service:
   stage: deploy

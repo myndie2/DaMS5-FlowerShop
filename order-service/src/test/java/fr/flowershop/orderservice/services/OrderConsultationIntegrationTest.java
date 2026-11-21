@@ -156,6 +156,7 @@ class OrderConsultationIntegrationTest extends PostgresIntegrationTest {
         refund.attachStripeRefund("re_private_identifier"); refund.applyVerifiedStatus(RefundStatus.SUCCEEDED);
         refunds.saveAndFlush(refund);
         Delivery delivery = new Delivery(order, CREATED);
+        delivery.transitionTo(DeliveryStatus.PREPARING, CREATED);
         delivery.transitionTo(DeliveryStatus.SHIPPED, CREATED.plusSeconds(1)); deliveries.saveAndFlush(delivery);
         String body = mvc.perform(get("/orders/" + order.getId()).header("Authorization", user("alice")))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))

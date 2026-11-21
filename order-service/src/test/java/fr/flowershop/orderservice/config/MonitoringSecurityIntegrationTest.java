@@ -1,6 +1,7 @@
 package fr.flowershop.orderservice.config;
 
 import org.junit.jupiter.api.Test;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 "spring.cloud.config.enabled=false",
                 "spring.cloud.bus.enabled=false",
                 "flowershop.monitoring.enabled=true",
+                "flowershop.orders.metrics-enabled=true",
                 "flowershop.monitoring.username=monitoring-test",
                 "flowershop.monitoring.password=monitoring-test-password",
                 "flowershop.orders.creation-enabled=false",
@@ -41,6 +43,9 @@ class MonitoringSecurityIntegrationTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private MeterRegistry meterRegistry;
 
     @Test
     void rejectsMetricsWithoutAuthentication() throws Exception {

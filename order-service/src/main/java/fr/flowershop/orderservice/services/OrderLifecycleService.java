@@ -4,6 +4,7 @@ import fr.flowershop.orderservice.config.StockLifecycleProperties;
 import fr.flowershop.orderservice.dto.OrderView;
 import fr.flowershop.orderservice.models.*;
 import fr.flowershop.orderservice.ports.StockReservationPort;
+import fr.flowershop.orderservice.ports.StockReservationRejected;
 import fr.flowershop.orderservice.ports.StockReservationPort.Target;
 import fr.flowershop.orderservice.ports.StockReservationPort.Result;
 import fr.flowershop.orderservice.repositories.*;
@@ -33,10 +34,12 @@ public class OrderLifecycleService {
     private final StockLifecycleProperties settings;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final DeliveryService delivery;
 
     public OrderLifecycleService(OrderRepository orders, PaymentRepository payments, StockWorkflowRepository workflows,
             PaymentResolutionRepository resolutions, OutboxEventRepository outbox, StockReservationPort stock,
-            StockLifecycleProperties settings, Clock clock, PlatformTransactionManager manager) {
+            StockLifecycleProperties settings, Clock clock, PlatformTransactionManager manager, DeliveryService delivery) {
+        this.delivery = delivery;
         this.orders = orders;
         this.payments = payments;
         this.workflows = workflows;
@@ -181,18 +184,23 @@ public class OrderLifecycleService {
         });
         if (claimed == null) { return false; }
         Result result;
+        String rejectionCode = null;
         try {
             // Aucun verrou de base ni transaction ouverte pendant l'appel externe.
             result = stock.reconcile(claimed.command());
+        } catch (StockReservationRejected rejected) {
+            result = Result.REJECTED;
+            rejectionCode = rejected.code();
         } catch (RuntimeException unavailable) {
             result = null;
         }
         Result completed = result;
-        transaction.executeWithoutResult(tx -> finish(claimed, completed));
+        String code = rejectionCode;
+        transaction.executeWithoutResult(tx -> finish(claimed, completed, code));
         return true;
     }
 
-    private void finish(Claimed claimed, Result result) {
+    private void finish(Claimed claimed, Result result, String rejectionCode) {
         Order order = locked(claimed.command().orderId());
         StockWorkflow workflow = workflows.findById(order.getId()).orElseThrow();
         if (!workflow.owns(claimed.lease(), claimed.command().generation())) { return; }
@@ -200,7 +208,8 @@ public class OrderLifecycleService {
             boolean review = result == Result.REJECTED || workflow.getAttempts() >= settings.maxAttempts();
             long delay = Math.min(300, Math.multiplyExact(settings.retryDelay().toSeconds(),
                     1L << Math.min(10, workflow.getAttempts() - 1)));
-            String code = result == null ? "STOCK_UNAVAILABLE" : "STOCK_REJECTED";
+            String code = result == null ? "STOCK_UNAVAILABLE"
+                    : rejectionCode == null ? "STOCK_REJECTED" : rejectionCode;
             if (review) {
                 requireReview(order, workflow, code);
             } else {
@@ -247,6 +256,7 @@ public class OrderLifecycleService {
                 order.confirmPayment(payments.findById(outcome.getPaymentId()).orElseThrow());
                 outcome.complete();
                 workflow.done();
+                delivery.onPaid(order);
                 outbox.save(new OutboxEvent(order.getId(), "order.paid", Map.of(
                         "orderId", order.getId().toString(), "reason", "STOCK_CONFIRMED",
                         "cartId", order.getCartId().toString(), "cartVersion", Long.toString(order.getCartVersion())), now()));
