@@ -19,11 +19,12 @@ public class CheckoutConfiguration {
     }
 
     @Bean
-    HttpCheckoutSources httpCheckoutSources(CheckoutProperties settings,
+    HttpCheckoutSources httpCheckoutSources(CheckoutProperties settings, io.micrometer.observation.ObservationRegistry registry,
             @Value("${ORDER_CATALOG_TOKEN_URI:}") String tokenUri,
             @Value("${ORDER_CATALOG_CLIENT_ID:}") String clientId,
             @Value("${ORDER_CATALOG_CLIENT_SECRET:}") String clientSecret) {
-        return new HttpCheckoutSources(settings, new CatalogTokens(tokenUri, clientId, clientSecret));
+        return new HttpCheckoutSources(settings, new CatalogTokens(tokenUri, clientId, clientSecret),
+                org.springframework.web.client.RestClient.builder().observationRegistry(registry));
     }
 
     @Bean

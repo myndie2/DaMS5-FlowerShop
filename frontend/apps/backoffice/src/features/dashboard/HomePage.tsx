@@ -1,3 +1,6 @@
+import { useTranslation } from "@flowershop/i18n";
+
 export function HomePage() {
-  return <h1>Tableau de bord</h1>;
+  const { t } = useTranslation();
+  return <h1>{t("backoffice.dashboard")}</h1>;
 }

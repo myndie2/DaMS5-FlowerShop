@@ -1,8 +1,22 @@
 spring:
   application:
     name: order-service
+  cloud:
+    config:
+      enabled: false
   profiles:
     default: local
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 15000
   datasource:
     url: ${ORDER_DB_URL:jdbc:postgresql://127.0.0.1:5436/orders}
     username: ${ORDER_DB_USER:orders}
@@ -18,14 +32,45 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
 flowershop:
+  monitoring:
+    enabled: ${MONITORING_ENABLED:false}
+    username: ${MONITORING_USERNAME:}
+    password: ${MONITORING_PASSWORD:}
   orders:
+    outbox:
+      enabled: ${ORDER_OUTBOX_ENABLED:false}
+      topic: ${ORDER_OUTBOX_TOPIC:}
+      poll-delay: ${ORDER_OUTBOX_POLL_DELAY:5000}
+      batch-size: ${ORDER_OUTBOX_BATCH_SIZE:10}
+      max-attempts: ${ORDER_OUTBOX_MAX_ATTEMPTS:8}
+      retry-delay: ${ORDER_OUTBOX_RETRY_DELAY:PT10S}
+      lease-duration: ${ORDER_OUTBOX_LEASE_DURATION:PT30S}
+      send-timeout: ${ORDER_OUTBOX_SEND_TIMEOUT:PT20S}
+    metrics-enabled: ${ORDER_METRICS_ENABLED:false}
+    webhook-enabled: ${ORDER_WEBHOOK_ENABLED:false}
+    delivery-enabled: ${ORDER_DELIVERY_ENABLED:false}
+    refunds-enabled: ${ORDER_REFUNDS_ENABLED:false}
+    payments-enabled: ${ORDER_PAYMENTS_ENABLED:false}
     creation-enabled: ${ORDER_CREATION_ENABLED:false}
+    consultation-enabled: ${ORDER_CONSULTATION_ENABLED:${flowershop.orders.creation-enabled}}
     shipping-cents: ${ORDER_SHIPPING_CENTS:}
     payment-window: ${ORDER_PAYMENT_WINDOW:30m}
     cart-base-url: ${CART_SERVICE_URL:}
     catalog-base-url: ${PRODUCT_SERVICE_URL:}
     user-base-url: ${USER_SERVICE_URL:}
     promotion-base-url: ${PROMOTION_SERVICE_URL:}
+    stock:
+      enabled: ${ORDER_STOCK_ENABLED:false}
+      scheduler-enabled: ${ORDER_STOCK_SCHEDULER_ENABLED:false}
+      http-enabled: ${ORDER_STOCK_HTTP_ENABLED:false}
+      lease-duration: 30s
+      retry-delay: 10s
+      max-attempts: 8
+      batch-size: 20
+      poll-delay: PT5S
+  logs:
+    enabled: ${ORDER_LOG_CLIENT_ENABLED:false}
+    topic: ${ORDER_LOG_TOPIC:logs}
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
@@ -38,9 +83,25 @@ server:
     include-stacktrace: never
     include-binding-errors: never
 management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   server:
-    address: 127.0.0.1
+    address: ${MANAGEMENT_SERVER_ADDRESS:127.0.0.1}
     port: ${MANAGEMENT_SERVER_PORT:9096}
+  tracing:
+    export:
+      otlp:
+        enabled: ${ORDER_OTLP_ENABLED:false}
+    sampling:
+      probability: ${ORDER_TRACE_SAMPLING:0.1}
+  otlp:
+    metrics:
+      export:
+        enabled: false
   endpoints:
     web:
       exposure:

@@ -206,7 +206,7 @@ Hibernate validate vérifie le schéma créé par Flyway dans ces tests.
 
 Depuis api-gateway :
 
-    .\gradlew.bat test --tests fr.flowershop.gateway.CatalogGatewayTest
+    .\gradlew.bat test --tests fr.flowershop.gateway.integration.routing.CatalogGatewayIntegrationTest
 
 La cible des tests Gateway est simulée. Ces tests ne prouvent pas le
 fonctionnement du cluster. Voir aussi la [sécurité du service](security.md).

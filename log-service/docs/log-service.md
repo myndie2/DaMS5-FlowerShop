@@ -366,13 +366,13 @@ dans les limites de sa rétention.
 
 ## Tests automatisés
 
-Les tests sont placés dans `src/test/java/fr/flowershop/logservice`.
+Les tests sont classés dans `src/test/java/fr/flowershop/logservice/{unit,integration,support}`.
 
 | Classe | Ce qu’elle vérifie |
 |---|---|
-| `services/LogServiceIntegrationTest` | Enregistrement dans PostgreSQL et conservation des logs existants lors d'un doublon |
-| `controllers/LogControllerIntegrationTest` | Consultation HTTP, filtres, pagination, ordre stable et paramètres invalides |
-| `consumers/LogConsumerIntegrationTest` | Enregistrement depuis Kafka, doublons, rejet vers la DLT et reprise après arrêt du consommateur |
+| `integration/services/LogServiceIntegrationTest` | Enregistrement dans PostgreSQL et conservation des logs existants lors d'un doublon |
+| `integration/controllers/LogControllerIntegrationTest` | Consultation HTTP, filtres, pagination, ordre stable et paramètres invalides |
+| `integration/consumers/LogConsumerIntegrationTest` | Enregistrement depuis Kafka, doublons, rejet vers la DLT et reprise après arrêt du consommateur |
 
 En local, les tests d’intégration utilisent Testcontainers pour démarrer
 une base PostgreSQL temporaire et isolée.

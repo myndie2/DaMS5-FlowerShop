@@ -1,0 +1,20 @@
+{
+  "common": {
+    "language": "Idioma"
+  },
+  "backoffice": {
+    "navigation": "Navegación principal",
+    "skip": "Ir al contenido",
+    "dashboard": "Panel de control",
+    "about": "Acerca de"
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "description": "Esta dirección no corresponde a ninguna página.",
+    "back": "Volver al panel de control"
+  },
+  "mobile": {
+    "home": "Inicio",
+    "account": "Mi cuenta"
+  }
+}

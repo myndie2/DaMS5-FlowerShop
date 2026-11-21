@@ -14,7 +14,7 @@ base=${base%/}
 [ "$base" = https://dams5-02.students.polytech.lange.xyz ] || exit 1
 k() { kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" "$@"; }
 [ "$(kubectl config current-context)" = dams5-02 ] || { echo 'Contexte attendu : dams5-02.' >&2; exit 1; }
-k get secret gitlab-com-registry flowershop-config-access nginx-tls -o name
+k get secret gitlab-com-registry flowershop-config-access nginx-tls flowershop-monitoring -o name
 # Config Server remains mandatory: never disable it silently to make a rollout pass.
 for dependency in flowershop-config-server flowershop-user-service flowershop-keycloak flowershop-kafka; do
   available=$(k get deployment "$dependency" -o jsonpath='{.status.availableReplicas}')
@@ -70,6 +70,7 @@ kubectl kustomize "$work_dir" > "$work_dir/rendered.yaml"
 grep -Fq "image: $GATEWAY_IMAGE" "$work_dir/rendered.yaml"
 k apply --dry-run=server -f k8s/gateway-redis.yaml
 k apply --dry-run=server -f "$work_dir/rendered.yaml"
+k apply --dry-run=server -f k8s/api-gateway-monitor.yaml
 k apply -f k8s/gateway-redis.yaml
 kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-gateway-redis --timeout=300s
 # Apply the backend before publishing its Ingress.
@@ -106,4 +107,5 @@ check_http 401 /api/v1/identity/user/profile
 check_http 404 /api/v1/actuator/prometheus
 check_http 404 /api/v1/deployment-check-unknown
 changed=false
+k apply -f k8s/api-gateway-monitor.yaml
 echo 'Gateway déployée par digest, contrôles HTTPS réussis.'

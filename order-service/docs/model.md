@@ -1,4 +1,4 @@
-# Modèle de commande — ticket #61
+# Modèle de commande — tickets #61–#63
 
 ## Propriété et historique
 
@@ -10,6 +10,8 @@
 | refunds | Demande de remboursement, acteur, motif, montant et état | Paiement appartenant à la même commande |
 | deliveries | Préparation et suivi manuel initial | Une livraison par commande pour la première version |
 | stripe_events | Inbox : identifiant Stripe unique, type et identifiant de l'objet | Pas de payload brut ni de donnée carte |
+| order_stock_workflows | Cible stock, génération, bail et reprises durables #63 | Une opération courante par commande |
+| order_payment_resolutions | Confirmation de stock ou compensation à traiter #63 | Un résultat par paiement |
 | outbox_events | Événement métier à publier et suivi technique | Commande, clé Kafka future = orderId |
 
 Les références aux autres services sont des identifiants, sans FK inter-base.
@@ -60,7 +62,7 @@ demandes en attente ; ce contrôle n'est pas simulé par le seul constructeur Re
 
 | Objet | Transitions du socle | Invariants |
 |---|---|---|
-| Order | PENDING_PAYMENT → PAID / CANCELLED / EXPIRED | Pas d'annulation simple après paiement ; remboursement séparé |
+| Order | PENDING_STOCK → PENDING_PAYMENT → PAID ; états impayés → CANCELLED / EXPIRED | Pas d'annulation simple après paiement ; remboursement séparé |
 | Payment | CREATED → REQUIRES_ACTION / PROCESSING / FAILED / SUCCEEDED / CANCELLED ; états non terminaux réessayables | SUCCEEDED et CANCELLED terminaux ; jamais retour à CREATED |
 | Refund | PENDING → SUCCEEDED / FAILED / CANCELLED | Résultat terminal non régressif |
 | Delivery | PREPARING → SHIPPED → DELIVERED ; SHIPPED → FAILED / RETURNED ; FAILED → SHIPPED / RETURNED ; DELIVERED → RETURNED | Aucun saut direct préparation → livrée |
@@ -75,18 +77,18 @@ pas une commande impayée. Ni Refund ni Delivery ne manipulent le stock.
 
 `Order.confirmPayment` exige un Payment réussi lié à la même commande avec le
 même montant/devise. `Payment.applyVerifiedStatus` représente une opération
-interne réservée au futur adaptateur Stripe vérifié ; aucun contrôleur ne permet
-au client d'appeler ces méthodes. Le socle ne vérifie pas encore de signature.
+interne réservée au traitement vérifié de Stripe.
 
-Un succès tardif sur commande annulée/expirée est **refusé par la transition
-normale**, et doit être rapproché/compensé par le futur orchestrateur ; il ne
-doit pas être ignoré par le futur webhook. Le timestamp de réception ne suffit
-pas à déterminer si Stripe a encaissé avant expiration. La politique de stock
-et de remboursement de ce cas est une décision à valider avant intégration.
+Un succès tardif sur commande annulée/expirée ne la réactive pas. #63 conserve
+une résolution `COMPENSATION_REQUIRED` et un événement d’outbox ; le remboursement
+effectif dépend du futur ticket Stripe/Refund. Une confirmation à temps ne passe
+la commande à `PAID` qu’après confirmation du stock. Le webhook fournit
+une preuve temporelle vérifiée et utilise l’entrée interne décrite dans
+[stock-lifecycle.md](stock-lifecycle.md), jamais un timestamp client.
 
 ## Transactions et concurrence
 
-- `@Version` sur Order, Payment, Refund, Delivery et OutboxEvent : une écriture
+- `@Version` sur Order, Payment, Refund, Delivery, OutboxEvent, StockWorkflow et PaymentResolution : une écriture
   devenue obsolète échoue ; l'API future traduira ce conflit en 409.
 - Idempotence de création : clé unique `(customer_subject, idempotency_key)`.
   #62 compare l'empreinte persistée de la requête avant de rejouer. Une contrainte
@@ -96,7 +98,7 @@ et de remboursement de ce cas est une décision à valider avant intégration.
   Une FK composite empêche un refund de pointer le paiement d'une autre commande.
 - L'inbox se déduplique par **insertion** SQL ou `EntityManager.persist` avec
   contrainte unique, pas par `existsById` suivi de `save` (course possible et merge).
-- À réaliser dans le ticket webhook : transaction locale unique pour événement
+- Le webhook utilise une transaction locale unique pour événement
   Stripe traité + Payment + Order + outbox. Aucun aller-retour Kafka entre les
   modules internes paiement/commande n'est nécessaire.
 - Le futur relais Kafka ne marque publié qu'après acquittement. Un crash entre
@@ -105,8 +107,11 @@ et de remboursement de ce cas est une décision à valider avant intégration.
   définir reprises et compensations, sans présumer d'une transaction distribuée.
 
 L'inbox/outbox sont des structures persistantes dans #61, pas un mécanisme de
-livraison déjà activé. Aucun scheduler, appel Stripe, réservation ou émission
-Kafka ne fonctionne implicitement au démarrage.
+livraison Kafka déjà activé. #63 ajoute un workflow durable et des tâches
+planifiées désactivées par défaut. Le port de stock par défaut signale une
+indisponibilité ; aucun appel Stripe ni émission Kafka ne fonctionne au démarrage.
+Les mutations du cycle de vie verrouillent Order avant les autres lignes ;
+les appels de stock se font après validation d’un bail, hors transaction SQL.
 
 ## Coordination et recette avec les autres services
 

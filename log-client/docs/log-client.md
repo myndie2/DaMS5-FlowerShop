@@ -116,7 +116,7 @@ Ils ne nécessitent ni PostgreSQL ni le démarrage du LogService.
 | `LogClientIntegrationTest` | Publication d’un log depuis la file en arrière-plan |
 | `LogServiceAppenderIntegrationTest` | Envoi d’un événement du logger avec le service et le trace_id, et conservation de la console lorsque la file est pleine |
 | `LogServiceAppenderUnitTest` | Exclusion des diagnostics internes du transport |
-| `LogClientAutoConfigurationTest` | Désactivation par défaut, découverte automatique et démarrage/arrêt de l’appender |
+| `LogClientAutoConfigurationIntegrationTest` | Désactivation par défaut, découverte automatique et démarrage/arrêt de l’appender |
 
 Le rapport HTML est disponible dans :
 

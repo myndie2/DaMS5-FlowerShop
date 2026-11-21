@@ -36,6 +36,13 @@ public class Refund {
     private RefundStatus status = RefundStatus.PENDING;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_status", nullable = false, length = 30)
+    private RefundReviewStatus reviewStatus = RefundReviewStatus.REQUESTED;
+    @Column(name = "reviewed_by", length = 255)
+    private String reviewedBy;
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
     @Version
     private Long version;
 
@@ -63,6 +70,13 @@ public class Refund {
         this.createdAt = Objects.requireNonNull(createdAt);
     }
 
+    public static Refund observedFromStripe(Payment payment, String stripeId, long amount, Instant now) {
+        Refund refund = new Refund(payment, "stripe:" + stripeId, amount, "Stripe Dashboard", "stripe-dashboard", now);
+        refund.reviewStatus = RefundReviewStatus.LEGACY;
+        refund.attachStripeRefund(stripeId);
+        return refund;
+    }
+
     public void attachStripeRefund(String refundId) {
         ModelChecks.text(refundId, 255);
         if (!refundId.startsWith("re_") || (stripeRefundId != null && !stripeRefundId.equals(refundId))) {
@@ -79,6 +93,27 @@ public class Refund {
         status = next;
     }
 
+    public void applyLaterStripeStatus(RefundStatus next) {
+        Objects.requireNonNull(next);
+        if (stripeRefundId == null || status != RefundStatus.SUCCEEDED || next != RefundStatus.FAILED) {
+            throw new IllegalStateException("Transition de remboursement interdite.");
+        }
+        status = next;
+    }
+
+    public void review(RefundReviewStatus decision, String reviewer, Instant reviewedAt) {
+        if (reviewStatus != RefundReviewStatus.REQUESTED
+                || (decision != RefundReviewStatus.APPROVED && decision != RefundReviewStatus.REJECTED)) {
+            throw new IllegalStateException("Décision de remboursement interdite.");
+        }
+        this.reviewedBy = ModelChecks.text(reviewer, 255);
+        this.reviewedAt = Objects.requireNonNull(reviewedAt);
+        this.reviewStatus = decision;
+    }
+
+    public RefundReviewStatus getReviewStatus() { return reviewStatus; }
+    public String getReviewedBy() { return reviewedBy; }
+    public Instant getReviewedAt() { return reviewedAt; }
     public UUID getId() { return id; }
     public UUID getOrderId() { return orderId; }
     public UUID getPaymentId() { return paymentId; }

@@ -93,6 +93,18 @@ spec:
               value: prod
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=60"
+            - name: MONITORING_ENABLED
+              value: "true"
+            - name: MONITORING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: password
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -154,6 +166,8 @@ kind: StatefulSet
 metadata:
   name: flowershop-cart-db
   namespace: polytech-dams5-02
+  labels:
+    app: flowershop-cart-service
 spec:
   serviceName: flowershop-cart-db
   replicas: 1

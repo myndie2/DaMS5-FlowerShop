@@ -31,11 +31,13 @@ public class OrderCreationService {
     private final PromotionSource promotions;
     private final CheckoutProperties settings;
     private final Clock clock;
+    private final OrderLifecycleService lifecycle;
     private final TransactionTemplate transaction;
 
     public OrderCreationService(OrderRepository orders, OutboxEventRepository outbox, CartSource carts,
                                 CatalogSource catalog, AddressSource addresses, PromotionSource promotions,
-                                CheckoutProperties settings, Clock clock, PlatformTransactionManager manager) {
+                                CheckoutProperties settings, Clock clock, PlatformTransactionManager manager,
+                                OrderLifecycleService lifecycle) {
         this.orders = orders;
         this.outbox = outbox;
         this.carts = carts;
@@ -44,17 +46,21 @@ public class OrderCreationService {
         this.promotions = promotions;
         this.settings = settings;
         this.clock = clock;
+        this.lifecycle = lifecycle;
         this.transaction = new TransactionTemplate(manager);
     }
 
     public record Result(OrderView order, boolean replayed) { }
 
     public Result create(CreateOrderRequest request, String key, Caller caller) {
-        if (!settings.creationEnabled() || settings.shippingCents() == null) {
+        if (!settings.creationEnabled() || settings.shippingCents() == null && request.deliveryMode() != DeliveryMode.STORE_PICKUP) {
             throw CheckoutException.unavailable();
         }
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,100}")) {
             throw new CheckoutException(HttpStatus.BAD_REQUEST, "INVALID_IDEMPOTENCY_KEY", "Clé d’idempotence invalide.");
+        }
+        if (request.deliveryMode() != DeliveryMode.STORE_PICKUP && request.deliveryAddressId() == null) {
+            throw new CheckoutException(HttpStatus.BAD_REQUEST, "ADDRESS_REQUIRED", "Adresse de livraison requise.");
         }
         String fingerprint = fingerprint(request);
         Optional<Order> existing = orders.findByCustomerSubjectAndIdempotencyKey(caller.subject(), key);
@@ -65,7 +71,10 @@ public class OrderCreationService {
         // Aucun appel HTTP dans la transaction de persistance.
         Cart cart = carts.load(request.cartId(), caller);
         validateCart(cart, request, caller);
-        AddressSnapshot address = addresses.loadOwned(request.deliveryAddressId(), caller);
+        AddressSnapshot address = request.deliveryMode() == DeliveryMode.STORE_PICKUP
+                ? new AddressSnapshot("Polytech Montpellier", "Bâtiment 31, place Eugène Bataillon",
+                        "34095", "Montpellier Cedex 5", "FR")
+                : addresses.loadOwned(request.deliveryAddressId(), caller);
         List<OrderLineSnapshot> lines = new ArrayList<>();
         Set<UUID> variants = new HashSet<>();
         for (CartLine item : cart.items()) {
@@ -102,14 +111,15 @@ public class OrderCreationService {
         Order order;
         try {
             order = new Order(caller.subject(), request.cartId(), request.cartVersion(), key, address,
-                    lines, settings.shippingCents(), now,
-                    now.plus(settings.paymentWindow()).truncatedTo(ChronoUnit.MICROS), fingerprint);
+                    lines, request.deliveryMode() == DeliveryMode.STORE_PICKUP ? 0 : settings.shippingCents(), now,
+                    now.plus(settings.paymentWindow()).truncatedTo(ChronoUnit.MICROS), fingerprint, request.deliveryMode());
         } catch (IllegalArgumentException | ArithmeticException exception) {
             throw CheckoutException.conflict("INVALID_TOTAL", "Le montant de cette commande n’est pas payable.");
         }
         try {
             return transaction.execute(status -> {
                 Order persisted = orders.saveAndFlush(order);
+                lifecycle.onCreated(persisted, now);
                 outbox.saveAndFlush(new OutboxEvent(persisted.getId(), "order.created",
                         Map.of("orderId", persisted.getId().toString()), now));
                 return new Result(OrderView.from(persisted), false);
@@ -158,6 +168,7 @@ public class OrderCreationService {
     private String fingerprint(CreateOrderRequest request) {
         String canonical = request.cartId() + "\n" + request.cartVersion() + "\n" + request.deliveryAddressId()
                 + "\n" + Objects.toString(request.promotionCode(), "");
+        if (request.deliveryMode() != null) { canonical += "\n" + request.deliveryMode().name(); }
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8)));

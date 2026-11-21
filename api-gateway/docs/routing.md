@@ -125,7 +125,7 @@ simulé sur un port libre. Les tests restent indépendants de l'environnement.
 
 ## 5. Le modèle de test
 
-Lire `src/test/java/fr/flowershop/gateway/DemoRoutingTest.java` :
+Lire `src/test/java/fr/flowershop/gateway/integration/routing/DemoRoutingIntegrationTest.java` :
 
 1. Un serveur HTTP simulé démarre sur `127.0.0.1` avec un port libre.
 2. Sa destination est injectée par `@DynamicPropertySource`.
@@ -155,7 +155,7 @@ Les tests autonomes existants désactivent Config Client et ne chargent pas ces 
 Commandes dans `api-gateway/` :
 
 ```sh
-sh ./gradlew test --tests '*DemoRoutingTest'
+sh ./gradlew test --tests '*DemoRoutingIntegrationTest'
 sh ./gradlew check bootJar
 ```
 

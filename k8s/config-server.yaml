@@ -75,6 +75,18 @@ spec:
                 secretKeyRef:
                   name: flowershop-config-encryption
                   key: key
+            - name: MONITORING_ENABLED
+              value: "true"
+            - name: MONITORING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: password
 
           startupProbe:
             httpGet:
@@ -113,6 +125,8 @@ kind: Service
 metadata:
   name: flowershop-config-server
   namespace: polytech-dams5-02
+  labels:
+    app: flowershop-config-server
 spec:
   type: ClusterIP
   selector:

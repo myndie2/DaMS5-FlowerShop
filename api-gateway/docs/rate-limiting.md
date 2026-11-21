@@ -92,7 +92,7 @@ et ses routes simulées n'ont pas ce filtre.
 sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest test bootJar
 ```
 
-`RedisRateLimitTest` utilise Redis réel : quota HTTP, partage entre utilisateurs,
+`RedisRateLimitIntegrationTest` utilise Redis réel : quota HTTP, partage entre utilisateurs,
 routes et instances, concurrence, en-têtes falsifiés, TTL, recharge et maintien de
 la sécurité JWT. **Il efface la base Redis 15** avant chaque test : utiliser seulement
 un Redis jetable dédié. `REDIS_TEST_HOST` et `REDIS_TEST_PORT` désignent ce serveur,
@@ -100,7 +100,7 @@ et `REDIS_PASSWORD` doit correspondre. Les anciennes suites isolent le limiteur 
 `flowershop.ratelimit.enabled=false` dans `src/test` ; les tests Redis le réactivent.
 La configuration livrée l'active par défaut : ne pas la désactiver en production.
 
-`RedisUnavailableTest` vérifie 503 sans appel au service, et santé/401 conservés.
+`RedisUnavailableIntegrationTest` vérifie 503 sans appel au service, et santé/401 conservés.
 La CI ajoute `redis:8.2.2-alpine` uniquement au job `test_api_gateway`, alias `redis`.
 Ce service de test est jetable, sans authentification et sans publication de port
 sur l'hôte. Aucun Redis local ni Docker dans le conteneur Gradle n'est requis en CI.

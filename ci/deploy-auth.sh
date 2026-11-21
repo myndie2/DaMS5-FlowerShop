@@ -11,6 +11,7 @@ digest=${USER_SERVICE_IMAGE##*@sha256:}
 k() { kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" "$@"; }
 # Check all credentials before making any changes. Never display their values.
 k get secret gitlab-com-registry flowershop-keycloak-db flowershop-user-db flowershop-keycloak-admin nginx-tls flowershop-config-access -o name
+k apply --dry-run=server -f k8s/user-service-monitor.yaml
 k apply --dry-run=server -f k8s/auth-databases.yaml
 k apply -f k8s/auth-databases.yaml
 kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-keycloak-db --timeout=600s
@@ -34,3 +35,4 @@ kubectl kustomize "$render_dir" > "$render_dir/rendered.yaml"
 k apply --dry-run=server -f "$render_dir/rendered.yaml"
 k apply -f "$render_dir/rendered.yaml"
 kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-user-service --timeout=600s
+k apply -f k8s/user-service-monitor.yaml

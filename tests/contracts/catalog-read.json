@@ -1,0 +1,28 @@
+{
+  "authority": "SCOPE_product-service:read",
+  "responses": {
+    "/variants/77777777-7777-4777-8777-777777777777": {
+      "variantId": "77777777-7777-4777-8777-777777777777",
+      "productId": "22222222-2222-4222-8222-222222222222",
+      "sku": "ROSE-CONTRACT",
+      "active": true
+    },
+    "/products/22222222-2222-4222-8222-222222222222": {
+      "productId": "22222222-2222-4222-8222-222222222222",
+      "name": "Rose",
+      "active": true
+    },
+    "/variants/77777777-7777-4777-8777-777777777777/price": {
+      "variantId": "77777777-7777-4777-8777-777777777777",
+      "amountHt": 10.42,
+      "vatRate": 20.00,
+      "amountTtc": 12.50,
+      "currency": "EUR"
+    },
+    "/variants/77777777-7777-4777-8777-777777777777/stock": {
+      "variantId": "77777777-7777-4777-8777-777777777777",
+      "quantity": 3,
+      "available": true
+    }
+  }
+}

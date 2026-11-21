@@ -1,0 +1,207 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flowershop-order-config
+  namespace: polytech-dams5-02
+data:
+  SPRING_PROFILES_ACTIVE: prod
+  CONFIG_SERVER_URL: http://flowershop-config-server:8888
+  SERVER_ADDRESS: "0.0.0.0"
+  SERVER_PORT: "8086"
+  ORDER_DB_URL: jdbc:postgresql://flowershop-order-db:5432/orders
+  ORDER_DB_USER: orders
+  KAFKA_BOOTSTRAP_SERVERS: flowershop-kafka:9092
+  KEYCLOAK_ISSUER_URI: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
+  KEYCLOAK_JWK_SET_URI: http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs
+  ORDER_JWT_AUDIENCE: order-service
+  ORDER_CREATION_ENABLED: "false"
+  ORDER_CONSULTATION_ENABLED: "false"
+  ORDER_PAYMENTS_ENABLED: "false"
+  ORDER_WEBHOOK_ENABLED: "false"
+  ORDER_REFUNDS_ENABLED: "false"
+  ORDER_DELIVERY_ENABLED: "false"
+  ORDER_OUTBOX_ENABLED: "false"
+  ORDER_STOCK_ENABLED: "false"
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-order-service
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: flowershop-order-service
+  template:
+    metadata:
+      labels:
+        app: flowershop-order-service
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: gitlab-com-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: order-service
+          image: registry.gitlab.com/laysa66/flowershop-images/order-service:ci-managed
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8086
+          envFrom:
+            - configMapRef:
+                name: flowershop-order-config
+          env:
+            - name: CONFIG_SERVER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: username
+            - name: CONFIG_SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: password
+            - name: ORDER_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-order-db
+                  key: password
+            - name: STRIPE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-order-stripe
+                  key: api-key
+                  optional: true
+            - name: STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-order-stripe
+                  key: webhook-secret
+                  optional: true
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: 512Mi
+            limits:
+              cpu: "350m"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-order-service
+  namespace: polytech-dams5-02
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-order-service
+  ports:
+    - name: http
+      port: 8086
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-order-db
+  namespace: polytech-dams5-02
+spec:
+  selector:
+    app: flowershop-order-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: flowershop-order-db
+  namespace: polytech-dams5-02
+spec:
+  serviceName: flowershop-order-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-order-db
+  template:
+    metadata:
+      labels:
+        app: flowershop-order-db
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:17.6
+          env:
+            - name: POSTGRES_DB
+              value: orders
+            - name: POSTGRES_USER
+              value: orders
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-order-db
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "orders", "-d", "orders"]
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: 256Mi
+            limits:
+              cpu: "150m"
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi

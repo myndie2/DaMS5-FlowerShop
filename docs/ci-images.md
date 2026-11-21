@@ -56,15 +56,15 @@ Les tags publiés sont les SHA des commits : une relance ne crée pas un tag par
 ## Rétention et nettoyage
 
 - Archives Docker : temporaires, **jamais** dans `artifacts.paths` ni dans un cache GitLab.
-- Rapports de scan et digests : 7 jours. Passé ce délai, relancer la pipeline si un
-  déploiement a besoin d'un artifact expiré.
-- JAR transmis par les jobs de tests et JAR Gateway : 2 jours ; les rapports de tests
-  présents dans ces mêmes blocs partagent cette expiration.
-- Autres rapports de tests et Checkstyle : 7 jours.
+- Tous les artifacts de la CI expirent après une heure : rapports, JAR,
+  distributions frontend et digests.
+- Désactiver la conservation des derniers artifacts dans les réglages du projet
+  pour que cette durée s'applique aussi aux dernières pipelines.
+- Le nettoyage physique est asynchrone et effectué côté GitLab ; il ne dépend
+  pas d'un runner de nettoyage.
 
-GitLab peut conserver les artifacts des dernières pipelines réussies de chaque ref
-malgré `expire_in`. Vérifier le réglage « Keep artifacts from most recent successful jobs »
-avec l'équipe et le désactiver si la rétention stricte est souhaitée.
+Voir la [politique des artifacts](ci-artifacts.md) pour le réglage GitLab,
+les anciens fichiers et les précautions sur les pipelines longues.
 
 Le nettoyage du Container Registry est distinct. Sur GitLab.com, convenir d'une
 politique de nettoyage, en protégeant les tags correspondant aux digests actuellement

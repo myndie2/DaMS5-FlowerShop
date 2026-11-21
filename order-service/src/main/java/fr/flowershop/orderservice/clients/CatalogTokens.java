@@ -16,12 +16,18 @@ public class CatalogTokens {
     private final String tokenUri;
     private final String clientId;
     private final String clientSecret;
+    private final String scope;
     private AuthorizedClientServiceOAuth2AuthorizedClientManager manager;
 
     public CatalogTokens(String tokenUri, String clientId, String clientSecret) {
+        this(tokenUri, clientId, clientSecret, "product-service:read");
+    }
+
+    public CatalogTokens(String tokenUri, String clientId, String clientSecret, String scope) {
         this.tokenUri = tokenUri;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
+        this.scope = scope;
     }
 
     public synchronized String get(ClientHttpRequestFactory factory) {
@@ -32,7 +38,7 @@ public class CatalogTokens {
             if (manager == null) {
                 ClientRegistration registration = ClientRegistration.withRegistrationId("order-catalog")
                         .tokenUri(tokenUri).clientId(clientId).clientSecret(clientSecret)
-                        .scope("product-service:read").authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                        .scope(scope).authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
                         .build();
                 var registrations = new InMemoryClientRegistrationRepository(registration);
                 manager = new AuthorizedClientServiceOAuth2AuthorizedClientManager(registrations,

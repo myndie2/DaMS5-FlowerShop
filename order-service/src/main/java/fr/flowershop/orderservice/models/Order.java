@@ -44,6 +44,9 @@ public class Order {
     @Embedded
     private AddressSnapshot address;
     @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_mode", length = 30, updatable = false)
+    private DeliveryMode deliveryMode;
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private OrderStatus status = OrderStatus.PENDING_PAYMENT;
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -62,6 +65,13 @@ public class Order {
     public Order(String customerSubject, UUID cartId, long cartVersion, String idempotencyKey,
                  AddressSnapshot address, List<OrderLineSnapshot> lines, long shippingCents,
                  Instant createdAt, Instant expiresAt) {
+        this(customerSubject, cartId, cartVersion, idempotencyKey, address, lines, shippingCents,
+                createdAt, expiresAt, null, true);
+    }
+
+    private Order(String customerSubject, UUID cartId, long cartVersion, String idempotencyKey,
+                  AddressSnapshot address, List<OrderLineSnapshot> lines, long shippingCents,
+                  Instant createdAt, Instant expiresAt, DeliveryMode mode, boolean internal) {
         this.id = UUID.randomUUID();
         this.customerSubject = ModelChecks.text(customerSubject, 255);
         this.cartId = Objects.requireNonNull(cartId);
@@ -71,6 +81,7 @@ public class Order {
         this.cartVersion = cartVersion;
         this.idempotencyKey = ModelChecks.text(idempotencyKey, 100);
         this.address = Objects.requireNonNull(address);
+        this.deliveryMode = mode;
         this.createdAt = Objects.requireNonNull(createdAt);
         this.expiresAt = Objects.requireNonNull(expiresAt);
         if (!expiresAt.isAfter(createdAt) || lines == null || lines.isEmpty()) {
@@ -98,6 +109,30 @@ public class Order {
         this.requestFingerprint = requestFingerprint;
     }
 
+    public Order(String customerSubject, UUID cartId, long cartVersion, String idempotencyKey,
+                 AddressSnapshot address, List<OrderLineSnapshot> lines, long shippingCents,
+                 Instant createdAt, Instant expiresAt, String requestFingerprint, DeliveryMode deliveryMode) {
+        this(customerSubject, cartId, cartVersion, idempotencyKey, address, lines, shippingCents,
+                createdAt, expiresAt, deliveryMode, true);
+        if (requestFingerprint == null || !requestFingerprint.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("Empreinte de requête invalide.");
+        }
+        this.requestFingerprint = requestFingerprint;
+    }
+
+    /** Opération interne après confirmation serveur vérifiée. */
+    public void requireStockReservation() {
+        requirePending();
+        status = OrderStatus.PENDING_STOCK;
+    }
+
+    public void stockReserved() {
+        if (status != OrderStatus.PENDING_STOCK) {
+            throw new IllegalStateException("La commande n’attend pas de réservation.");
+        }
+        status = OrderStatus.PENDING_PAYMENT;
+    }
+
     /** Opération interne après confirmation serveur vérifiée. */
     public void confirmPayment(Payment payment) {
         if (payment == null || !id.equals(payment.getOrderId())
@@ -116,7 +151,7 @@ public class Order {
         if (status == OrderStatus.CANCELLED) {
             return;
         }
-        requirePending();
+        requireUnpaid();
         status = OrderStatus.CANCELLED;
     }
 
@@ -125,7 +160,7 @@ public class Order {
         if (status == OrderStatus.EXPIRED) {
             return;
         }
-        requirePending();
+        requireUnpaid();
         if (now.isBefore(expiresAt)) {
             throw new IllegalStateException("La commande n’a pas encore expiré.");
         }
@@ -134,6 +169,12 @@ public class Order {
 
     private void requirePending() {
         if (status != OrderStatus.PENDING_PAYMENT) {
+            throw new IllegalStateException("Transition de commande interdite.");
+        }
+    }
+
+    private void requireUnpaid() {
+        if (status != OrderStatus.PENDING_PAYMENT && status != OrderStatus.PENDING_STOCK) {
             throw new IllegalStateException("Transition de commande interdite.");
         }
     }
@@ -149,6 +190,7 @@ public class Order {
     public long getShippingCents() { return shippingCents; }
     public long getTotalCents() { return totalCents; }
     public AddressSnapshot getAddress() { return address; }
+    public DeliveryMode getDeliveryMode() { return deliveryMode; }
     public OrderStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getExpiresAt() { return expiresAt; }
