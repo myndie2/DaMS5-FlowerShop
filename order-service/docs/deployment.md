@@ -1,7 +1,8 @@
 # Préparation du déploiement OrderService
 
-La CI vérifie le style, exécute les tests avec PostgreSQL et construit `app.jar`.
-Le job image réutilise Buildah et Trivy : aucun accès au registre en MR ; sur
+La CI vérifie le style et exécute les tests avec PostgreSQL. Afin de respecter
+la limite d'artefacts GitLab, le job image construit `app.jar` à partir du même
+commit après la réussite des tests, puis réutilise Buildah et Trivy : aucun accès au registre en MR ; sur
 `main` protégée, l'archive scannée est publiée et son digest est conservé. Le
 job Kubernetes sur `main` est manuel, vérifie ce digest et applique le manifeste
 avec cette image sans la reconstruire. Aucun déploiement n'est effectué lors de

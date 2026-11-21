@@ -379,14 +379,13 @@ test_order_service:
     POSTGRES_PASSWORD: "ci-only-disposable-database"
   script:
     - cd order-service
-    - sh ./gradlew --no-daemon --console=plain test bootJar
+    - sh ./gradlew --no-daemon --console=plain test
   artifacts:
     when: always
     reports:
       junit: order-service/build/test-results/test/TEST-*.xml
     paths:
       - order-service/build/reports/tests/test/
-      - order-service/build/libs/app.jar
     expire_in: 1 hour
 
 validate_log_service:
@@ -882,7 +881,13 @@ image_log_service:
 image_order_service:
   rules: *order_checks
   extends: .image_local
-  dependencies: [test_order_service]
+  dependencies: []
+  before_script:
+    - bash ci/install-image-tools.sh
+    - dnf install -y java-21-openjdk-devel
+    - cd order-service
+    - sh ./gradlew --no-daemon --console=plain bootJar
+    - cd ..
   variables:
     IMAGE_SERVICE: order-service
     IMAGE_CONTEXT: order-service
