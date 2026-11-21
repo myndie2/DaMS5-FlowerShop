@@ -965,9 +965,28 @@ deploy_order_service:
       EOF
       kubectl kustomize "$RENDER_DIR" > /tmp/order-service-rendered.yaml
       grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/order-service@${IMAGE_DIGEST}" /tmp/order-service-rendered.yaml
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry -o name
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-db -o name
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-config-access -o name
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-config-access -o name
+      (
+        umask 077
+        SECRET_DIR="$(mktemp -d)"
+        trap 'rm -rf "$SECRET_DIR"' EXIT
+        DB_SECRET="$(kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-db --ignore-not-found -o name)"
+        if [ -z "$DB_SECRET" ]; then
+          : "${ORDER_DB_PASSWORD:?Variable GitLab ORDER_DB_PASSWORD requise pour créer le secret de base}"
+          printf '%s' "$ORDER_DB_PASSWORD" > "$SECRET_DIR/password"
+          kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" create secret generic flowershop-order-db \
+            --from-file=password="$SECRET_DIR/password"
+        fi
+        STRIPE_SECRET="$(kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-stripe --ignore-not-found -o name)"
+        if [ -z "$STRIPE_SECRET" ] && { [ -n "${STRIPE_SECRET_KEY:-}" ] || [ -n "${STRIPE_WEBHOOK_SECRET:-}" ]; }; then
+          : "${STRIPE_SECRET_KEY:?Variable GitLab STRIPE_SECRET_KEY requise}"
+          : "${STRIPE_WEBHOOK_SECRET:?Variable GitLab STRIPE_WEBHOOK_SECRET requise}"
+          printf '%s' "$STRIPE_SECRET_KEY" > "$SECRET_DIR/api-key"
+          printf '%s' "$STRIPE_WEBHOOK_SECRET" > "$SECRET_DIR/webhook-secret"
+          kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" create secret generic flowershop-order-stripe \
+            --from-file=api-key="$SECRET_DIR/api-key" --from-file=webhook-secret="$SECRET_DIR/webhook-secret"
+        fi
+      )
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/order-service-rendered.yaml
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/order-service-rendered.yaml
       kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-order-db --timeout=600s

@@ -10,11 +10,15 @@ la préparation de ce ticket.
 `k8s/order-service.yaml` prépare un Service, un Deployment non-root, un
 ConfigMap et PostgreSQL dédié avec volume persistant. Avant un déploiement,
 coordonner le namespace, le quota CPU/mémoire et le stockage avec l'équipe ;
-fournir hors Git les secrets `flowershop-order-db` (clé `password`) et
-`gitlab-com-registry`, et `flowershop-config-access` (clés `username` et
-`password`). Pour activer Stripe, fournir aussi
-`flowershop-order-stripe` (clés `api-key`, `webhook-secret`) et utiliser des
-identifiants distincts par environnement. Les secrets ne doivent figurer ni dans
+fournir hors Git les secrets `gitlab-com-registry` et `flowershop-config-access`
+(clés `username` et `password`). La CI crée `flowershop-order-db` depuis la
+variable GitLab protégée `ORDER_DB_PASSWORD` si ce Secret n'existe pas. Pour
+Stripe, les variables protégées `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET`
+permettent de créer `flowershop-order-stripe` si absent. Configurer les valeurs
+propres à chaque environnement dans GitLab ; ne jamais utiliser des clés de
+production en recette. Les Secrets existants ne sont pas remplacés : une rotation
+nécessite une procédure coordonnée, en particulier pour le mot de passe de la
+base persistante. Le Secret Stripe est optionnel tant que le paiement reste désactivé. Les secrets ne doivent figurer ni dans
 les fichiers versionnés ni dans les logs. Les indicateurs fonctionnels et les
 routes Gateway restent désactivés tant que leurs dépendances ne sont pas
 validées. Les profils `dev` et `prod` chargent leur configuration depuis Config Server ;
