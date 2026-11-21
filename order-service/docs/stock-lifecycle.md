@@ -2,24 +2,17 @@
 
 ## État du raccordement
 
-La version de ProductService intégrée depuis `dev` contient une opération Java
-atomique de création de réservation par commande, avec persistance et contrôle
-d'idempotence. Elle reçoit un `orderId` et des couples `variantId` / `quantity`,
-puis renvoie notamment l'état et l'heure d'expiration de la réservation.
+ProductService expose `PUT /internal/stock-reservations/{orderId}/reconcile`.
+L'adaptateur HTTP OrderService utilise generation, target, lines et expiresAt,
+et vérifie l'identité et l'état retournés avant de confirmer localement. Les
+conflits métier (409) sont distingués des pannes, refus d'authentification et
+timeouts qui restent des erreurs techniques et sont rejoués avec la même
+commande. Le code de refus métier est conservé pour la revue.
 
-Le service ne présente pas encore de route HTTP de réservation ni d'opérations
-métier de confirmation et de libération. Le contrat réseau, son authentification
-et les garanties face aux opérations retardées restent à convenir. Le port
-`StockReservationPort` d'OrderService prend en compte les générations et reste
-une proposition à aligner avec ProductService. Sans adaptateur, il échoue et
-ne marque aucune réservation comme confirmée.
-
-ProductService configure actuellement une durée de réservation de 15 minutes
-par défaut, tandis que la fenêtre de paiement d'OrderService est de 30 minutes
-par défaut. Ces valeurs sont configurables et leur cohérence doit être définie
-avec l'équipe pour éviter qu'une commande reste payable après la fin de sa
-réservation. La recette nécessite les deux services réels et un contrat de
-confirmation/libération disponible. Les ports simulés sont limités aux tests.
+L'adaptateur reste désactivé par défaut. La recette nécessite les deux services,
+un compte technique Keycloak `order-service`, le scope `product-service:reserve`
+et l'audience `product-service`. La politique de délai doit être coordonnée :
+ProductService accepte au plus 30 minutes par défaut pour une réservation.
 
 ## Comportements implémentés
 
@@ -88,8 +81,8 @@ elle n'est jamais marquée réussie automatiquement.
 `StockReservationPort.Command` porte orderId, generation, target, les couples
 variantId/quantity et expiresAt. Le serveur doit répondre APPLIED,
 INSUFFICIENT_STOCK ou REJECTED ; une panne/timeout est une erreur technique.
-Le chemin HTTP, le format exact des réponses et le scope technique dédié sont
-à convenir ; ils ne sont pas inventés dans ce ticket.
+Le contrat de réconciliation est documenté dans `product-service/docs/stock-reservations.md`.
+Le compte technique doit recevoir le scope `product-service:reserve`.
 
 1. **Atomicité** : toutes les lignes d'une commande sont réservées ou aucune.
    Deux commandes concurrentes sur le dernier article ne réussissent pas toutes
@@ -191,3 +184,22 @@ timeouts/réponses perdues, baux expirés, workers concurrents, annulation penda
 une réservation, concurrence sur le dernier article simulé, paiement tardif,
 confirmation échouée, compensation dédupliquée et rollback si l'outbox échoue.
 PostgreSQL est réel et éphémère ; ProductService/Stripe ne sont pas contactés.
+
+## Activation locale de l’adaptateur HTTP
+
+Configurer ProductService et Keycloak puis définir les variables suivantes dans
+l'environnement d'OrderService, sans les committer :
+
+- `PRODUCT_SERVICE_URL` : adresse interne de ProductService.
+- `ORDER_STOCK_HTTP_ENABLED=true` et `ORDER_STOCK_ENABLED=true` ;
+  `ORDER_STOCK_SCHEDULER_ENABLED=true` active le traitement périodique.
+- `ORDER_STOCK_TOKEN_URI`, `ORDER_STOCK_CLIENT_ID=order-service` et
+  `ORDER_STOCK_CLIENT_SECRET` : accès client credentials Keycloak. Le scope
+  `product-service:reserve` est demandé par l'adaptateur ; le JWT doit contenir
+  l'audience `product-service`. Il ne faut pas utiliser un JWT utilisateur.
+
+Les identifiants catalogue `ORDER_CATALOG_*` restent distincts et doivent aussi
+être configurés pour créer une commande. Les timeouts HTTP sont de trois secondes.
+Une réception réussie ne dispense pas de vérifier la confirmation du stock après
+paiement. Le code de compensation indique une intervention nécessaire ; il ne
+prouve pas qu'un remboursement Stripe a déjà eu lieu.

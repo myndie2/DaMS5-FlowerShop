@@ -5,6 +5,7 @@ import fr.flowershop.orderservice.dto.OrderView;
 import fr.flowershop.orderservice.models.*;
 import fr.flowershop.orderservice.ports.CheckoutSources.*;
 import fr.flowershop.orderservice.ports.StockReservationPort;
+import fr.flowershop.orderservice.ports.StockReservationRejected;
 import fr.flowershop.orderservice.ports.StockReservationPort.Result;
 import fr.flowershop.orderservice.ports.StockReservationPort.Target;
 import fr.flowershop.orderservice.repositories.*;
@@ -357,6 +358,22 @@ class OrderLifecycleIntegrationTest extends PostgresIntegrationTest {
         assertEquals(Target.RELEASED, workflows.findById(order.id()).orElseThrow().getTarget());
         assertEquals(0, events("order.paid"));
         assertEquals(1, events("payment.compensation_required"));
+    }
+
+    @Test
+    void rejectedConfirmationKeepsReasonAndRequiresCompensation() {
+        OrderView order = reserved();
+        Payment payment = payment(order, true);
+        lifecycle.recordVerifiedPayment(payment.getId(), START);
+        when(stock.reconcile(argThat(command -> command != null && command.target() == Target.CONFIRMED)))
+                .thenThrow(new StockReservationRejected("RESERVATION_EXPIRED"));
+        lifecycle.reconcileOne(order.id());
+        assertEquals(PaymentResolution.State.COMPENSATION_REQUIRED,
+                resolutions.findById(payment.getId()).orElseThrow().getState());
+        assertEquals(0, events("order.paid"));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM outbox_events "
+                + "WHERE order_id=? AND event_type='order.stock_review_required' "
+                + "AND payload->>'reason'='RESERVATION_EXPIRED'", Integer.class, order.id()));
     }
 
     @Test

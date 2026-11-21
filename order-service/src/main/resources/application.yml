@@ -62,6 +62,7 @@ flowershop:
     stock:
       enabled: ${ORDER_STOCK_ENABLED:false}
       scheduler-enabled: ${ORDER_STOCK_SCHEDULER_ENABLED:false}
+      http-enabled: ${ORDER_STOCK_HTTP_ENABLED:false}
       lease-duration: 30s
       retry-delay: 10s
       max-attempts: 8
