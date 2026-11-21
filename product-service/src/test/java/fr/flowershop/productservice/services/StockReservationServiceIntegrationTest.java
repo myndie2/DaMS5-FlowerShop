@@ -14,6 +14,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -27,12 +31,18 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = "flowershop.stock-reservations.duration=PT15M")
+@AutoConfigureMockMvc
 @Import(StockReservationServiceIntegrationTest.FixedClockConfiguration.class)
 class StockReservationServiceIntegrationTest extends PostgresIntegrationTest {
 
@@ -47,6 +57,9 @@ class StockReservationServiceIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private MockMvc http;
 
     private final List<UUID> orderIds = new ArrayList<>();
     private UUID vatId;
@@ -331,6 +344,171 @@ class StockReservationServiceIntegrationTest extends PostgresIntegrationTest {
         } catch (Exception exception) {
             return exception;
         }
+    }
+
+    @Test
+    void confirmsIdempotentlyAndNeverRestoresConfirmedStock() {
+        UUID id = lifecycleReservation();
+        assertEquals(StockReservationStatus.CONFIRMED, reservationService.confirm(id).status());
+        assertEquals(StockReservationStatus.CONFIRMED, reservationService.confirm(id).status());
+        assertEquals(StockReservationStatus.CONFIRMED, reservationService.release(id).status());
+        assertEquals(17, stockQuantity(firstVariantId));
+    }
+
+    @Test
+    void releasesIdempotentlyAndCannotConfirmReleasedStock() {
+        UUID id = lifecycleReservation();
+        assertEquals(StockReservationStatus.RELEASED, reservationService.release(id).status());
+        assertEquals(StockReservationStatus.RELEASED, reservationService.release(id).status());
+        assertEquals(StockReservationStatus.RELEASED, reservationService.confirm(id).status());
+        assertEquals(20, stockQuantity(firstVariantId));
+    }
+
+    @Test
+    void expiresThroughScheduledOperationExactlyOnce() {
+        UUID id = lifecycleReservation();
+        makeExpired(id);
+        new StockReservationExpiryJob(reservationService, 100).expire();
+        reservationService.expireBatch(100);
+        assertEquals(StockReservationStatus.EXPIRED, reservationService.confirm(id).status());
+        assertEquals(StockReservationStatus.EXPIRED, reservationService.release(id).status());
+        assertEquals(20, stockQuantity(firstVariantId));
+    }
+
+    @Test
+    void concurrentConfirmReleaseAndExpirationKeepSingleTerminalState() throws Exception {
+        UUID id = lifecycleReservation();
+        makeExpired(id);
+        CyclicBarrier barrier = new CyclicBarrier(3);
+        ExecutorService executor = Executors.newFixedThreadPool(3);
+        try {
+            List<Callable<Object>> operations = List.of(
+                    () -> reservationService.confirm(id),
+                    () -> reservationService.release(id),
+                    () -> reservationService.expireBatch(100));
+            List<Future<Object>> futures = new ArrayList<>();
+            for (Callable<Object> operation : operations) {
+                futures.add(executor.submit(() -> {
+                    barrier.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    return operation.call();
+                }));
+            }
+            for (Future<Object> future : futures) {
+                future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            }
+            assertEquals(StockReservationStatus.EXPIRED, reservationService.confirm(id).status());
+            assertEquals(20, stockQuantity(firstVariantId));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void concurrentConfirmAndReleaseHaveOneWinnerBeforeExpiration() throws Exception {
+        UUID id = lifecycleReservation();
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<StockReservationResult> confirmation = executor.submit(() -> {
+                barrier.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                return reservationService.confirm(id);
+            });
+            Future<StockReservationResult> release = executor.submit(() -> {
+                barrier.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                return reservationService.release(id);
+            });
+            StockReservationStatus state = confirmation.get(TIMEOUT_SECONDS, TimeUnit.SECONDS).status();
+            assertEquals(state, release.get(TIMEOUT_SECONDS, TimeUnit.SECONDS).status());
+            assertTrue(state == StockReservationStatus.CONFIRMED || state == StockReservationStatus.RELEASED);
+            assertEquals(state == StockReservationStatus.CONFIRMED ? 17 : 20, stockQuantity(firstVariantId));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void httpLifecycleAndAuthorization() throws Exception {
+        UUID id = UUID.randomUUID();
+        orderIds.add(id);
+        String path = "/internal/stock-reservations/" + id;
+        String body = "{\"lines\":[{\"variantId\":\"" + firstVariantId + "\",\"quantity\":3}]}";
+        var caller = jwt().jwt(jwt -> jwt.claim("azp", "order-service"))
+                .authorities(new SimpleGrantedAuthority(
+                        "SCOPE_product-service:reserve"));
+        http.perform(put(path)
+                .contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized());
+        http.perform(put(path)
+                .with(jwt())
+                .contentType("application/json").content(body))
+                .andExpect(status().isForbidden());
+        http.perform(put(path)
+                .with(jwt().jwt(token -> token.claim("azp", "another-service"))
+                        .authorities(new SimpleGrantedAuthority("SCOPE_product-service:reserve")))
+                .contentType("application/json").content(body))
+                .andExpect(status().isForbidden());
+        http.perform(put(path)
+                .with(caller).contentType("application/json").content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status")
+                        .value("RESERVED"));
+        http.perform(put(path)
+                .with(caller).contentType("application/json").content(body))
+                .andExpect(status().isOk());
+        http.perform(post(path + "/confirm")
+                .with(caller))
+                .andExpect(status().isOk());
+        http.perform(post(path + "/release")
+                .with(caller))
+                .andExpect(status().isConflict());
+        assertEquals(17, stockQuantity(firstVariantId));
+        http.perform(put(path)
+                .with(caller).contentType("application/json").content("{\"lines\":[]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void httpErrorsAndReleaseAreTransactional() throws Exception {
+        UUID id = UUID.randomUUID();
+        orderIds.add(id);
+        String path = "/internal/stock-reservations/" + id;
+        var caller = jwt().jwt(token -> token.claim("azp", "order-service"))
+                .authorities(new SimpleGrantedAuthority("SCOPE_product-service:reserve"));
+        for (String quantity : List.of("\"2\"", "1.5", "true", "null", "0", "-1", "2147483648")) {
+            http.perform(put(path).with(caller).contentType("application/json")
+                    .content("{\"lines\":[{\"variantId\":\"" + firstVariantId
+                            + "\",\"quantity\":" + quantity + "}]}"))
+                    .andExpect(status().isBadRequest());
+        }
+        String template = "{\"lines\":[{\"variantId\":\"" + firstVariantId + "\",\"quantity\":%s}]}";
+        http.perform(put(path).with(caller).contentType("application/json").content(template.formatted(21)))
+                .andExpect(status().isConflict());
+        assertEquals(20, stockQuantity(firstVariantId));
+        http.perform(put(path).with(caller).contentType("application/json").content(template.formatted(2)))
+                .andExpect(status().isCreated());
+        http.perform(put(path).with(caller).contentType("application/json").content(template.formatted(3)))
+                .andExpect(status().isConflict());
+        for (int repeat = 0; repeat < 2; repeat++) {
+            http.perform(post(path + "/release").with(caller))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("RELEASED"));
+        }
+        assertEquals(20, stockQuantity(firstVariantId));
+    }
+
+    private UUID lifecycleReservation() {
+        UUID id = UUID.randomUUID();
+        orderIds.add(id);
+        reservationService.create(new StockReservationCommand(id,
+                List.of(new StockReservationLine(firstVariantId, 3))));
+        return id;
+    }
+
+    private void makeExpired(UUID id) {
+        jdbcTemplate.update("""
+                UPDATE stock_reservations SET created_at = created_at - INTERVAL '1 hour',
+                expires_at = expires_at - INTERVAL '1 hour' WHERE order_id = ?
+                """, id);
     }
 
     private long reservationCount(UUID orderId) {

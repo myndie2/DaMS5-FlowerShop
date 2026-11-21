@@ -3,6 +3,8 @@ package fr.flowershop.productservice.configuration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -28,10 +30,11 @@ import java.util.Map;
 
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
+@Import(StockReservationAccess.class)
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, StockReservationAccess reservationAccess)
             throws Exception {
         return http
                 // API authentifiée par bearer token, sans session ni cookie.
@@ -40,6 +43,17 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(access -> access
+                        .requestMatchers(HttpMethod.PUT, "/internal/stock-reservations/*",
+                                "/internal/stock-reservations/*/reconcile")
+                        .access((authentication, context) ->
+                                new AuthorizationDecision(
+                                        reservationAccess.allowed(authentication.get())))
+                        .requestMatchers(HttpMethod.POST,
+                                "/internal/stock-reservations/*/confirm",
+                                "/internal/stock-reservations/*/release")
+                        .access((authentication, context) ->
+                                new AuthorizationDecision(
+                                        reservationAccess.allowed(authentication.get())))
                         // Sondes accessibles sans afficher de détails sensibles.
                         .requestMatchers(
                                 HttpMethod.GET,
