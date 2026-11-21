@@ -30,3 +30,5 @@ node_modules/
 __pycache__/
 *.py[cod]
 /cart-service/bin/
+
+ci-reports
