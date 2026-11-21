@@ -1,0 +1,148 @@
+package fr.flowershop.orderservice.unit.models;
+
+import org.junit.jupiter.api.Tag;
+import fr.flowershop.orderservice.models.RefundStatus;
+import fr.flowershop.orderservice.models.Refund;
+import fr.flowershop.orderservice.models.PaymentStatus;
+import fr.flowershop.orderservice.models.Payment;
+import fr.flowershop.orderservice.models.OrderStatus;
+import fr.flowershop.orderservice.models.OrderLineSnapshot;
+import fr.flowershop.orderservice.models.Order;
+import fr.flowershop.orderservice.models.Money;
+import fr.flowershop.orderservice.models.DeliveryStatus;
+import fr.flowershop.orderservice.models.Delivery;
+import fr.flowershop.orderservice.models.AddressSnapshot;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import static fr.flowershop.orderservice.support.OrderFixtures.NOW;
+import static fr.flowershop.orderservice.support.OrderFixtures.line;
+import static fr.flowershop.orderservice.support.OrderFixtures.order;
+import static fr.flowershop.orderservice.support.OrderFixtures.paidPayment;
+import static org.junit.jupiter.api.Assertions.*;
+
+@Tag("unit")
+class OrderModelUnitTest {
+    @Test
+    void computesExactTotalAndProtectsSnapshotFromCartChanges() {
+        List<OrderLineSnapshot> cart = new ArrayList<>(List.of(line(2, 1999, 500)));
+        Order order = order(cart);
+        cart.clear();
+        assertEquals(3498, order.getItemsTotalCents());
+        assertEquals(3998, order.getTotalCents());
+        assertEquals(OrderStatus.PENDING_PAYMENT, order.getStatus());
+        assertEquals("Rose rouge", order.getItems().getFirst().getLabel());
+        assertThrows(UnsupportedOperationException.class, () -> order.getItems().clear());
+    }
+
+    @Test
+    void rejectsEmptyFreeNegativeAndOverflowingOrders() {
+        assertThrows(IllegalArgumentException.class, () -> order(List.of()));
+        assertThrows(IllegalArgumentException.class, () -> line(0, 100, 0));
+        assertThrows(IllegalArgumentException.class, () -> line(1, 100, 101));
+        assertThrows(IllegalArgumentException.class, () -> line(1, -1, 0));
+        assertThrows(ArithmeticException.class, () -> line(2, Long.MAX_VALUE, 0));
+        assertThrows(ArithmeticException.class, () -> order(List.of(line(1, Long.MAX_VALUE, 0))));
+        assertThrows(IllegalArgumentException.class, () -> new Order("client", UUID.randomUUID(), 0, "request",
+                new AddressSnapshot("Test", "Test", "34000", "Test", "FR"),
+                List.of(line(1, 0, 0)), 0, NOW, NOW.plusSeconds(30)));
+    }
+
+    @Test
+    void validatesAddressVatAndExpirationBeforeBuildingSnapshot() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new AddressSnapshot("", "rue", "34000", "Montpellier", "FR"));
+        assertThrows(IllegalArgumentException.class,
+                () -> new AddressSnapshot("Client", "rue", "34000", "Montpellier", "France"));
+        assertThrows(IllegalArgumentException.class, () -> new OrderLineSnapshot(UUID.randomUUID(),
+                UUID.randomUUID(), "SKU", "Produit", 1, 100, new BigDecimal("100.01"), 0));
+        assertThrows(IllegalArgumentException.class, () -> new OrderLineSnapshot(UUID.randomUUID(),
+                UUID.randomUUID(), "SKU", "Produit", 1, 100, new BigDecimal("20.001"), 0));
+        assertThrows(IllegalArgumentException.class, () -> new Order("client", UUID.randomUUID(), 0, "request",
+                new AddressSnapshot("Test", "Test", "34000", "Test", "FR"),
+                List.of(line(1, 100, 0)), 0, NOW, NOW));
+    }
+
+    @Test
+    void convertsCentsWithoutSilentRoundingOrFloatingPoint() {
+        assertEquals(1999, Money.toCents(new BigDecimal("19.99")));
+        assertEquals(new BigDecimal("19.99"), Money.fromCents(1999));
+        assertThrows(ArithmeticException.class, () -> Money.toCents(new BigDecimal("19.999")));
+        assertThrows(IllegalArgumentException.class, () -> Money.toCents(new BigDecimal("-0.01")));
+        assertThrows(ArithmeticException.class, () -> Money.toCents(new BigDecimal("99999999999999999999")));
+    }
+
+    @Test
+    void onlyMatchingSucceededPaymentCanConfirmOrder() {
+        Order order = order();
+        Payment pending = new Payment(order, "attempt", NOW);
+        assertThrows(IllegalArgumentException.class, () -> order.confirmPayment(pending));
+        assertThrows(IllegalArgumentException.class, () -> order.confirmPayment(paidPayment(order())));
+        Payment succeeded = paidPayment(order);
+        order.confirmPayment(succeeded);
+        order.confirmPayment(succeeded);
+        assertEquals(OrderStatus.PAID, order.getStatus());
+        assertThrows(IllegalStateException.class, order::cancel);
+        assertThrows(IllegalStateException.class, () -> order.expire(NOW.plusSeconds(2000)));
+    }
+
+    @Test
+    void cancellationAndExpirationAreTerminalAndLateSuccessNeedsCompensation() {
+        Order cancelled = order();
+        Payment late = paidPayment(cancelled);
+        cancelled.cancel();
+        cancelled.cancel();
+        assertThrows(IllegalStateException.class, () -> cancelled.confirmPayment(late));
+        Order expired = order();
+        assertThrows(IllegalStateException.class, () -> expired.expire(NOW));
+        expired.expire(NOW.plusSeconds(1800));
+        assertEquals(OrderStatus.EXPIRED, expired.getStatus());
+        assertThrows(IllegalStateException.class, expired::cancel);
+    }
+
+    @Test
+    void paymentFailureIsRetryableButSuccessCannotBeDowngraded() {
+        Payment payment = new Payment(order(), "attempt", NOW);
+        assertThrows(IllegalStateException.class, () -> payment.applyVerifiedStatus(PaymentStatus.SUCCEEDED));
+        payment.attachStripeIntent("pi_test");
+        payment.applyVerifiedStatus(PaymentStatus.FAILED);
+        payment.applyVerifiedStatus(PaymentStatus.REQUIRES_ACTION);
+        payment.applyVerifiedStatus(PaymentStatus.SUCCEEDED);
+        payment.applyVerifiedStatus(PaymentStatus.SUCCEEDED);
+        assertThrows(IllegalStateException.class, () -> payment.applyVerifiedStatus(PaymentStatus.FAILED));
+        assertThrows(IllegalArgumentException.class, () -> payment.attachStripeIntent("pi_other"));
+    }
+
+    @Test
+    void refundRequiresSuccessfulPaymentAndTerminalResultCannotRegress() {
+        Order order = order();
+        Payment unpaid = new Payment(order, "attempt", NOW);
+        assertThrows(IllegalStateException.class, () -> new Refund(unpaid, "r", 100, "test", "admin", NOW));
+        Payment paid = paidPayment(order);
+        assertThrows(IllegalArgumentException.class, () -> new Refund(paid, "r", 0, "test", "admin", NOW));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Refund(paid, "r", order.getTotalCents() + 1, "test", "admin", NOW));
+        Refund refund = new Refund(paid, "r", 100, "test", "admin", NOW);
+        refund.attachStripeRefund("re_test");
+        refund.applyVerifiedStatus(RefundStatus.SUCCEEDED);
+        assertThrows(IllegalStateException.class, () -> refund.applyVerifiedStatus(RefundStatus.PENDING));
+    }
+
+    @Test
+    void deliveryRequiresPaidOrderAndValidChronologicalTransitions() {
+        Order order = order();
+        assertThrows(IllegalStateException.class, () -> new Delivery(order, NOW));
+        order.confirmPayment(paidPayment(order));
+        Delivery delivery = new Delivery(order, NOW);
+        assertThrows(IllegalStateException.class, () -> delivery.transitionTo(DeliveryStatus.DELIVERED, NOW));
+        delivery.transitionTo(DeliveryStatus.SHIPPED, NOW.plusSeconds(10));
+        assertThrows(IllegalStateException.class, () -> delivery.transitionTo(DeliveryStatus.DELIVERED, NOW));
+        delivery.transitionTo(DeliveryStatus.DELIVERED, NOW.plusSeconds(20));
+        delivery.transitionTo(DeliveryStatus.RETURNED, NOW.plusSeconds(30));
+        assertThrows(IllegalStateException.class, () -> delivery.transitionTo(DeliveryStatus.SHIPPED, NOW.plusSeconds(40)));
+    }
+}

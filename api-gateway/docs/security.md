@@ -72,7 +72,7 @@ cd api-gateway
 sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest test bootJar
 ```
 
-`GatewaySecurityTest` utilise de vrais JWT RSA, un JWKS et une cible HTTP simulés.
+`GatewaySecurityIntegrationTest` utilise de vrais JWT RSA, un JWKS et une cible HTTP simulés.
 Il vérifie signature/claims/rôles, absence de transfert des requêtes refusées,
 transmission inchangée du bearer et des paramètres, réponses de la cible, méthodes,
 CORS, santé et accès aux métriques. Les démonstrations de routage et de Jaeger

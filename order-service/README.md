@@ -97,7 +97,7 @@ doivent pas être ignorés si Docker est arrêté : démarrer Docker puis relanc
 Les tests unitaires seuls peuvent être exécutés avec :
 
 ```sh
-sh ./gradlew test --tests '*OrderModelTest'
+sh ./gradlew test --tests '*OrderModelUnitTest'
 ```
 
 Dans GitLab, `test_order_service` fournit une base `orderservice_ci` jetable via
