@@ -19,10 +19,25 @@ permettent de créer `flowershop-order-stripe` si absent. Configurer les valeurs
 propres à chaque environnement dans GitLab ; ne jamais utiliser des clés de
 production en recette. Les Secrets existants ne sont pas remplacés : une rotation
 nécessite une procédure coordonnée, en particulier pour le mot de passe de la
-base persistante. Le Secret Stripe est optionnel tant que le paiement reste désactivé. Les secrets ne doivent figurer ni dans
-les fichiers versionnés ni dans les logs. Les indicateurs fonctionnels et les
-routes Gateway restent désactivés tant que leurs dépendances ne sont pas
-validées. Les profils `dev` et `prod` chargent leur configuration depuis Config Server ;
+base persistante. La variable protégée `ORDER_SERVICE_CLIENT_SECRET` permet de
+créer le Secret `flowershop-order-oauth` s'il est absent ; ce secret alimente les
+identifiants de lecture du catalogue et de réservation de stock. Pour une rotation,
+coordonner la mise à jour du Secret existant et le redémarrage du déploiement :
+modifier une variable GitLab ne remplace pas un Secret déjà créé. Les secrets ne
+doivent figurer ni dans les fichiers versionnés ni dans les logs.
+
+Le manifeste active la création et la consultation des commandes, le cycle de
+réservation et le paiement Stripe **en mode test seulement**. Les frais de
+livraison à domicile sont fixés à 3 € pour la recette ; le délai de paiement
+est de 20 minutes. La clé et le webhook Stripe doivent provenir du même
+environnement de test ; le secret d'une session `stripe listen` locale ne convient
+pas au webhook distant. Le job vérifie les préfixes de test et la présence des
+secrets avant d'appliquer le manifeste. Vérifier la disponibilité des versions
+compatibles de CartService, ProductService, UserService, Gateway et Keycloak
+avant de lancer le job manuel. Les remboursements, livraisons et le relais Kafka
+de l'outbox restent désactivés jusqu'à leur validation et leur configuration.
+
+Les profils `dev` et `prod` chargent leur configuration depuis Config Server ;
 coordonner les paramètres non sensibles avec son responsable.
 Le profil local ne dépend pas de Config Server. Les valeurs du ConfigMap peuvent
 prendre priorité : éviter les doublons lors de la coordination des paramètres.

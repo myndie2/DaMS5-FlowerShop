@@ -1013,6 +1013,19 @@ deploy_order_service:
           kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" create secret generic flowershop-order-stripe \
             --from-file=api-key="$SECRET_DIR/api-key" --from-file=webhook-secret="$SECRET_DIR/webhook-secret"
         fi
+        OAUTH_SECRET="$(kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-oauth --ignore-not-found -o name)"
+        if [ -z "$OAUTH_SECRET" ]; then
+          : "${ORDER_SERVICE_CLIENT_SECRET:?Variable GitLab ORDER_SERVICE_CLIENT_SECRET requise pour créer le secret OAuth}"
+          printf '%s' "$ORDER_SERVICE_CLIENT_SECRET" > "$SECRET_DIR/client-secret"
+          kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" create secret generic flowershop-order-oauth \
+            --from-file=client-secret="$SECRET_DIR/client-secret"
+        fi
+        kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-oauth \
+          -o go-template='{{if index .data "client-secret"}}present{{end}}' | grep -qx present
+        kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-stripe \
+          -o go-template='{{index .data "api-key" | base64decode}}' | grep -Eq '^(sk_test_|rk_test_)'
+        kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret flowershop-order-stripe \
+          -o go-template='{{index .data "webhook-secret" | base64decode}}' | grep -q '^whsec_'
       )
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/order-service-rendered.yaml
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/order-service-rendered.yaml
