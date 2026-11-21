@@ -1,4 +1,6 @@
-package fr.flowershop.orderservice.clients;
+package fr.flowershop.orderservice.integration.clients;
+
+import fr.flowershop.orderservice.clients.StripePaymentIntents;
 
 import org.junit.jupiter.api.Tag;
 import com.stripe.StripeClient;

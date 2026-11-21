@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class StripeWebhookIntegrationTest extends PostgresTestSupport {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
+    @Autowired io.micrometer.core.instrument.MeterRegistry metrics;
     @Autowired OrderRepository orders;
     @Autowired PaymentRepository payments;
     @Autowired StockWorkflowRepository stocks;
@@ -79,6 +80,7 @@ class StripeWebhookIntegrationTest extends PostgresTestSupport {
     int count(String table) { return db.queryForObject("SELECT count(*) FROM " + table, Integer.class); }
 
     @Test void authenticatesOriginalBytesBeforeProcessing() throws Exception {
+        double rejectedBefore = metrics.counter("orders.webhook.rejected").count();
         String body = success();
         assertEquals(400, send(body, null));
         assertEquals(400, send(body, "t"));
@@ -88,9 +90,11 @@ class StripeWebhookIntegrationTest extends PostgresTestSupport {
         assertEquals(400, send(body, signature(body, second - 301)));
         assertEquals(400, deliver("{"));
         assertEquals(0, count("stripe_events"));
+        assertEquals(7, metrics.counter("orders.webhook.rejected").count() - rejectedBefore);
     }
 
     @Test void concurrentSuccessIsDurableOnceAndStaleFailureCannotRegressIt() throws Exception {
+        double paymentsBefore = metrics.counter("orders.payment.transitions", "status", "SUCCEEDED").count();
         String body = success();
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var a = pool.submit(() -> deliver(body));
@@ -102,6 +106,7 @@ class StripeWebhookIntegrationTest extends PostgresTestSupport {
         assertEquals(200, deliver(event("old", "payment_failed", "requires_payment_method", second - 1)));
         assertEquals(PaymentStatus.SUCCEEDED, current());
         assertEquals(1, count("outbox_events"));
+        assertEquals(1, metrics.counter("orders.payment.transitions", "status", "SUCCEEDED").count() - paymentsBefore);
         assertEquals("CONFIRMING_STOCK", db.queryForObject("SELECT state FROM order_payment_resolutions", String.class));
     }
 

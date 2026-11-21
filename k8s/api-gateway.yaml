@@ -73,6 +73,10 @@ spec:
               key: password
         - name: USER_SERVICE_URL
           value: http://flowershop-user-service:8081
+        - name: ORDER_SERVICE_URL
+          value: http://flowershop-order-service:8086
+        - name: ORDER_ROUTES_ENABLED
+          value: 'false'
         - name: CART_SERVICE_URL
           value: http://flowershop-cart-service:8080
         - name: CART_ROUTES_ENABLED

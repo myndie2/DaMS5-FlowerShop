@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: FlowerShop OrderService — commandes et contrats futurs
-  version: 0.6.0
+  version: 0.8.0
   description: >-
     POST /orders et GET /orders/{orderId} sont implémentés dans #62, l'annulation
     POST /orders/{orderId}/cancel est ajoutée dans #63, après
@@ -57,11 +57,17 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [cartId, cartVersion, deliveryAddressId]
+              required: [cartId, cartVersion]
               properties:
                 cartId: {type: string, format: uuid}
                 cartVersion: {type: integer, format: int64, minimum: 0}
-                deliveryAddressId: {type: string, format: uuid}
+                deliveryAddressId:
+                  type: string
+                  format: uuid
+                  description: Requis pour HOME_DELIVERY ou lorsque deliveryMode est omis.
+                deliveryMode:
+                  allOf: [{$ref: '#/components/schemas/DeliveryMode'}]
+                  description: HOME_DELIVERY ou STORE_PICKUP. Si omis, comportement historique.
                 promotionCode: {type: string, minLength: 1, maxLength: 50}
       responses:
         '200':
@@ -220,8 +226,8 @@ paths:
       - $ref: '#/components/parameters/OrderId'
     post:
       operationId: requestRefund
-      x-implementation: planned
-      summary: Demander un remboursement — personnel autorisé uniquement
+      x-implementation: ticket-67-opt-in
+      summary: Demander un remboursement pour sa commande
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -243,22 +249,138 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [refundId, status]
-                properties:
-                  refundId: {type: string, format: uuid}
-                  status: {$ref: '#/components/schemas/RefundStatus'}
+                $ref: '#/components/schemas/RefundRequestView'
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    get:
+      operationId: listOwnRefundRequests
+      summary: Consulter les demandes de sa commande
+      responses:
+        '200':
+          description: Demandes de remboursement
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RefundRequestView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/orders/{orderId}/refunds:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: listAdminRefundRequests
+      summary: Consulter les demandes de la commande — ADMIN
+      responses:
+        '200':
+          description: Demandes de remboursement
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RefundRequestView'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/orders/{orderId}/refunds/{refundId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+      - name: refundId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: approveRefund
+      summary: Accepter la demande et lancer son traitement Stripe de test — ADMIN
+      responses:
+        '202':
+          description: Décision enregistrée et résultat Stripe connu à cet instant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RefundRequestView'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/orders/{orderId}/refunds/{refundId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+      - name: refundId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: rejectRefund
+      summary: Refuser la demande — ADMIN
+      responses:
+        '200':
+          description: Décision enregistrée
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RefundRequestView'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
   /orders/{orderId}/delivery:
     parameters:
       - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getOwnDelivery
+      x-implementation: ticket-68-opt-in
+      summary: Consulter la livraison de sa commande
+      responses:
+        '200':
+          description: Livraison et adresse figée à la commande
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeliveryDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /orders/{orderId}/delivery/history:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getOwnDeliveryHistory
+      responses:
+        '200':
+          description: Historique de livraison
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/DeliveryHistory'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/orders/{orderId}/delivery:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getAdminDelivery
+      summary: Consulter une livraison — ADMIN
+      responses:
+        '200':
+          description: Livraison
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeliveryDetail'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      operationId: createDeliveryForExistingPaidOrder
+      summary: Initialiser une livraison pour une ancienne commande payée — ADMIN
+      responses:
+        '200':
+          description: Livraison existante ou créée
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeliveryDetail'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
     patch:
       operationId: updateDelivery
-      x-implementation: planned
-      summary: Mettre à jour la livraison — personnel autorisé uniquement
+      summary: Modifier le suivi ou l'état de livraison — ADMIN
       requestBody:
         required: true
         content:
@@ -273,12 +395,31 @@ paths:
                 carrier: {type: string, maxLength: 100}
                 trackingNumber: {type: string, maxLength: 200}
       responses:
-        '204': {description: Transition enregistrée}
+        '200':
+          description: Livraison mise à jour
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeliveryDetail'}
         '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /admin/orders/{orderId}/delivery/history:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getAdminDeliveryHistory
+      summary: Consulter l'historique — ADMIN
+      responses:
+        '200':
+          description: Historique de livraison
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/DeliveryHistory'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /webhooks/stripe:
     post:
       operationId: stripeWebhook
@@ -355,6 +496,50 @@ components:
         refuser en 409 une réutilisation avec un contenu différent.
       schema: {type: string, minLength: 1, maxLength: 100, pattern: '^[A-Za-z0-9._:-]+$'}
   schemas:
+    DeliveryDetail:
+      type: object
+      required: [id, orderId, status, address, shippingCents, createdAt, updatedAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/DeliveryStatus'}
+        carrier: {type: string, nullable: true}
+        trackingNumber: {type: string, nullable: true}
+        address:
+          type: object
+          description: Adresse figée du domicile ou du magasin de retrait.
+          required: [recipient, addressLine, postalCode, city, countryCode]
+          properties:
+            recipient: {type: string}
+            addressLine: {type: string}
+            postalCode: {type: string}
+            city: {type: string}
+            countryCode: {type: string}
+        deliveryMode: {$ref: '#/components/schemas/DeliveryMode'}
+        shippingCents: {type: integer, format: int64}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+    DeliveryHistory:
+      type: object
+      required: [to, occurredAt]
+      properties:
+        from: {allOf: [{$ref: '#/components/schemas/DeliveryStatus'}], nullable: true}
+        to: {$ref: '#/components/schemas/DeliveryStatus'}
+        occurredAt: {type: string, format: date-time}
+        carrier: {type: string, nullable: true}
+        trackingNumber: {type: string, nullable: true}
+    RefundRequestView:
+      type: object
+      required: [id, orderId, paymentId, amountCents, reason, reviewStatus, status]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        paymentId: {type: string, format: uuid}
+        amountCents: {type: integer, format: int64}
+        reason: {type: string}
+        reviewStatus: {type: string, enum: [REQUESTED, APPROVED, REJECTED, LEGACY]}
+        status: {$ref: '#/components/schemas/RefundStatus'}
     OrderStatus:
       type: string
       enum: [PENDING_STOCK, PENDING_PAYMENT, PAID, CANCELLED, EXPIRED]
@@ -364,9 +549,14 @@ components:
     RefundStatus:
       type: string
       enum: [PENDING, SUCCEEDED, FAILED, CANCELLED]
+    DeliveryMode:
+      type: string
+      nullable: true
+      enum: [HOME_DELIVERY, STORE_PICKUP]
+      description: Vide pour les commandes historiques sans mode enregistré.
     DeliveryStatus:
       type: string
-      enum: [PREPARING, SHIPPED, DELIVERED, FAILED, RETURNED]
+      enum: [TO_PREPARE, PREPARING, SHIPPED, DELIVERED, READY_FOR_PICKUP, PICKED_UP, FAILED, RETURNED]
     OrderView:
       type: object
       required: [id, status, currency, totalCents, shippingCents, items, createdAt, expiresAt, version]
@@ -376,6 +566,18 @@ components:
         currency: {type: string, enum: [eur]}
         totalCents: {type: integer, format: int64, minimum: 1}
         shippingCents: {type: integer, format: int64, minimum: 0}
+        deliveryMode: {$ref: '#/components/schemas/DeliveryMode'}
+        pickupAddress:
+          type: object
+          nullable: true
+          description: Adresse de Polytech Montpellier pour un retrait en magasin.
+          required: [recipient, addressLine, postalCode, city, countryCode]
+          properties:
+            recipient: {type: string}
+            addressLine: {type: string}
+            postalCode: {type: string}
+            city: {type: string}
+            countryCode: {type: string}
         items:
           type: array
           minItems: 1

@@ -1,5 +1,7 @@
 package fr.flowershop.orderservice.unit.models;
 
+import fr.flowershop.orderservice.models.RefundReviewStatus;
+
 import org.junit.jupiter.api.Tag;
 import fr.flowershop.orderservice.models.RefundStatus;
 import fr.flowershop.orderservice.models.Refund;
@@ -118,6 +120,17 @@ class OrderModelUnitTest {
     }
 
     @Test
+    void refundReviewCanOnlyBeDecidedOnce() {
+        Order order = order();
+        Refund refund = new Refund(paidPayment(order), "request", 100, "Retour", "customer", NOW);
+        assertEquals(RefundReviewStatus.REQUESTED, refund.getReviewStatus());
+        refund.review(RefundReviewStatus.APPROVED, "admin", NOW);
+        assertEquals(RefundReviewStatus.APPROVED, refund.getReviewStatus());
+        assertEquals("admin", refund.getReviewedBy());
+        assertThrows(IllegalStateException.class, () -> refund.review(RefundReviewStatus.REJECTED, "admin", NOW));
+    }
+
+    @Test
     void refundRequiresSuccessfulPaymentAndTerminalResultCannotRegress() {
         Order order = order();
         Payment unpaid = new Payment(order, "attempt", NOW);
@@ -139,6 +152,7 @@ class OrderModelUnitTest {
         order.confirmPayment(paidPayment(order));
         Delivery delivery = new Delivery(order, NOW);
         assertThrows(IllegalStateException.class, () -> delivery.transitionTo(DeliveryStatus.DELIVERED, NOW));
+        delivery.transitionTo(DeliveryStatus.PREPARING, NOW.plusSeconds(5));
         delivery.transitionTo(DeliveryStatus.SHIPPED, NOW.plusSeconds(10));
         assertThrows(IllegalStateException.class, () -> delivery.transitionTo(DeliveryStatus.DELIVERED, NOW));
         delivery.transitionTo(DeliveryStatus.DELIVERED, NOW.plusSeconds(20));

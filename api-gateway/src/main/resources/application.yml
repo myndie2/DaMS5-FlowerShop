@@ -1,5 +1,8 @@
 flowershop:
   services:
+    order:
+      url: ${ORDER_SERVICE_URL:http://localhost:8086}
+      enabled: ${ORDER_ROUTES_ENABLED:false}
     cart:
       url: ${CART_SERVICE_URL:http://localhost:8083}
       enabled: ${CART_ROUTES_ENABLED:false}

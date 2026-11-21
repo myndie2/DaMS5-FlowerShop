@@ -34,6 +34,7 @@ class HttpCheckoutSourcesIntegrationTest {
     private final List<String> calls = new CopyOnWriteArrayList<>();
     private volatile Function<String, String> promotionResponse;
     private volatile int remoteStatus = 200;
+    private volatile String correlation;
     private final UUID cart = UUID.randomUUID();
     private final UUID variant = UUID.randomUUID();
     private final UUID product = UUID.randomUUID();
@@ -45,6 +46,7 @@ class HttpCheckoutSourcesIntegrationTest {
         server.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             String authorization = exchange.getRequestHeaders().getFirst("Authorization");
+            correlation = exchange.getRequestHeaders().getFirst("X-Correlation-ID");
             calls.add(exchange.getRequestMethod() + " " + path + " " + authorization);
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             String response = path.equals("/promotions/validate") && promotionResponse != null
@@ -89,6 +91,18 @@ class HttpCheckoutSourcesIntegrationTest {
 
     @AfterEach
     void stop() { server.stop(0); }
+
+    @Test
+    void forwardsValidatedCorrelationContextToRemoteService() {
+        String id = "1234567890abcdef1234567890abcdef";
+        org.slf4j.MDC.put("correlationId", id);
+        try {
+            sources.cart(cart, caller());
+            assertEquals(id, correlation);
+        } finally {
+            org.slf4j.MDC.remove("correlationId");
+        }
+    }
 
     @Test
     void readsOnlyAuthenticatedMeCartWithoutTrustingPricesOrAddingCartEndpoints() {

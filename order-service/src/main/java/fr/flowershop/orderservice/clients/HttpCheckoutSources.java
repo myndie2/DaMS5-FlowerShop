@@ -28,8 +28,14 @@ public class HttpCheckoutSources {
     private final CheckoutProperties settings;
     private final JdkClientHttpRequestFactory factory;
     private final CatalogTokens catalogTokens;
+    private final RestClient.Builder restBuilder;
 
     public HttpCheckoutSources(CheckoutProperties settings, CatalogTokens catalogTokens) {
+        this(settings, catalogTokens, RestClient.builder());
+    }
+
+    public HttpCheckoutSources(CheckoutProperties settings, CatalogTokens catalogTokens, RestClient.Builder restBuilder) {
+        this.restBuilder = restBuilder;
         this.settings = settings;
         this.catalogTokens = catalogTokens;
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
@@ -190,8 +196,12 @@ public class HttpCheckoutSources {
                 || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
             throw CheckoutException.unavailable();
         }
-        return RestClient.builder().baseUrl(baseUrl).requestFactory(factory)
-                .defaultHeaders(headers -> headers.setBearerAuth(caller.bearerToken())).build();
+        return restBuilder.clone().baseUrl(baseUrl).requestFactory(factory)
+                .defaultHeaders(headers -> {
+                    headers.setBearerAuth(caller.bearerToken());
+                    String correlationId = org.slf4j.MDC.get("correlationId");
+                    if (correlationId != null) { headers.set("X-Correlation-ID", correlationId); }
+                }).build();
     }
 
     private <T> T remote(Caller caller, Supplier<T> action) {

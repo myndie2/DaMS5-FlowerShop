@@ -1,5 +1,7 @@
 package fr.flowershop.orderservice.integration.services;
 
+import fr.flowershop.orderservice.services.DeliveryService;
+
 import org.junit.jupiter.api.Tag;
 import fr.flowershop.orderservice.services.OrderCreationService;
 import fr.flowershop.orderservice.services.CheckoutException;
@@ -7,6 +9,7 @@ import fr.flowershop.orderservice.dto.*;
 import fr.flowershop.orderservice.models.*;
 import fr.flowershop.orderservice.ports.CheckoutSources.*;
 import fr.flowershop.orderservice.repositories.OrderRepository;
+import fr.flowershop.orderservice.repositories.PaymentRepository;
 import fr.flowershop.orderservice.repositories.OutboxEventRepository;
 import fr.flowershop.orderservice.support.PostgresTestSupport;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OrderCreationIntegrationTest extends PostgresTestSupport {
     @Autowired private OrderCreationService service;
     @Autowired private OrderRepository orders;
+    @Autowired private PaymentRepository payments;
+    @Autowired private DeliveryService deliveries;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mvc;
     @MockitoBean private CartSource carts;
@@ -80,6 +85,69 @@ class OrderCreationIntegrationTest extends PostgresTestSupport {
     private Caller alice() { return new Caller("alice", "test-token-not-a-secret"); }
     private String body(String extra) {
         return "{\"cartId\":\"" + cartId + "\",\"cartVersion\":7,\"deliveryAddressId\":\"" + addressId + "\"" + extra + "}";
+    }
+
+    @Test
+    void pickupCanBeCreatedThroughHttpWithoutAddress() throws Exception {
+        String body = "{\"cartId\":\"" + cartId + "\",\"cartVersion\":7,\"deliveryMode\":\"STORE_PICKUP\"}";
+        mvc.perform(post("/orders").with(jwt().jwt(token -> token.subject("alice"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .header("Idempotency-Key", "pickup-http").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.deliveryMode").value("STORE_PICKUP"))
+                .andExpect(jsonPath("$.shippingCents").value(0))
+                .andExpect(jsonPath("$.pickupAddress.recipient").value("Polytech Montpellier"))
+                .andExpect(jsonPath("$.pickupAddress.postalCode").value("34095"));
+        verifyNoInteractions(addresses);
+    }
+
+    @Test
+    void storePickupIsFreeAndRequiresNoCustomerOrShopAddress() {
+        var request = new CreateOrderRequest(cartId, 7L, null, null, DeliveryMode.STORE_PICKUP);
+        var created = service.create(request, "pickup", alice());
+        assertEquals(0, created.order().shippingCents());
+        assertEquals(3998, created.order().totalCents());
+        assertEquals(DeliveryMode.STORE_PICKUP, created.order().deliveryMode());
+        verifyNoInteractions(addresses);
+        var stored = orders.findById(created.order().id()).orElseThrow();
+        assertEquals("Polytech Montpellier", stored.getAddress().getRecipient());
+        assertEquals("Bâtiment 31, place Eugène Bataillon", stored.getAddress().getAddressLine());
+        Payment payment = new Payment(stored, "payment", Instant.parse("2026-11-17T12:00:00Z"));
+        payment.attachStripeIntent("pi_pickup");
+        payment.applyVerifiedStatus(PaymentStatus.SUCCEEDED);
+        payments.saveAndFlush(payment);
+        stored.confirmPayment(payment);
+        orders.saveAndFlush(stored);
+        var delivery = deliveries.ensure(stored.getId(), "admin");
+        assertEquals("Polytech Montpellier", delivery.address().recipient());
+        assertEquals("34095", delivery.address().postalCode());
+        assertEquals("Montpellier Cedex 5", delivery.address().city());
+        assertEquals(DeliveryMode.STORE_PICKUP, delivery.deliveryMode());
+        var preparing = deliveries.transition(stored.getId(), DeliveryStatus.PREPARING, delivery.version(), null, null, "admin");
+        assertThrows(CheckoutException.class, () -> deliveries.transition(stored.getId(), DeliveryStatus.SHIPPED, preparing.version(), null, null, "admin"));
+        var ready = deliveries.transition(stored.getId(), DeliveryStatus.READY_FOR_PICKUP, preparing.version(), null, null, "admin");
+        var picked = deliveries.transition(stored.getId(), DeliveryStatus.PICKED_UP, ready.version(), null, null, "admin");
+        assertEquals(DeliveryStatus.PICKED_UP, picked.status());
+        assertThrows(CheckoutException.class, () -> service.create(
+                new CreateOrderRequest(cartId, 7L, null, null, DeliveryMode.HOME_DELIVERY), "pickup", alice()));
+    }
+
+    @Test
+    void homeDeliveryUsesOwnedAddressAndConfiguredShipping() {
+        var request = new CreateOrderRequest(cartId, 7L, addressId, null, DeliveryMode.HOME_DELIVERY);
+        var created = service.create(request, "home", alice());
+        assertEquals(500, created.order().shippingCents());
+        assertEquals(DeliveryMode.HOME_DELIVERY, created.order().deliveryMode());
+        assertEquals("1 rue Test", orders.findById(created.order().id()).orElseThrow().getAddress().getAddressLine());
+        assertEquals(400, assertThrows(CheckoutException.class, () -> service.create(
+                new CreateOrderRequest(cartId, 7L, null, null, DeliveryMode.HOME_DELIVERY), "other", alice())).getStatus().value());
+    }
+
+    @Test
+    void idempotencyKeyIncludesDeliveryMode() {
+        service.create(new CreateOrderRequest(cartId, 7L, addressId, null, DeliveryMode.HOME_DELIVERY), "key", alice());
+        var changed = new CreateOrderRequest(cartId, 7L, addressId, null, DeliveryMode.STORE_PICKUP);
+        assertEquals(409, assertThrows(CheckoutException.class, () -> service.create(changed, "key", alice())).getStatus().value());
     }
 
     @Test

@@ -212,6 +212,63 @@ public class GatewaySecurityConfiguration {
     }
 
     @Bean
+    @Order(-1)
+    public SecurityWebFilterChain orderEndpoints(
+            ServerHttpSecurity http,
+            @Value("${flowershop.security.allowed-origins:}") String origins,
+            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
+            @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwks,
+            @Value("${flowershop.security.order-audience:order-service}") String audience) {
+        List<String> allowed = Arrays.stream(origins.split(",")).map(String::trim)
+                .filter(origin -> !origin.isEmpty()).toList();
+        if (allowed.stream().anyMatch(origin -> origin.contains("*"))) {
+            throw new IllegalArgumentException("CORS origins must be explicit");
+        }
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(allowed);
+        cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept-Language",
+                "Idempotency-Key", "X-Correlation-ID", "traceparent", "tracestate"));
+        cors.setExposedHeaders(List.of("X-Correlation-ID", "Retry-After"));
+        cors.setAllowCredentials(false);
+        cors.setMaxAge(600L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/v1/order/**", cors);
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(GatewaySecurityConfiguration::realmAuthorities);
+        return stateless(http)
+                .securityMatcher(ServerWebExchangeMatchers.pathMatchers("/api/v1/order/**"))
+                .cors(spec -> spec.configurationSource(source))
+                .authorizeExchange(auth -> auth
+                        .pathMatchers(HttpMethod.POST, "/api/v1/order/webhooks/stripe").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/order/admin/orders",
+                                "/api/v1/order/admin/orders/{orderId}",
+                                "/api/v1/order/admin/orders/{orderId}/refunds",
+                                "/api/v1/order/admin/orders/{orderId}/delivery",
+                                "/api/v1/order/admin/orders/{orderId}/delivery/history").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.POST,
+                                "/api/v1/order/admin/orders/{orderId}/refunds/{refundId}/approve",
+                                "/api/v1/order/admin/orders/{orderId}/refunds/{refundId}/reject",
+                                "/api/v1/order/admin/orders/{orderId}/delivery").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PATCH,
+                                "/api/v1/order/admin/orders/{orderId}/delivery").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.GET, "/api/v1/order/orders",
+                                "/api/v1/order/orders/{orderId}",
+                                "/api/v1/order/orders/{orderId}/refunds",
+                                "/api/v1/order/orders/{orderId}/delivery",
+                                "/api/v1/order/orders/{orderId}/delivery/history").hasAnyRole("USER", "ADMIN")
+                        .pathMatchers(HttpMethod.POST, "/api/v1/order/orders",
+                                "/api/v1/order/orders/{orderId}/cancel",
+                                "/api/v1/order/orders/{orderId}/payments",
+                                "/api/v1/order/orders/{orderId}/refunds").hasAnyRole("USER", "ADMIN")
+                        .anyExchange().denyAll())
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt
+                        .jwtDecoder(gatewayJwtDecoder(issuer, jwks, audience))
+                        .jwtAuthenticationConverter(new ReactiveJwtAuthenticationConverterAdapter(converter))))
+                .build();
+    }
+
+    @Bean
     @Order(0)
     public SecurityWebFilterChain declaredEndpoints(ServerHttpSecurity http,
             @Value("${flowershop.security.allowed-origins:}") String origins) {

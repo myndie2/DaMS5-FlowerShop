@@ -21,7 +21,7 @@ public class Delivery {
     private UUID orderId;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
-    private DeliveryStatus status = DeliveryStatus.PREPARING;
+    private DeliveryStatus status = DeliveryStatus.TO_PREPARE;
     @Column(length = 100)
     private String carrier;
     @Column(name = "tracking_number", length = 200)
@@ -56,6 +56,18 @@ public class Delivery {
             status = next;
             updatedAt = now;
         }
+    }
+
+    public boolean updateTracking(String carrier, String trackingNumber, Instant now) {
+        Objects.requireNonNull(now);
+        if (now.isBefore(updatedAt)) { throw new IllegalStateException("Date de suivi invalide."); }
+        String newCarrier = carrier == null ? this.carrier : ModelChecks.text(carrier, 100);
+        String newTracking = trackingNumber == null ? this.trackingNumber : ModelChecks.text(trackingNumber, 200);
+        if (Objects.equals(this.carrier, newCarrier) && Objects.equals(this.trackingNumber, newTracking)) { return false; }
+        this.carrier = newCarrier;
+        this.trackingNumber = newTracking;
+        this.updatedAt = now;
+        return true;
     }
 
     public UUID getId() { return id; }
