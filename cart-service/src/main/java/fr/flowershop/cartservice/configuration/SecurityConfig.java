@@ -25,6 +25,7 @@ import fr.flowershop.cartservice.security.CartCookieProtectionFilter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Map;
+import jakarta.servlet.DispatcherType;
 
 
 @Configuration(proxyBeanMethods = false)
@@ -39,6 +40,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(access -> access
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/actuator/health",
