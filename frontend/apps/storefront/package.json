@@ -12,7 +12,8 @@
   "dependencies": {
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@flowershop/design-tokens": "*"
+    "@flowershop/design-tokens": "*",
+    "@flowershop/web-auth": "*"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

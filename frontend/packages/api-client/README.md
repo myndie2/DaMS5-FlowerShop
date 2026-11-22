@@ -148,3 +148,17 @@ npm test -- packages/api-client
 npm run typecheck -w @flowershop/api-client
 npm run check
 ```
+
+## Transport authentifié optionnel
+
+`createApiClient` accepte `getAccessToken: () => Promise<string>`. Lorsqu'il est
+fourni, le transport attend le jeton courant avant chaque appel et ajoute
+Authorization sans perdre Accept-Language ni Content-Type. Une erreur du
+fournisseur de jeton empêche le fetch. Les redirections HTTP sont refusées
+pour ces appels authentifiés et les écritures ne sont jamais rejouées. Les
+contrôles de destination s'appliquent avant de demander le jeton.
+
+Sans cette option, les clients publics existants conservent leur comportement.
+Dans le back-office, utiliser `getApiClient()` depuis `src/lib/api.ts`, ou
+`getPublicApiClient()` pour un appel explicitement anonyme. Voir le
+[guide Keycloak](../../apps/backoffice/docs/authentication.md).
