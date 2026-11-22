@@ -992,7 +992,7 @@ deploy_order_service:
       EOF
       kubectl kustomize "$RENDER_DIR" > /tmp/order-service-rendered.yaml
       grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/order-service@${IMAGE_DIGEST}" /tmp/order-service-rendered.yaml
-      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-config-access -o name
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-config-access flowershop-monitoring -o name
       (
         umask 077
         SECRET_DIR="$(mktemp -d)"
@@ -1015,9 +1015,11 @@ deploy_order_service:
         fi
       )
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/order-service-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/order-service-monitor.yaml
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/order-service-rendered.yaml
       kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-order-db --timeout=600s
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-order-service --timeout=600s
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/order-service-monitor.yaml
 
 deploy_product_service:
   stage: deploy

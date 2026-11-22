@@ -138,6 +138,8 @@ kind: Service
 metadata:
   name: flowershop-cart-service
   namespace: polytech-dams5-02
+  labels:
+    app: flowershop-cart-service
 spec:
   type: ClusterIP
   selector:
