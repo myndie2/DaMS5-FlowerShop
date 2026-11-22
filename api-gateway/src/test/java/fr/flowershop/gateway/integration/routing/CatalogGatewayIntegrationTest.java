@@ -158,6 +158,9 @@ class CatalogGatewayIntegrationTest {
                 "flowershop.services.order.url",
                 () -> "http://127.0.0.1:" + TARGET.port());
         properties.add(
+                "flowershop.services.promotion.url",
+                () -> "http://127.0.0.1:" + TARGET.port());
+        properties.add(
                 "flowershop.services.product.url",
                 () -> "http://127.0.0.1:" + TARGET.port());
         properties.add(
@@ -264,6 +267,57 @@ class CatalogGatewayIntegrationTest {
             assertThat(received.method()).isEqualTo(operation.method().name());
             assertThat(received.uri()).isEqualTo(operation.path());
         });
+    }
+
+    @Test
+    void promotionRoutesRequireAdminAndKeepValidationInternal() throws Exception {
+        String path = "/api/v1/promotion/admin/promotions";
+        String user = token(claims -> claims.audience("promotion-service"));
+        String wrongAudience = adminToken();
+        String admin = promotionAdminToken();
+
+        client.get().uri(path).exchange().expectStatus().isUnauthorized();
+        client.get().uri(path).headers(headers -> headers.setBearerAuth(user))
+                .exchange().expectStatus().isForbidden();
+        client.get().uri(path).headers(headers -> headers.setBearerAuth(wrongAudience))
+                .exchange().expectStatus().isUnauthorized();
+        client.post().uri(path + "/validate").headers(headers -> headers.setBearerAuth(admin))
+                .exchange().expectStatus().isForbidden();
+        assertThat(REQUESTS).isEmpty();
+    }
+
+    static Stream<Operation> promotionOperations() {
+        return Stream.of(
+                operation("GET", "/promotions", null, 200),
+                operation("GET", "/promotions/" + ID, null, 200),
+                operation("POST", "/promotions", "{}", 201),
+                operation("PUT", "/promotions/" + ID, "{}", 200),
+                operation("DELETE", "/promotions/" + ID, null, 204));
+    }
+
+    @ParameterizedTest
+    @MethodSource("promotionOperations")
+    void promotionAdminRoutesReachTarget(Operation operation) throws Exception {
+        String jwt = promotionAdminToken();
+        WebTestClient.RequestBodySpec request = client.method(operation.method())
+                .uri("/api/v1/promotion/admin" + operation.path())
+                .headers(headers -> headers.setBearerAuth(jwt));
+        if (operation.body() != null) {
+            request.contentType(MediaType.APPLICATION_JSON).bodyValue(operation.body())
+                    .exchange().expectStatus().isEqualTo(operation.status());
+        } else {
+            request.exchange().expectStatus().isEqualTo(operation.status());
+        }
+        assertThat(REQUESTS).singleElement().satisfies(received -> {
+            assertThat(received.method()).isEqualTo(operation.method().name());
+            assertThat(received.uri()).isEqualTo(operation.path());
+            assertThat(received.authorization()).isEqualTo("Bearer " + jwt);
+        });
+    }
+
+    private static String promotionAdminToken() throws JOSEException {
+        return token(claims -> claims.audience("promotion-service")
+                .claim("realm_access", Map.of("roles", List.of("ADMIN"))));
     }
 
     // Une entrée par chemin de lecture publique déclaré dans routes.yml.
