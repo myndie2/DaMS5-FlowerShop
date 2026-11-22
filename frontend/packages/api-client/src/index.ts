@@ -13,6 +13,7 @@ export interface ApiClientOptions {
   baseUrl: string;
   fetcher?: typeof fetch;
   getLanguage?: () => string | undefined;
+  getAccessToken?: () => Promise<string>;
 }
 
 /** Le chemin est relatif à la racine publique de la Gateway (ex. /api/v1/). */
@@ -20,6 +21,7 @@ export function createApiClient({
   baseUrl,
   fetcher = fetch,
   getLanguage,
+  getAccessToken,
 }: ApiClientOptions) {
   const base = new URL(baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
   if (
@@ -38,6 +40,8 @@ export function createApiClient({
     ): Promise<T | undefined> {
       const url = new URL(path.replace(/^\//, ""), base);
       if (
+        url.username ||
+        url.password ||
         url.origin !== base.origin ||
         !url.pathname.startsWith(base.pathname)
       ) {
@@ -52,7 +56,19 @@ export function createApiClient({
           headers = localizedHeaders;
         }
       }
-      const response = await fetcher(url, { ...init, headers, credentials: "omit" });
+      if (getAccessToken) {
+        const token = await getAccessToken();
+        if (!token) throw new Error("Jeton d’accès absent.");
+        const authenticatedHeaders = new Headers(headers);
+        authenticatedHeaders.set("Authorization", `Bearer ${token}`);
+        headers = authenticatedHeaders;
+      }
+      const response = await fetcher(url, {
+        ...init,
+        headers,
+        credentials: "omit",
+        ...(getAccessToken ? { redirect: "error" as const } : {}),
+      });
       if (!response.ok) throw new ApiError(response.status);
       if (response.status === 204) return undefined;
       return (await response.json()) as T;

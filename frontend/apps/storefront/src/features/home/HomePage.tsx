@@ -1,3 +1,5 @@
+import { AccountControls } from "../../components/AccountControls";
+import { useAuth } from "../../lib/auth";
 import { useState } from "react";
 import { PlantArt } from "../../components/PlantArt";
 
@@ -29,6 +31,7 @@ const collections = [
 ] as const;
 
 export function HomePage() {
+  const session = useAuth();
   const [selected, setSelected] = useState<(typeof collections)[number]>(
     collections[0],
   );
@@ -46,13 +49,16 @@ export function HomePage() {
           <a href="#collections">Nos univers</a>
           <a href="#apropos">À propos</a>
         </nav>
-        <a className="header-link" href="#collections">
-          Trouver l’inspiration <span aria-hidden="true">↗</span>
-        </a>
+        <AccountControls />
       </header>
       <main id="contenu">
         <section id="accueil" className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
+            {session.isAuthenticated && (
+              <p className="welcome-message" role="status">
+                Bienvenue chez EDEN, {session.username}.
+              </p>
+            )}
             <p className="eyebrow">UNE PLACE POUR LE VIVANT</p>
             <h1 id="hero-title">
               La nature,
