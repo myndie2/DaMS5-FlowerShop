@@ -16,5 +16,32 @@
   "mobile": {
     "home": "Accueil",
     "account": "Mon compte"
+  },
+  "cart": {
+    "tab": "Panier",
+    "title": "Mon panier",
+    "loading": "Chargement du panier",
+    "retry": "Réessayer",
+    "empty": "Votre panier est vide",
+    "item": "Article",
+    "variantPrice": "Variante {{variant}} · {{price}} / unité",
+    "decrease": "Diminuer la quantité de {{name}}",
+    "increase": "Augmenter la quantité de {{name}}",
+    "quantity": "Quantité : {{count}}",
+    "removeItem": "Retirer {{name}} du panier",
+    "remove": "Retirer",
+    "code": "Code promo",
+    "removeCode": "Retirer le code",
+    "codePlaceholder": "Votre code",
+    "apply": "Appliquer",
+    "subtotal": "Sous-total",
+    "discount": "Remise",
+    "total": "Total",
+    "ineligible": "Ce code promo ne s’applique pas à votre panier.",
+    "unknownCode": "Ce code promo est introuvable.",
+    "unavailable": "Le panier n’est pas disponible sur cette Gateway.",
+    "rateLimited": "Trop de requêtes. Réessayez dans un instant.",
+    "loadError": "Impossible de charger le panier. Réessayez.",
+    "updateError": "Impossible de mettre à jour le panier. Réessayez."
   }
 }

@@ -16,5 +16,32 @@
   "mobile": {
     "home": "Home",
     "account": "My account"
+  },
+  "cart": {
+    "tab": "Cart",
+    "title": "My cart",
+    "loading": "Loading cart",
+    "retry": "Try again",
+    "empty": "Your cart is empty",
+    "item": "Item",
+    "variantPrice": "Variant {{variant}} · {{price}} per item",
+    "decrease": "Decrease quantity of {{name}}",
+    "increase": "Increase quantity of {{name}}",
+    "quantity": "Quantity: {{count}}",
+    "removeItem": "Remove {{name}} from the cart",
+    "remove": "Remove",
+    "code": "Promo code",
+    "removeCode": "Remove code",
+    "codePlaceholder": "Your code",
+    "apply": "Apply",
+    "subtotal": "Subtotal",
+    "discount": "Discount",
+    "total": "Total",
+    "ineligible": "This promo code does not apply to your cart.",
+    "unknownCode": "This promo code was not found.",
+    "unavailable": "The cart is unavailable on this gateway.",
+    "rateLimited": "Too many requests. Try again in a moment.",
+    "loadError": "Could not load the cart. Try again.",
+    "updateError": "Could not update the cart. Try again."
   }
 }

@@ -52,10 +52,16 @@ export function createApiClient({
           headers = localizedHeaders;
         }
       }
-      const response = await fetcher(url, { ...init, headers, credentials: "omit" });
+      const response = await fetcher(url, {
+        ...init,
+        headers,
+        credentials: init.credentials ?? "omit",
+      });
       if (!response.ok) throw new ApiError(response.status);
       if (response.status === 204) return undefined;
       return (await response.json()) as T;
     },
   };
 }
+
+export { createAnonymousCartClient, type Cart, type CartItem } from "./cart";
