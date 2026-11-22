@@ -1,9 +1,10 @@
 import { afterEach, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { HomePage } from "./HomePage";
+import { MemoryRouter } from "react-router-dom";
 afterEach(cleanup);
 it("permet de découvrir chaque univers sans dépendre du backend", () => {
-  render(<HomePage />);
+  render(<MemoryRouter><HomePage /></MemoryRouter>);
   expect(
     screen.getByRole("heading", { name: "Un intérieur qui respire." }),
   ).toBeTruthy();
