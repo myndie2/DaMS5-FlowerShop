@@ -1,0 +1,482 @@
+{
+  "evaluation_interval": "1m",
+  "tests": [
+    {
+      "name": "100 requêtes sans série 5xx",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"200\",instance=\"a\"}",
+          "values": "0+20x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "expr": "(sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "(0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "(100 * (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / (0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "(0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "(vector(0) unless min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"})) or ((0 * min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) + 1) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 0)) or ((vector(2) unless sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 3) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) == 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 4) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1))",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "90 succès et 10 erreurs",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"200\",instance=\"a\"}",
+          "values": "0+18x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"500\",instance=\"a\"}",
+          "values": "0+2x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 90
+            }
+          ]
+        },
+        {
+          "expr": "sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "expr": "(sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "expr": "(100 * (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / (0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1000
+            }
+          ]
+        },
+        {
+          "expr": "(0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": -9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sans trafic avec compteurs présents",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"200\",instance=\"a\"}",
+          "values": "5+0x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "(100 * (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / (0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "(0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "(vector(0) unless min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"})) or ((0 * min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) + 1) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 0)) or ((vector(2) unless sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 3) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) == 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 4) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1))",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Collecte en échec",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "0+0x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"200\",instance=\"a\"}",
+          "values": "0+20x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "(vector(0) unless min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"})) or ((0 * min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) + 1) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 0)) or ((vector(2) unless sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 3) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) == 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 4) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1))",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cible absente",
+      "interval": "1m",
+      "input_series": [],
+      "promql_expr_test": [
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "(vector(0) unless min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"})) or ((0 * min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) + 1) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 0)) or ((vector(2) unless sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 3) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) == 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 4) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1))",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Aucun compteur HTTP",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "1+0x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "(vector(0) unless min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"})) or ((0 * min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) + 1) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 0)) or ((vector(2) unless sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 3) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) == 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) + 4) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1))",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Toutes les requêtes en erreur",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"503\",instance=\"a\"}",
+          "values": "0+20x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "(100 * (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / (0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 10000
+            }
+          ]
+        },
+        {
+          "expr": "(0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m]))))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": -99
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4xx inclus comme réponses sans erreur serveur",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"400\",instance=\"a\"}",
+          "values": "0+20x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "expr": "(sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Agrégation pondérée sur deux instances",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"200\",instance=\"a\"}",
+          "values": "0+18x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"500\",instance=\"b\"}",
+          "values": "0+2x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 90
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Redémarrage du compteur",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",instance=\"a\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"200\",instance=\"a\"}",
+          "values": "0 20 40 0 20 40"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 75
+            }
+          ]
+        },
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[5m])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[5m])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 100
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fenêtre réelle de sept jours",
+      "interval": "1h",
+      "input_series": [
+        {
+          "series": "up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}",
+          "values": "1+0x168"
+        },
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=\"200\"}",
+          "values": "0+1x168"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "168h",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 168
+            }
+          ]
+        },
+        {
+          "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) / sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "168h",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "expr": "(100 * (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) / (0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) > 0) and (min(up{namespace=\"polytech-dams5-02\",service=\"flowershop-product-service\"}) == 1)",
+          "eval_time": "168h",
+          "exp_samples": [
+            {
+              "labels": "{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "fuzzy_compare": true
+}
