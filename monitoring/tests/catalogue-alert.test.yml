@@ -1,0 +1,295 @@
+rule_files:
+- catalogue-alert.rules.yml
+evaluation_interval: 30s
+fuzzy_compare: true
+tests:
+- name: Aucun 5xx
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="200",instance="a"}
+    values: 0+20x10
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+- name: Dix pour cent d erreurs
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="200",instance="a"}
+    values: 0+18x10
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="500",instance="a"}
+    values: 0+2x10
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 10
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts:
+    - exp_labels: {}
+      exp_annotations: {}
+- name: Toutes les requêtes en erreur
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="503",instance="a"}
+    values: 0+20x10
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 100
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts:
+    - exp_labels: {}
+      exp_annotations: {}
+- name: Dix neuf requêtes seulement
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="500",instance="a"}
+    values: 0+3.8x10
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+- name: Exactement vingt requêtes
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="500",instance="a"}
+    values: 0+4x10
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 100
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 8m
+    alertname: Catalogue5xxTest
+    exp_alerts:
+    - exp_labels: {}
+      exp_annotations: {}
+- name: Exactement cinq pour cent
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="200",instance="a"}
+    values: 0+19x10
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="500",instance="a"}
+    values: 0+1x10
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 5
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+- name: Aucun trafic
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="200",instance="a"}
+    values: 5+0x10
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+- name: Aucune donnée
+  interval: 1m
+  input_series: []
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples: []
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+- name: Agrégation pondérée
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="200",instance="a"}
+    values: 0+18x10
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="500",instance="b"}
+    values: 0+2x10
+  promql_expr_test:
+  - expr: "(\n  100 *\n  (\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\",\n      status=~\"5..\"\n\
+      \    }[5m]))\n    or\n    (\n      0 * sum(increase(http_server_requests_seconds_count{\n\
+      \        namespace=\"polytech-dams5-02\",\n        service=\"flowershop-product-service\"\
+      ,\n        method=\"GET\",\n        uri=\"/products\"\n      }[5m]))\n    )\n\
+      \  )\n  /\n  clamp_min(\n    sum(increase(http_server_requests_seconds_count{\n\
+      \      namespace=\"polytech-dams5-02\",\n      service=\"flowershop-product-service\"\
+      ,\n      method=\"GET\",\n      uri=\"/products\"\n    }[5m])),\n    1\n  )\n\
+      )\n*\n(\n  sum(increase(http_server_requests_seconds_count{\n    namespace=\"\
+      polytech-dams5-02\",\n    service=\"flowershop-product-service\",\n    method=\"\
+      GET\",\n    uri=\"/products\"\n  }[5m])) >= bool 20\n)"
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 10
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts:
+    - exp_labels: {}
+      exp_annotations: {}
+- name: Retour à la normale après sortie des erreurs de la fenêtre
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="500",instance="a"}
+    values: 0 20 40 60 80 100 100 100 100 100 100 100
+  - series: http_server_requests_seconds_count{namespace="polytech-dams5-02",service="flowershop-product-service",method="GET",uri="/products",status="200",instance="a"}
+    values: 0 0 0 0 0 0 20 40 60 80 100 120
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: Catalogue5xxTest
+    exp_alerts:
+    - exp_labels: {}
+      exp_annotations: {}
+  - eval_time: 11m
+    alertname: Catalogue5xxTest
+    exp_alerts: []
