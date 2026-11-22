@@ -8,6 +8,9 @@ data:
   CONFIG_SERVER_URL: http://flowershop-config-server:8888
   SERVER_ADDRESS: "0.0.0.0"
   SERVER_PORT: "8086"
+  MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
+  MANAGEMENT_SERVER_PORT: "9096"
+  MONITORING_ENABLED: "true"
   ORDER_DB_URL: jdbc:postgresql://flowershop-order-db:5432/orders
   ORDER_DB_USER: orders
   KAFKA_BOOTSTRAP_SERVERS: flowershop-kafka:9092
@@ -76,6 +79,8 @@ spec:
           ports:
             - name: http
               containerPort: 8086
+            - name: monitoring
+              containerPort: 9096
           envFrom:
             - configMapRef:
                 name: flowershop-order-config
@@ -89,6 +94,16 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: flowershop-config-access
+                  key: password
+            - name: MONITORING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
                   key: password
             - name: ORDER_DB_PASSWORD
               valueFrom:
@@ -146,6 +161,8 @@ kind: Service
 metadata:
   name: flowershop-order-service
   namespace: polytech-dams5-02
+  labels:
+    app: flowershop-order-service
 spec:
   type: ClusterIP
   selector:
@@ -154,6 +171,9 @@ spec:
     - name: http
       port: 8086
       targetPort: http
+    - name: monitoring
+      port: 9096
+      targetPort: monitoring
 ---
 apiVersion: v1
 kind: Service
