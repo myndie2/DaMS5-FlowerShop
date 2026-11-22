@@ -1,0 +1,532 @@
+{
+  "dataset": "DEMO87",
+  "revision": 2,
+  "products": [
+    {
+      "number": 1,
+      "source_image": "bouquet1.webp",
+      "image": "images/bouquet1.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet rose et blanc",
+        "en": "Pink and white bouquet",
+        "es": "Ramo rosa y blanco",
+        "it": "Bouquet rosa e bianco"
+      },
+      "descriptions": {
+        "fr": "Bouquet rose et blanc. Composition photographiée aux tons rose et blanc.",
+        "en": "Pink and white bouquet. Floral demonstration catalogue.",
+        "es": "Ramo rosa y blanco. Catálogo floral de demostración.",
+        "it": "Bouquet rosa e bianco. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rose et blanc",
+      "identification_notes": "Gerberas roses, roses et fleurs blanches ; variétés à confirmer.",
+      "amount_ht": "25.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 2,
+      "source_image": "bouquet2.webp",
+      "image": "images/bouquet2.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet éclat orangé",
+        "en": "Orange radiance bouquet",
+        "es": "Ramo destello naranja",
+        "it": "Bouquet splendore arancio"
+      },
+      "descriptions": {
+        "fr": "Bouquet éclat orangé. Composition photographiée aux tons multicolore.",
+        "en": "Orange radiance bouquet. Floral demonstration catalogue.",
+        "es": "Ramo destello naranja. Catálogo floral de demostración.",
+        "it": "Bouquet splendore arancio. Catalogo floreale dimostrativo."
+      },
+      "colour": "Multicolore",
+      "identification_notes": "Roses orangées et fleurs rouges ; identification des fleurs secondaires incertaine.",
+      "amount_ht": "32.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 3,
+      "source_image": "bouquet3.webp",
+      "image": "images/bouquet3.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet de roses rouges et lys blancs",
+        "en": "Red roses and white lilies bouquet",
+        "es": "Ramo de rosas rojas y lirios blancos",
+        "it": "Bouquet di rose rosse e gigli bianchi"
+      },
+      "descriptions": {
+        "fr": "Bouquet de roses rouges et lys blancs. Composition photographiée aux tons rouge et blanc.",
+        "en": "Red roses and white lilies bouquet. Floral demonstration catalogue.",
+        "es": "Ramo de rosas rojas y lirios blancos. Catálogo floral de demostración.",
+        "it": "Bouquet di rose rosse e gigli bianchi. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rouge et blanc",
+      "identification_notes": "Roses rouges et lys blancs bien visibles.",
+      "amount_ht": "35.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 4,
+      "source_image": "bouquet4.webp",
+      "image": "images/bouquet4.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet champêtre rose",
+        "en": "Pink country bouquet",
+        "es": "Ramo campestre rosa",
+        "it": "Bouquet campestre rosa"
+      },
+      "descriptions": {
+        "fr": "Bouquet champêtre rose. Composition photographiée aux tons rose.",
+        "en": "Pink country bouquet. Floral demonstration catalogue.",
+        "es": "Ramo campestre rosa. Catálogo floral de demostración.",
+        "it": "Bouquet campestre rosa. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rose",
+      "identification_notes": "Roses roses et fleurs roses en grappes ; espèces secondaires à confirmer.",
+      "amount_ht": "29.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 5,
+      "source_image": "bouquet5.webp",
+      "image": "images/bouquet5.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet douceur pastel",
+        "en": "Soft pastel bouquet",
+        "es": "Ramo suavidad pastel",
+        "it": "Bouquet dolcezza pastello"
+      },
+      "descriptions": {
+        "fr": "Bouquet douceur pastel. Composition photographiée aux tons rose.",
+        "en": "Soft pastel bouquet. Floral demonstration catalogue.",
+        "es": "Ramo suavidad pastel. Catálogo floral de demostración.",
+        "it": "Bouquet dolcezza pastello. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rose",
+      "identification_notes": "Gerberas roses, roses claires et petites fleurs blanches.",
+      "amount_ht": "24.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 6,
+      "source_image": "bouquet6.webp",
+      "image": "images/bouquet6.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet soleil multicolore",
+        "en": "Multicolour sunshine bouquet",
+        "es": "Ramo sol multicolor",
+        "it": "Bouquet sole multicolore"
+      },
+      "descriptions": {
+        "fr": "Bouquet soleil multicolore. Composition photographiée aux tons jaune et orange.",
+        "en": "Multicolour sunshine bouquet. Floral demonstration catalogue.",
+        "es": "Ramo sol multicolor. Catálogo floral de demostración.",
+        "it": "Bouquet sole multicolore. Catalogo floreale dimostrativo."
+      },
+      "colour": "Jaune et orange",
+      "identification_notes": "Gerberas jaunes/orangés, petites fleurs blanches et autres fleurs orangées.",
+      "amount_ht": "22.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 7,
+      "source_image": "bouquet7.webp",
+      "image": "images/bouquet7.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet rouge et rose",
+        "en": "Red and pink bouquet",
+        "es": "Ramo rojo y rosa",
+        "it": "Bouquet rosso e rosa"
+      },
+      "descriptions": {
+        "fr": "Bouquet rouge et rose. Composition photographiée aux tons rouge et rose.",
+        "en": "Red and pink bouquet. Floral demonstration catalogue.",
+        "es": "Ramo rojo y rosa. Catálogo floral de demostración.",
+        "it": "Bouquet rosso e rosa. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rouge et rose",
+      "identification_notes": "Roses rouges, fleurs roses et baies décoratives ; espèces secondaires à confirmer.",
+      "amount_ht": "31.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 8,
+      "source_image": "bouquet8.webp",
+      "image": "images/bouquet8.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Composition de roses rouges",
+        "en": "Red rose arrangement",
+        "es": "Composición de rosas rojas",
+        "it": "Composizione di rose rosse"
+      },
+      "descriptions": {
+        "fr": "Composition de roses rouges. Composition photographiée aux tons rouge.",
+        "en": "Red rose arrangement. Floral demonstration catalogue.",
+        "es": "Composición de rosas rojas. Catálogo floral de demostración.",
+        "it": "Composizione di rose rosse. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rouge",
+      "identification_notes": "Roses rouges ; ne pas déduire un nombre exact de tiges.",
+      "amount_ht": "38.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 9,
+      "source_image": "bouquet10.webp",
+      "image": "images/bouquet10.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet tendre en vase",
+        "en": "Gentle bouquet in a vase",
+        "es": "Ramo delicado en jarrón",
+        "it": "Bouquet delicato in vaso"
+      },
+      "descriptions": {
+        "fr": "Bouquet tendre en vase. Composition photographiée aux tons rose.",
+        "en": "Gentle bouquet in a vase. Floral demonstration catalogue.",
+        "es": "Ramo delicado en jarrón. Catálogo floral de demostración.",
+        "it": "Bouquet delicato in vaso. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rose",
+      "identification_notes": "Gerberas roses, roses pâles et petites fleurs mauves.",
+      "amount_ht": "27.00",
+      "active": true,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 10,
+      "source_image": "bouquet11.webp",
+      "image": "images/bouquet11.webp",
+      "category": "bouquets",
+      "names": {
+        "fr": "Bouquet blanc lumineux",
+        "en": "Bright white bouquet",
+        "es": "Ramo blanco luminoso",
+        "it": "Bouquet bianco luminoso"
+      },
+      "descriptions": {
+        "fr": "Bouquet blanc lumineux. Composition photographiée aux tons blanc.",
+        "en": "Bright white bouquet. Floral demonstration catalogue.",
+        "es": "Ramo blanco luminoso. Catálogo floral de demostración.",
+        "it": "Bouquet bianco luminoso. Catalogo floreale dimostrativo."
+      },
+      "colour": "Blanc",
+      "identification_notes": "Roses blanches et fleurs blanches allongées, possiblement alstroemères.",
+      "amount_ht": "30.00",
+      "active": false,
+      "formats": [
+        "S",
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 11,
+      "source_image": "plante1.webp",
+      "image": "images/plante1.webp",
+      "category": "plantes",
+      "names": {
+        "fr": "Orchidée rose en pot",
+        "en": "Pink potted orchid",
+        "es": "Orquídea rosa en maceta",
+        "it": "Orchidea rosa in vaso"
+      },
+      "descriptions": {
+        "fr": "Orchidée rose en pot. Composition photographiée aux tons rose.",
+        "en": "Pink potted orchid. Floral demonstration catalogue.",
+        "es": "Orquídea rosa en maceta. Catálogo floral de demostración.",
+        "it": "Orchidea rosa in vaso. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rose",
+      "identification_notes": "Orchidée de type Phalaenopsis rose probable.",
+      "amount_ht": "23.00",
+      "active": true,
+      "formats": [
+        "STD"
+      ]
+    },
+    {
+      "number": 12,
+      "source_image": "plante2.webp",
+      "image": "images/plante2.webp",
+      "category": "plantes",
+      "names": {
+        "fr": "Anthurium rouge en pot",
+        "en": "Red potted anthurium",
+        "es": "Anturio rojo en maceta",
+        "it": "Anthurium rosso in vaso"
+      },
+      "descriptions": {
+        "fr": "Anthurium rouge en pot. Composition photographiée aux tons rouge.",
+        "en": "Red potted anthurium. Floral demonstration catalogue.",
+        "es": "Anturio rojo en maceta. Catálogo floral de demostración.",
+        "it": "Anthurium rosso in vaso. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rouge",
+      "identification_notes": "Anthurium rouge probable : spathes rouges et feuilles brillantes.",
+      "amount_ht": "26.00",
+      "active": true,
+      "formats": [
+        "STD"
+      ]
+    },
+    {
+      "number": 13,
+      "source_image": "plante3.webp",
+      "image": "images/plante3.webp",
+      "category": "plantes",
+      "names": {
+        "fr": "Orchidée blanche en pot",
+        "en": "White potted orchid",
+        "es": "Orquídea blanca en maceta",
+        "it": "Orchidea bianca in vaso"
+      },
+      "descriptions": {
+        "fr": "Orchidée blanche en pot. Composition photographiée aux tons blanc.",
+        "en": "White potted orchid. Floral demonstration catalogue.",
+        "es": "Orquídea blanca en maceta. Catálogo floral de demostración.",
+        "it": "Orchidea bianca in vaso. Catalogo floreale dimostrativo."
+      },
+      "colour": "Blanc",
+      "identification_notes": "Orchidée de type Phalaenopsis blanche probable.",
+      "amount_ht": "25.00",
+      "active": true,
+      "formats": [
+        "STD"
+      ]
+    },
+    {
+      "number": 14,
+      "source_image": "plante4.webp",
+      "image": "images/plante4.webp",
+      "category": "plantes",
+      "names": {
+        "fr": "Plante verte en panier",
+        "en": "Green plant in a basket",
+        "es": "Planta verde en cesta",
+        "it": "Pianta verde in cesto"
+      },
+      "descriptions": {
+        "fr": "Plante verte en panier. Composition photographiée aux tons vert.",
+        "en": "Green plant in a basket. Floral demonstration catalogue.",
+        "es": "Planta verde en cesta. Catálogo floral de demostración.",
+        "it": "Pianta verde in cesto. Catalogo floreale dimostrativo."
+      },
+      "colour": "Vert",
+      "identification_notes": "Pachira probable, cohérent avec le nom du fichier original ; identification à confirmer.",
+      "amount_ht": "34.00",
+      "active": true,
+      "formats": [
+        "STD"
+      ]
+    },
+    {
+      "number": 15,
+      "source_image": "Deuil1.webp",
+      "image": "images/deuil1.webp",
+      "category": "deuil",
+      "names": {
+        "fr": "Coupe de plantes fleuries",
+        "en": "Flowering plant tribute bowl",
+        "es": "Centro de plantas floridas",
+        "it": "Ciotola commemorativa di piante fiorite"
+      },
+      "descriptions": {
+        "fr": "Coupe de plantes fleuries. Composition photographiée aux tons multicolore.",
+        "en": "Flowering plant tribute bowl. Floral demonstration catalogue.",
+        "es": "Centro de plantas floridas. Catálogo floral de demostración.",
+        "it": "Ciotola commemorativa di piante fiorite. Catalogo floreale dimostrativo."
+      },
+      "colour": "Multicolore",
+      "identification_notes": "Coupe avec feuillage panaché, fleurs jaunes et rouges ; kalanchoé possible.",
+      "amount_ht": "42.00",
+      "active": true,
+      "formats": [
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 16,
+      "source_image": "deuil2.webp",
+      "image": "images/deuil2.webp",
+      "category": "deuil",
+      "names": {
+        "fr": "Gerbe rose et blanche",
+        "en": "Pink and white tribute spray",
+        "es": "Ramo funerario rosa y blanco",
+        "it": "Composizione funebre rosa e bianca"
+      },
+      "descriptions": {
+        "fr": "Gerbe rose et blanche. Composition photographiée aux tons rose et blanc.",
+        "en": "Pink and white tribute spray. Floral demonstration catalogue.",
+        "es": "Ramo funerario rosa y blanco. Catálogo floral de demostración.",
+        "it": "Composizione funebre rosa e bianca. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rose et blanc",
+      "identification_notes": "Lys blancs, roses roses et autres fleurs roses.",
+      "amount_ht": "58.00",
+      "active": true,
+      "formats": [
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 17,
+      "source_image": "deuil3.webp",
+      "image": "images/deuil3.webp",
+      "category": "deuil",
+      "names": {
+        "fr": "Composition hommage pastel",
+        "en": "Pastel tribute arrangement",
+        "es": "Composición homenaje pastel",
+        "it": "Composizione omaggio pastello"
+      },
+      "descriptions": {
+        "fr": "Composition hommage pastel. Composition photographiée aux tons rose et blanc.",
+        "en": "Pastel tribute arrangement. Floral demonstration catalogue.",
+        "es": "Composición homenaje pastel. Catálogo floral de demostración.",
+        "it": "Composizione omaggio pastello. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rose et blanc",
+      "identification_notes": "Roses roses et fleurs blanches en masses ; hortensias possibles.",
+      "amount_ht": "52.00",
+      "active": true,
+      "formats": [
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 18,
+      "source_image": "deuil5.webp",
+      "image": "images/deuil5.webp",
+      "category": "deuil",
+      "names": {
+        "fr": "Composition souvenir rose et blanc",
+        "en": "Pink and white remembrance arrangement",
+        "es": "Composición recuerdo rosa y blanco",
+        "it": "Composizione ricordo rosa e bianca"
+      },
+      "descriptions": {
+        "fr": "Composition souvenir rose et blanc. Composition photographiée aux tons rose et blanc.",
+        "en": "Pink and white remembrance arrangement. Floral demonstration catalogue.",
+        "es": "Composición recuerdo rosa y blanco. Catálogo floral de demostración.",
+        "it": "Composizione ricordo rosa e bianca. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rose et blanc",
+      "identification_notes": "Lys blancs et fleurs roses/blanches ; espèces secondaires à confirmer.",
+      "amount_ht": "49.00",
+      "active": true,
+      "formats": [
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 19,
+      "source_image": "deuil6.webp",
+      "image": "images/deuil6.webp",
+      "category": "deuil",
+      "names": {
+        "fr": "Coupe végétale de recueillement",
+        "en": "Green remembrance bowl",
+        "es": "Centro vegetal de recogimiento",
+        "it": "Ciotola verde del ricordo"
+      },
+      "descriptions": {
+        "fr": "Coupe végétale de recueillement. Composition photographiée aux tons vert et rose.",
+        "en": "Green remembrance bowl. Floral demonstration catalogue.",
+        "es": "Centro vegetal de recogimiento. Catálogo floral de demostración.",
+        "it": "Ciotola verde del ricordo. Catalogo floreale dimostrativo."
+      },
+      "colour": "Vert et rose",
+      "identification_notes": "Petit conifère et plantes fleuries ; bruyère possible.",
+      "amount_ht": "36.00",
+      "active": true,
+      "formats": [
+        "M",
+        "L"
+      ]
+    },
+    {
+      "number": 20,
+      "source_image": "deuil7.webp",
+      "image": "images/deuil7.webp",
+      "category": "deuil",
+      "names": {
+        "fr": "Composition hommage rouge",
+        "en": "Red tribute arrangement",
+        "es": "Composición homenaje rojo",
+        "it": "Composizione omaggio rosso"
+      },
+      "descriptions": {
+        "fr": "Composition hommage rouge. Composition photographiée aux tons rouge.",
+        "en": "Red tribute arrangement. Floral demonstration catalogue.",
+        "es": "Composición homenaje rojo. Catálogo floral de demostración.",
+        "it": "Composizione omaggio rosso. Catalogo floreale dimostrativo."
+      },
+      "colour": "Rouge",
+      "identification_notes": "Gerberas rouges et fleurs rouges à pétales frangés, possiblement œillets.",
+      "amount_ht": "55.00",
+      "active": false,
+      "formats": [
+        "M",
+        "L"
+      ]
+    }
+  ]
+}
