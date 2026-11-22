@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { HomePage } from "./HomePage";
+import { MemoryRouter } from "react-router-dom";
 const { session } = vi.hoisted(() => ({
   session: {
     status: "anonymous",
@@ -24,8 +25,11 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 afterEach(cleanup);
+function renderHome() {
+  return render(<MemoryRouter><HomePage /></MemoryRouter>);
+}
 it("permet de découvrir chaque univers sans dépendre du backend", () => {
-  render(<HomePage />);
+  renderHome();
   expect(
     screen.getByRole("heading", { name: "Un intérieur qui respire." }),
   ).toBeTruthy();
@@ -44,7 +48,7 @@ it("permet de découvrir chaque univers sans dépendre du backend", () => {
 });
 
 it("remplace le lien inspiration par la connexion à Keycloak", () => {
-  render(<HomePage />);
+  renderHome();
   fireEvent.click(screen.getByRole("button", { name: /Se connecter/ }));
   expect(session.login).toHaveBeenCalledOnce();
   expect(screen.queryByText(/Trouver l’inspiration/)).toBeNull();
@@ -55,10 +59,11 @@ it("accueille un utilisateur connecté sur la même page EDEN", () => {
     isAuthenticated: true,
     username: "Lysa",
   });
-  render(<HomePage />);
+  renderHome();
   expect(screen.getByText("Bienvenue chez EDEN, Lysa.")).toBeTruthy();
   expect(screen.queryByLabelText("Rôle administrateur")).toBeNull();
   expect(screen.getByRole("heading", { name: /La nature/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Catalogue" }).getAttribute("href")).toBe("/?view=catalogue");
   fireEvent.click(screen.getByRole("button", { name: "Se déconnecter" }));
   expect(session.logout).toHaveBeenCalledOnce();
 });
@@ -69,14 +74,14 @@ it("affiche ADMIN uniquement pour la session possédant ce rôle", () => {
     username: "Tom",
     isAdmin: true,
   });
-  render(<HomePage />);
+  renderHome();
   expect(screen.getByLabelText("Rôle administrateur").textContent).toBe(
     "ADMIN",
   );
 });
 it("conserve l'accueil public quand Keycloak est indisponible", () => {
   session.status = "error";
-  render(<HomePage />);
+  renderHome();
   expect(screen.getByRole("alert").textContent).toContain(
     "Connexion indisponible",
   );
