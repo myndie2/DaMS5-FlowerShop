@@ -8,20 +8,35 @@ data:
   CONFIG_SERVER_URL: http://flowershop-config-server:8888
   SERVER_ADDRESS: "0.0.0.0"
   SERVER_PORT: "8086"
+  MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
+  MANAGEMENT_SERVER_PORT: "9096"
+  MONITORING_ENABLED: "true"
   ORDER_DB_URL: jdbc:postgresql://flowershop-order-db:5432/orders
   ORDER_DB_USER: orders
   KAFKA_BOOTSTRAP_SERVERS: flowershop-kafka:9092
   KEYCLOAK_ISSUER_URI: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
   KEYCLOAK_JWK_SET_URI: http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs
   ORDER_JWT_AUDIENCE: order-service
-  ORDER_CREATION_ENABLED: "false"
-  ORDER_CONSULTATION_ENABLED: "false"
-  ORDER_PAYMENTS_ENABLED: "false"
-  ORDER_WEBHOOK_ENABLED: "false"
+  ORDER_CREATION_ENABLED: "true"
+  ORDER_CONSULTATION_ENABLED: "true"
+  ORDER_PAYMENTS_ENABLED: "true"
+  ORDER_WEBHOOK_ENABLED: "true"
   ORDER_REFUNDS_ENABLED: "false"
   ORDER_DELIVERY_ENABLED: "false"
   ORDER_OUTBOX_ENABLED: "false"
-  ORDER_STOCK_ENABLED: "false"
+  ORDER_STOCK_ENABLED: "true"
+  ORDER_STOCK_HTTP_ENABLED: "true"
+  ORDER_STOCK_SCHEDULER_ENABLED: "true"
+  ORDER_SHIPPING_CENTS: "300"
+  ORDER_PAYMENT_WINDOW: 20m
+  CART_SERVICE_URL: http://flowershop-cart-service:8080
+  USER_SERVICE_URL: http://flowershop-user-service:8081
+  PRODUCT_SERVICE_URL: http://flowershop-product-service:8082
+  PROMOTION_SERVICE_URL: http://flowershop-promotion-service:8080
+  ORDER_STOCK_TOKEN_URI: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop/protocol/openid-connect/token
+  ORDER_STOCK_CLIENT_ID: order-service
+  ORDER_CATALOG_TOKEN_URI: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop/protocol/openid-connect/token
+  ORDER_CATALOG_CLIENT_ID: order-service
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60"
 ---
 apiVersion: apps/v1
@@ -64,6 +79,8 @@ spec:
           ports:
             - name: http
               containerPort: 8086
+            - name: monitoring
+              containerPort: 9096
           envFrom:
             - configMapRef:
                 name: flowershop-order-config
@@ -78,6 +95,16 @@ spec:
                 secretKeyRef:
                   name: flowershop-config-access
                   key: password
+            - name: MONITORING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: password
             - name: ORDER_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -88,13 +115,21 @@ spec:
                 secretKeyRef:
                   name: flowershop-order-stripe
                   key: api-key
-                  optional: true
             - name: STRIPE_WEBHOOK_SECRET
               valueFrom:
                 secretKeyRef:
                   name: flowershop-order-stripe
                   key: webhook-secret
-                  optional: true
+            - name: ORDER_STOCK_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-order-oauth
+                  key: client-secret
+            - name: ORDER_CATALOG_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-order-oauth
+                  key: client-secret
           startupProbe:
             httpGet:
               path: /livez
@@ -126,6 +161,8 @@ kind: Service
 metadata:
   name: flowershop-order-service
   namespace: polytech-dams5-02
+  labels:
+    app: flowershop-order-service
 spec:
   type: ClusterIP
   selector:
@@ -134,6 +171,9 @@ spec:
     - name: http
       port: 8086
       targetPort: http
+    - name: monitoring
+      port: 9096
+      targetPort: monitoring
 ---
 apiVersion: v1
 kind: Service
