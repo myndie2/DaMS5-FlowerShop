@@ -231,3 +231,14 @@ Les requêtes et les conditions utilisent les noms réels des Services Kubernete
 | PromotionService | `flowershop-promotion-service` |
 | CartService | `flowershop-cart-service` |
 | OrderService | `flowershop-order-service` |
+
+## SLI, SLO et budget d’erreur — catalogue
+
+L’onglet **SLO catalogue** mesure les réponses sans erreur serveur pour
+`GET /products` dans ProductService. L’objectif initial est 99 % sur 7 jours
+glissants, avec un budget de 1 % des requêtes observées. Cette mesure ne couvre
+pas la disponibilité de bout en bout via la Gateway.
+
+Voir [la définition, les calculs et la procédure de validation](docs/slo-catalogue.md).
+Les états sans trafic, sans données et en échec de collecte sont distingués.
+La fenêtre de cet onglet est fixe et indépendante du sélecteur temporel Grafana.
