@@ -1,3 +1,4 @@
+import { auth } from "./lib/auth";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { colors } from "@flowershop/design-tokens";
@@ -16,3 +17,6 @@ createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// L’accueil public reste visible même si le fournisseur d’identité est indisponible.
+void auth.initialize();

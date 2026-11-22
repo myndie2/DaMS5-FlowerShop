@@ -10,12 +10,13 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@flowershop/api-client": "*",
+    "@flowershop/design-tokens": "*",
+    "@flowershop/i18n": "*",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router-dom": "7.18.5",
-    "@flowershop/api-client": "*",
-    "@flowershop/i18n": "*",
-    "@flowershop/design-tokens": "*"
+    "@flowershop/web-auth": "*"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
