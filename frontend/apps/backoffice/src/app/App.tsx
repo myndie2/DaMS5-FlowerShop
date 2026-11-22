@@ -1,3 +1,4 @@
+import { AuthControls } from "../features/authentication/AuthControls";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { useEffect } from "react";
 import { availableLanguages, changeLanguage, useTranslation } from "@flowershop/i18n";
@@ -25,6 +26,7 @@ function AdminLayout() {
             ))}
           </select>
         </label>
+        <AuthControls />
       </aside>
       <main id="main-content">
         <Outlet />

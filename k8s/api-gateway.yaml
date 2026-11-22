@@ -82,7 +82,7 @@ spec:
         - name: CART_SERVICE_URL
           value: http://flowershop-cart-service:8080
         - name: CART_ROUTES_ENABLED
-          value: 'false'
+          value: 'true'
         - name: PRODUCT_SERVICE_URL
           value: http://flowershop-product-service:8082
         - name: KEYCLOAK_ISSUER_URI

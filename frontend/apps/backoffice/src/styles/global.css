@@ -88,3 +88,7 @@ p {
   nav { display: flex; }
   main { padding: 24px; }
 }
+
+.auth-panel { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; overflow-wrap: anywhere; }
+.auth-panel button { border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: white; padding: 10px 14px; font: inherit; cursor: pointer; }
+.auth-panel button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }

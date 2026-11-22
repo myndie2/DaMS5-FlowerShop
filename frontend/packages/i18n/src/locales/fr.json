@@ -16,5 +16,18 @@
   "mobile": {
     "home": "Accueil",
     "account": "Mon compte"
+  },
+  "auth": {
+    "loading": "Vérification de la connexion…",
+    "login": "Se connecter",
+    "logout": "Se déconnecter",
+    "signedInAs": "Connecté : {{name}}",
+    "retry": "Réessayer",
+    "required": "Connexion nécessaire",
+    "forbidden": "Accès refusé",
+    "forbiddenDescription": "Votre compte ne possède pas le rôle requis.",
+    "initializationError": "La connexion à Keycloak est indisponible. Vérifiez la configuration ou réessayez.",
+    "expired": "Votre session a expiré. Reconnectez-vous pour continuer.",
+    "redirectError": "La connexion ou la déconnexion a échoué. Veuillez réessayer."
   }
 }
