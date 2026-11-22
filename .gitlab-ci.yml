@@ -1249,11 +1249,11 @@ test_user_service:
       junit: user-service/build/test-results/test/TEST-*.xml
     paths:
       - user-service/build/reports/tests/test/
-      - user-service/build/libs/user-service.jar
     expire_in: 1 hour
 
 image_user_service:
-  rules: *user_checks
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
   extends: .image_local
   dependencies: [test_user_service]
   variables:

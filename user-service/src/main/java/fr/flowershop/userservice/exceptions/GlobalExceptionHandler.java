@@ -46,6 +46,7 @@ public class GlobalExceptionHandler {
     // Erreur 500 : Toutes les autres exceptions
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGlobalException(Exception ex) {
+        ex.printStackTrace(); 
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Une erreur inattendue s'est produite.");
     }
 
