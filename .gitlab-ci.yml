@@ -1252,16 +1252,20 @@ test_user_service:
     expire_in: 1 hour
 
 image_user_service:
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
+  rules: *user_checks
   extends: .image_local
-  dependencies: [test_user_service]
+  dependencies: []
+  before_script:
+    - bash ci/install-image-tools.sh
+    - dnf install -y java-21-openjdk-devel
+    - cd user-service
+    - sh ./gradlew --include-build ../log-service --no-daemon --console=plain bootJar
+    - cd ..
   variables:
     IMAGE_SERVICE: user-service
     IMAGE_CONTEXT: user-service
     IMAGE_DIGEST_FILE: user-service-image-digest.txt
     IMAGE_JAR: user-service/build/libs/user-service.jar
-
 # Keycloak + UserService: only the image scanned and published by this pipeline.
 deploy_auth:
   stage: deploy
