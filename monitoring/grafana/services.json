@@ -3343,6 +3343,968 @@
             }
           }
         }
+      },
+      "panel-28": {
+        "kind": "Panel",
+        "spec": {
+          "id": 28,
+          "title": "Collecte actuelle",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) or vector(-1)",
+                        "legendFormat": "Collecte actuelle",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "none",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "blue",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "-1": {
+                          "text": "Cible absente",
+                          "index": 0,
+                          "color": "gray"
+                        },
+                        "0": {
+                          "text": "Collecte en échec",
+                          "index": 1,
+                          "color": "red"
+                        },
+                        "1": {
+                          "text": "Collecte OK",
+                          "index": 2,
+                          "color": "green"
+                        }
+                      }
+                    },
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-29": {
+        "kind": "Panel",
+        "spec": {
+          "id": 29,
+          "title": "État de la mesure",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(vector(0) unless min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"})) or ((0 * min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) + 1) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 0)) or ((vector(2) unless sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d]))) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) + 3) and (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) == 0) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1)) or ((0 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) + 4) and (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) > 0) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1))",
+                        "legendFormat": "État de la mesure",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "none",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "blue",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "Cible absente",
+                          "index": 0,
+                          "color": "gray"
+                        },
+                        "1": {
+                          "text": "Collecte en échec",
+                          "index": 1,
+                          "color": "red"
+                        },
+                        "2": {
+                          "text": "Données insuffisantes",
+                          "index": 2,
+                          "color": "gray"
+                        },
+                        "3": {
+                          "text": "Sans trafic observé",
+                          "index": 3,
+                          "color": "gray"
+                        },
+                        "4": {
+                          "text": "Trafic observé",
+                          "index": 4,
+                          "color": "green"
+                        }
+                      }
+                    },
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-30": {
+        "kind": "Panel",
+        "spec": {
+          "id": 30,
+          "title": "SLI — réponses sans 5xx / 7 j",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(100 * (1 - (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) / sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) > 0) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1)",
+                        "legendFormat": "SLI — réponses sans 5xx / 7 j",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 99
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-31": {
+        "kind": "Panel",
+        "spec": {
+          "id": 31,
+          "title": "Objectif SLO / 7 j",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "vector(99)",
+                        "legendFormat": "Objectif SLO / 7 j",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "blue",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-32": {
+        "kind": "Panel",
+        "spec": {
+          "id": 32,
+          "title": "Requêtes estimées / 7 j",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1)",
+                        "legendFormat": "Requêtes estimées / 7 j",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "blue",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-33": {
+        "kind": "Panel",
+        "spec": {
+          "id": 33,
+          "title": "Réponses 5xx estimées / 7 j",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1)",
+                        "legendFormat": "Réponses 5xx estimées / 7 j",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "blue",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-34": {
+        "kind": "Panel",
+        "spec": {
+          "id": 34,
+          "title": "Budget autorisé — requêtes / 7 j",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d]))) and (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) > 0) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1)",
+                        "legendFormat": "Budget autorisé — requêtes / 7 j",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "blue",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-35": {
+        "kind": "Panel",
+        "spec": {
+          "id": 35,
+          "title": "Budget consommé / 7 j",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(100 * (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) / (0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])))) and (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) > 0) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1)",
+                        "legendFormat": "Budget consommé / 7 j",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 100
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-36": {
+        "kind": "Panel",
+        "spec": {
+          "id": 36,
+          "title": "Budget restant — requêtes / 7 j",
+          "description": "GET /products — ProductService uniquement. Fenêtre glissante fixe de 7 jours, indépendante du sélecteur temporel. Les résultats portent sur les observations disponibles ; les lacunes de collecte ne sont pas des succès. Un budget négatif indique un dépassement.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prom-groupe"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(0.01 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) - (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d]))))) and (sum(increase(http_server_requests_seconds_count{namespace=\"$namespace\",service=\"flowershop-product-service\",method=\"GET\",uri=\"/products\"}[7d])) > 0) and (min(up{namespace=\"$namespace\",service=\"flowershop-product-service\"}) == 1)",
+                        "legendFormat": "Budget restant — requêtes / 7 j",
+                        "range": false,
+                        "instant": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.1",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true,
+                "text": {
+                  "valueSize": 20
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "noValue": "Données indisponibles",
+                  "decimals": 2,
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 0
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "Données indisponibles",
+                          "color": "gray",
+                          "index": 99
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
       }
     },
     "layout": {
@@ -3955,6 +4917,151 @@
                                   "variable": "service",
                                   "operator": "equals",
                                   "value": "flowershop-log-service"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "TabsLayoutTab",
+            "spec": {
+              "title": "SLO catalogue",
+              "layout": {
+                "kind": "RowsLayout",
+                "spec": {
+                  "rows": [
+                    {
+                      "kind": "RowsLayoutRow",
+                      "spec": {
+                        "title": "GET /products — SLO 99 % sur 7 jours glissants",
+                        "collapse": false,
+                        "hideHeader": false,
+                        "layout": {
+                          "kind": "GridLayout",
+                          "spec": {
+                            "items": [
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 0,
+                                  "y": 0,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-28"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 8,
+                                  "y": 0,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-29"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 16,
+                                  "y": 0,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-30"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 0,
+                                  "y": 5,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-31"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 8,
+                                  "y": 5,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-32"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 16,
+                                  "y": 5,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-33"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 0,
+                                  "y": 10,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-34"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 8,
+                                  "y": 10,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-35"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 16,
+                                  "y": 10,
+                                  "width": 8,
+                                  "height": 5,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-36"
+                                  }
                                 }
                               }
                             ]
