@@ -44,25 +44,20 @@ CartService l'appelle via sa destination interne configurée.
 
 ## Activation en production
 
-Les routes Cart sont désactivées par défaut : CART_ROUTES_ENABLED=false.
-Le prédicat CartEnabled empêche leur sélection et tout appel à CartService,
-sans empêcher le démarrage des autres routes Gateway.
-La destination est définie localement par CART_SERVICE_URL
-(http://localhost:8083 par défaut) et par le manifeste Kubernetes
-(http://flowershop-cart-service:8080). Cette valeur ne dépend donc pas de
-la présence d'une propriété Cart dans le dépôt Config Server.
+Le manifeste Kubernetes de la Gateway active les routes via
+`CART_ROUTES_ENABLED=true`. Sans configuration explicite, le prédicat
+`CartEnabled` garde les routes désactivées. La destination Kubernetes est
+`http://flowershop-cart-service:8080`.
 
-Avant de passer CART_ROUTES_ENABLED à true dans le manifeste versionné :
+Avant la publication des routes, vérifier le déploiement et la readiness de
+CartService, le compte technique Keycloak et ses dépendances. Après le rollout
+de la Gateway, vérifier en HTTPS le panier anonyme, le parcours avec un JWT
+utilisateur et l’application d’un code promo de test.
 
-- déployer CartService par le digest validé et vérifier son rollout et sa readiness ;
-- vérifier les Secrets, le compte technique Keycloak et les dépendances ;
-- vérifier le service en interne, puis le parcours authentifié après activation ;
-- déployer ensuite la Gateway et vérifier les routes publiques HTTPS.
-
-L'absence de CartService ne doit pas provoquer l'arrêt de la Gateway.
-Les tests de routage activent explicitement Cart et utilisent une cible simulée ;
-ils ne prouvent pas que le service est déployé en production.
-L'activation est lue au démarrage : modifier le manifeste puis effectuer un rollout.
+L’activation est lue au démarrage. Pour désactiver les routes, rétablir
+`CART_ROUTES_ENABLED=false` dans le manifeste et redéployer la Gateway.
+Les tests de routage utilisent une cible simulée. Les vérifications HTTPS
+restent nécessaires pour valider le déploiement.
 
 ## Protection des opérations par cookie
 

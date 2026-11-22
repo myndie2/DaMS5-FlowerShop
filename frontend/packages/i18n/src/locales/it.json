@@ -43,5 +43,18 @@
     "rateLimited": "Troppe richieste. Riprova tra poco.",
     "loadError": "Impossibile caricare il carrello. Riprova.",
     "updateError": "Impossibile aggiornare il carrello. Riprova."
+  },
+  "auth": {
+    "loading": "Verifica della sessione…",
+    "login": "Accedi",
+    "logout": "Esci",
+    "signedInAs": "Accesso effettuato: {{name}}",
+    "retry": "Riprova",
+    "required": "Accesso necessario",
+    "forbidden": "Accesso negato",
+    "forbiddenDescription": "Il tuo account non dispone del ruolo richiesto.",
+    "initializationError": "Keycloak non è disponibile. Verifica la configurazione o riprova.",
+    "expired": "La sessione è scaduta. Accedi di nuovo per continuare.",
+    "redirectError": "Accesso o uscita non riusciti. Riprova."
   }
 }

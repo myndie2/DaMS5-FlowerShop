@@ -43,5 +43,18 @@
     "rateLimited": "Too many requests. Try again in a moment.",
     "loadError": "Could not load the cart. Try again.",
     "updateError": "Could not update the cart. Try again."
+  },
+  "auth": {
+    "loading": "Checking your session…",
+    "login": "Sign in",
+    "logout": "Sign out",
+    "signedInAs": "Signed in: {{name}}",
+    "retry": "Try again",
+    "required": "Sign-in required",
+    "forbidden": "Access denied",
+    "forbiddenDescription": "Your account does not have the required role.",
+    "initializationError": "Keycloak is unavailable. Check the configuration or try again.",
+    "expired": "Your session has expired. Sign in again to continue.",
+    "redirectError": "Sign-in or sign-out failed. Please try again."
   }
 }

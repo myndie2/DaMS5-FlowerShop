@@ -43,5 +43,18 @@
     "rateLimited": "Demasiadas solicitudes. Inténtalo de nuevo en un momento.",
     "loadError": "No se pudo cargar la cesta. Inténtalo de nuevo.",
     "updateError": "No se pudo actualizar la cesta. Inténtalo de nuevo."
+  },
+  "auth": {
+    "loading": "Comprobando la sesión…",
+    "login": "Iniciar sesión",
+    "logout": "Cerrar sesión",
+    "signedInAs": "Sesión iniciada: {{name}}",
+    "retry": "Reintentar",
+    "required": "Inicio de sesión necesario",
+    "forbidden": "Acceso denegado",
+    "forbiddenDescription": "Tu cuenta no tiene el rol necesario.",
+    "initializationError": "Keycloak no está disponible. Comprueba la configuración o reintenta.",
+    "expired": "Tu sesión ha caducado. Inicia sesión de nuevo.",
+    "redirectError": "No se pudo iniciar o cerrar la sesión. Inténtalo de nuevo."
   }
 }
