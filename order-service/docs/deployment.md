@@ -34,8 +34,10 @@ environnement de test ; le secret d'une session `stripe listen` locale ne convie
 pas au webhook distant. Le job vérifie les préfixes de test et la présence des
 secrets avant d'appliquer le manifeste. Vérifier la disponibilité des versions
 compatibles de CartService, ProductService, UserService, Gateway et Keycloak
-avant de lancer le job manuel. Les remboursements, livraisons et le relais Kafka
-de l'outbox restent désactivés jusqu'à leur validation et leur configuration.
+avant de lancer le job manuel. Les remboursements Stripe et le suivi manuel des
+livraisons sont activés pour la recette ; vérifier leurs parcours avec les comptes
+de test après déploiement. Le relais Kafka de l'outbox publie sur le topic
+`orders` ; vérifier la réception et la déduplication avec les équipes consommatrices.
 
 Les profils `dev` et `prod` chargent leur configuration depuis Config Server ;
 coordonner les paramètres non sensibles avec son responsable.
