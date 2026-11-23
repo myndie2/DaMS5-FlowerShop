@@ -18,7 +18,7 @@ gitleaks:
   variables:
     GIT_DEPTH: "0"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_MERGE_REQUEST_ID'
     - if: '$CI_COMMIT_BRANCH'
   script:
     - |
@@ -82,7 +82,7 @@ sast:
     SEMGREP_SEND_METRICS: "off"
     SEMGREP_ENABLE_VERSION_CHECK: "0"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_MERGE_REQUEST_ID'
     - if: '$CI_COMMIT_BRANCH'
   script:
     - python3 ci/run-sast.py
@@ -101,7 +101,7 @@ sast:
 .ci_yaml:
   rules: &yaml_checks
     - *full_checks
-    - if: &mr_changes '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: &mr_changes '$CI_MERGE_REQUEST_ID'
     - if: &branch_changes '$CI_COMMIT_BRANCH'
       changes:
         compare_to: 'refs/heads/dev'
@@ -115,10 +115,12 @@ sast:
   rules: &image_workflow_checks
     - *full_checks
     - if: *mr_changes
-      changes: &image_workflow_checks_paths
-        - '.gitlab-ci.yml'
-        - '.gitlab/ci/jobs.yml'
-        - 'ci/**/*'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &image_workflow_checks_paths
+          - '.gitlab-ci.yml'
+          - '.gitlab/ci/jobs.yml'
+          - 'ci/**/*'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -128,13 +130,15 @@ sast:
   rules: &order_checks
     - *full_checks
     - if: *mr_changes
-      changes: &order_checks_paths
-        - 'order-service/**/*'
-        - 'log-client/**/*'
-        - 'cart-service/**/*'
-        - 'product-service/**/*'
-        - 'promotion-service/**/*'
-        - 'flowershop-realm.json'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &order_checks_paths
+          - 'order-service/**/*'
+          - 'log-client/**/*'
+          - 'cart-service/**/*'
+          - 'product-service/**/*'
+          - 'promotion-service/**/*'
+          - 'flowershop-realm.json'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -144,9 +148,11 @@ sast:
   rules: &log_checks
     - *full_checks
     - if: *mr_changes
-      changes: &log_checks_paths
-        - 'log-service/**/*'
-        - 'log-client/**/*'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &log_checks_paths
+          - 'log-service/**/*'
+          - 'log-client/**/*'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -156,9 +162,11 @@ sast:
   rules: &product_checks
     - *full_checks
     - if: *mr_changes
-      changes: &product_checks_paths
-        - 'product-service/**/*'
-        - 'log-client/**/*'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &product_checks_paths
+          - 'product-service/**/*'
+          - 'log-client/**/*'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -168,10 +176,12 @@ sast:
   rules: &gateway_checks
     - *full_checks
     - if: *mr_changes
-      changes: &gateway_checks_paths
-        - 'api-gateway/**/*'
-        - 'log-client/**/*'
-        - 'flowershop-realm.json'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &gateway_checks_paths
+          - 'api-gateway/**/*'
+          - 'log-client/**/*'
+          - 'flowershop-realm.json'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -181,8 +191,10 @@ sast:
   rules: &config_checks
     - *full_checks
     - if: *mr_changes
-      changes: &config_checks_paths
-        - 'config-server/**/*'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &config_checks_paths
+          - 'config-server/**/*'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -192,9 +204,11 @@ sast:
   rules: &promotion_checks
     - *full_checks
     - if: *mr_changes
-      changes: &promotion_checks_paths
-        - 'promotion-service/**/*'
-        - 'log-client/**/*'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &promotion_checks_paths
+          - 'promotion-service/**/*'
+          - 'log-client/**/*'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -204,12 +218,14 @@ sast:
   rules: &cart_checks
     - *full_checks
     - if: *mr_changes
-      changes: &cart_checks_paths
-        - 'cart-service/**/*'
-        - 'product-service/**/*'
-        - 'promotion-service/**/*'
-        - 'log-client/**/*'
-        - 'flowershop-realm.json'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &cart_checks_paths
+          - 'cart-service/**/*'
+          - 'product-service/**/*'
+          - 'promotion-service/**/*'
+          - 'log-client/**/*'
+          - 'flowershop-realm.json'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -219,12 +235,14 @@ sast:
   rules: &user_checks
     - *full_checks
     - if: *mr_changes
-      changes: &user_checks_paths
-        - 'user-service/**/*'
-        - 'log-client/**/*'
-        - 'flowershop-realm.json'
-        - '.gitlab-ci.yml'
-        - '.gitlab/ci/jobs.yml'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &user_checks_paths
+          - 'user-service/**/*'
+          - 'log-client/**/*'
+          - 'flowershop-realm.json'
+          - '.gitlab-ci.yml'
+          - '.gitlab/ci/jobs.yml'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -234,9 +252,11 @@ sast:
   rules: &frontend_checks
     - *full_checks
     - if: *mr_changes
-      changes: &frontend_checks_paths
-        - 'frontend/**/*'
-        - 'i18n/**/*'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &frontend_checks_paths
+          - 'frontend/**/*'
+          - 'i18n/**/*'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -246,10 +266,12 @@ sast:
   rules: &storefront_checks
     - *full_checks
     - if: *mr_changes
-      changes: &storefront_checks_paths
-        - 'frontend/**/*'
-        - 'i18n/**/*'
-        - 'hello/**/*'
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &storefront_checks_paths
+          - 'frontend/**/*'
+          - 'i18n/**/*'
+          - 'hello/**/*'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -295,7 +317,7 @@ deploy_hello:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
       when: on_success
   before_script: &kubectl_setup
     - apk add --no-cache curl ca-certificates
@@ -466,7 +488,7 @@ deploy_log_service:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
   before_script: *kubectl_setup
   script:
     - |
@@ -638,7 +660,7 @@ deploy_kafka:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
   before_script: *kubectl_setup
   script:
     - |
@@ -673,7 +695,7 @@ deploy_config_server:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
   before_script: *kubectl_setup
   script:
     - |
@@ -964,7 +986,7 @@ deploy_order_service:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
       when: manual
   before_script: *kubectl_setup
   script:
@@ -1046,7 +1068,7 @@ deploy_product_service:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
   before_script: *kubectl_setup
   script:
     - |
@@ -1104,7 +1126,7 @@ deploy_promotion_service:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
   before_script: *kubectl_setup
   script:
     - |
@@ -1158,7 +1180,7 @@ deploy_cart_service:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
   before_script: *kubectl_setup
   script:
     - apk add --no-cache python3
@@ -1282,7 +1304,7 @@ deploy_auth:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
   before_script: *kubectl_setup
   script:
     - |
@@ -1370,7 +1392,7 @@ deploy_api_gateway:
     KUBE_NAMESPACE: polytech-dams5-02
     KUBECTL_VERSION: v1.36.4
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
   before_script: *kubectl_setup
   script:
     - |

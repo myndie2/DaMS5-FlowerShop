@@ -12,26 +12,30 @@
 
 Un test de régression vérifie qu’un comportement existant fonctionne toujours. Les suites des services détectent des régressions dans leurs périmètres. Les tests transverses détectent des problèmes entre services, par exemple sur le parcours Panier → Commande. Vérifier quels parcours la CI exécute réellement et ajouter les scénarios manquants dans les tickets des fonctionnalités concernées.
 
-## File d’attente de dev et main
+## File d’attente des pipelines
 
-Les pipelines de branche `dev` et `main` démarrent leurs jobs dans une pipeline
-enfant depuis le job `integration_pipeline`. Ce job détient le verrou commun
-`integration-pipelines` jusqu’à la fin de la pipeline enfant. Consulter les
-jobs dans la pipeline enfant pour vérifier les tests, les scans et le déploiement.
-Les pipelines de feature et les pipelines de MR continuent à tourner en parallèle.
+Chaque pipeline de branche ou de MR démarre ses jobs dans une pipeline enfant
+depuis le job `integration_pipeline`. Le job garde le verrou commun
+`integration-pipelines` jusqu’à la fin de l’enfant. Pendant une exécution
+de `dev` ou `main`, les autres pipelines FlowerShop qui utilisent ce verrou
+attendent avant de démarrer leurs jobs. Consulter les tests, scans et
+déploiements dans la pipeline enfant.
 
-Après la première création du groupe sur GitLab, un mainteneur règle son
-`process_mode` sur `oldest_first` via
-`PUT /projects/:id/resource_groups/integration-pipelines`, avec
-`process_mode=oldest_first`. Le mode par défaut sérialise les exécutions,
-avec un ordre non garanti. Le verrou `production` des jobs de déploiement
-reste distinct.
+Les pipelines de feature comparent toujours leur ref à `dev`. Les pipelines
+de MR utilisent le SHA de base du diff GitLab pour sélectionner les jobs.
+Les branches déjà ouvertes doivent intégrer cette configuration pour rejoindre
+la file. Les autres projets qui utilisent les runners de l’école peuvent
+toujours occasionner de l’attente.
 
-Vérifier la mise en service avec deux pipelines de branche qui se chevauchent.
-Une seule pipeline enfant doit démarrer et l’autre job doit attendre le verrou
-avant de lancer ses jobs. Vérifier aussi la remontée du résultat de l’enfant
-et le démarrage normal d’une pipeline de MR. Les runners de l’école restent
-partagés et les artifacts expirent trois heures après leur dépôt.
+Après la première création du groupe, un mainteneur fixe son `process_mode`
+à `oldest_first` via `PUT /projects/:id/resource_groups/integration-pipelines`
+avec `process_mode=oldest_first`. Ce mode traite les pipelines par ancienneté.
+Le verrou des jobs de déploiement, `production`, reste distinct.
+
+Pour valider la mise en service, vérifier qu’une pipeline de feature ou de MR
+attend lorsqu’une pipeline `dev` détient le verrou. Vérifier la sélection des
+jobs de la MR, puis la remontée du statut de la pipeline enfant. Les artifacts
+expirent trois heures après leur dépôt.
 
 ## Tests à ajouter dans une MR de feature
 
@@ -52,10 +56,12 @@ Si un service nécessite un ajustement, mettre à jour ses chemins, en incluant 
 ```yaml
 rules:
   - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
-  - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    changes: &service_paths
-      - mon-service/**/*
-      - bibliotheque-partagee/**/*
+  - if: '$CI_MERGE_REQUEST_ID'
+    changes:
+      compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+      paths: &service_paths
+        - mon-service/**/*
+        - bibliotheque-partagee/**/*
   - if: '$CI_COMMIT_BRANCH'
     changes:
       compare_to: 'refs/heads/dev'

@@ -2,22 +2,13 @@ workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     # Keep the integration-branch pipeline when a promotion MR is open.
-    - if: &integration_branch '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
 
-include:
-  - local: /.gitlab/ci/jobs.yml
-    rules:
-      - if: *integration_branch
-        when: never
-      - when: always
-
 integration_pipeline:
   stage: build
-  rules:
-    - if: *integration_branch
   resource_group: integration-pipelines
   trigger:
     include:
