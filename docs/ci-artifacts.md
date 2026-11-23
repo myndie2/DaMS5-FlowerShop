@@ -2,15 +2,18 @@
 
 ## Politique du projet
 
-Tous les blocs artifacts de la CI définissent expire_in: 1 hour, y compris
+Tous les blocs artifacts de la CI définissent expire_in: 3 hours, y compris
 les modèles hérités par les jobs d'images.
 Cette durée concerne les JAR, distributions frontend, rapports de tests,
 Checkstyle et Trivy, ainsi que les fichiers de digest de déploiement.
 
-L'heure commence au dépôt de l'artifact sur GitLab, pas à la fin de la pipeline.
+Le délai commence au dépôt de l'artifact sur GitLab, pas à la fin de la pipeline.
 La politique s'applique aux nouveaux artifacts produits avec cette configuration ;
 elle ne modifie pas rétroactivement la date des fichiers déjà présents.
 Conserver une durée explicite pour les nouveaux jobs producteurs d'artifacts.
+La [file d’attente du projet](ci-branches.md#file-dattente-des-pipelines)
+réduit la concurrence entre ses pipelines. Le délai d’expiration continue
+à courir quand un job attend un runner.
 
 Les images du Container Registry, les caches et les journaux des jobs sont
 distincts : cette politique ne les supprime pas et ne remplace pas leurs règles
@@ -42,8 +45,8 @@ Aucun script ni pipeline de nettoyage quotidien n'est nécessaire dans ce projet
 Ce traitement est indépendant des runners CI : une panne des runners n'arrête
 pas à elle seule les tâches de nettoyage GitLab.
 
-expire_in: 1 hour définit une date d'expiration, pas une garantie de suppression
-physique à exactement 60 minutes. La cadence et les délais dépendent des workers
+expire_in: 3 hours définit une date d'expiration, pas une garantie de suppression
+physique à exactement trois heures. La cadence et les délais dépendent des workers
 et de la configuration de l'instance administrée par l'école.
 Si le nettoyage reste bloqué, demander au responsable GitLab de contrôler ces
 workers ; une MR applicative ne peut pas réparer un service de fond arrêté.
@@ -55,7 +58,7 @@ déploiements consomment les digests publiés. Ces dépendances sont conservées
 
 La rétention courte impose que le consommateur récupère ses fichiers avant
 leur expiration. Une attente de runner, un déploiement sérialisé ou une longue
-pipeline peut dépasser une heure, même si aucun job individuel ne dépasse ce délai.
+pipeline peut dépasser trois heures, même si aucun job individuel ne dépasse ce délai.
 La politique est donc volontairement contraignante et doit être réévaluée
 si ce cas se produit régulièrement.
 

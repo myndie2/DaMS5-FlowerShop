@@ -1,6 +1,7 @@
 import { AccountControls } from "../../components/AccountControls";
 import { useAuth } from "../../lib/auth";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { PlantArt } from "../../components/PlantArt";
 
 const collections = [
@@ -46,6 +47,7 @@ export function HomePage() {
         </a>
         <nav aria-label="Navigation principale">
           <a href="#accueil">Accueil</a>
+          <Link to="?view=catalogue">Catalogue</Link>
           <a href="#collections">Nos univers</a>
           <a href="#apropos">À propos</a>
         </nav>
