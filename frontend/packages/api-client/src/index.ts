@@ -75,3 +75,5 @@ export function createApiClient({
     },
   };
 }
+
+export { createPromotionAdminClient, type Promotion, type PromotionInput } from "./promotions";
