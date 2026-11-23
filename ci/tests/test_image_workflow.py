@@ -91,6 +91,15 @@ class ImageWorkflowTest(unittest.TestCase):
         self.assertNotIn('skopeo', calls)
         self.assertIsNone(digest)
 
+    def test_merge_request_child_never_publishes_even_with_credentials(self):
+        code, calls, digest = self.run_workflow(
+            self.main_environment(CI_PIPELINE_SOURCE='parent_pipeline', CI_MERGE_REQUEST_ID='123')
+        )
+        self.assertEqual(code, 0)
+        self.assertIn('trivy image', calls)
+        self.assertNotIn('skopeo', calls)
+        self.assertIsNone(digest)
+
     def test_unprotected_main_never_publishes(self):
         env = self.main_environment()
         env['CI_COMMIT_REF_PROTECTED'] = 'false'

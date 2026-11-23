@@ -56,7 +56,7 @@ Les tags publiés sont les SHA des commits : une relance ne crée pas un tag par
 ## Rétention et nettoyage
 
 - Archives Docker : temporaires, **jamais** dans `artifacts.paths` ni dans un cache GitLab.
-- Tous les artifacts de la CI expirent après une heure : rapports, JAR,
+- Tous les artifacts de la CI expirent après trois heures : rapports, JAR,
   distributions frontend et digests.
 - Désactiver la conservation des derniers artifacts dans les réglages du projet
   pour que cette durée s'applique aussi aux dernières pipelines.

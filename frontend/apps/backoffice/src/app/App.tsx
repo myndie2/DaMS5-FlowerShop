@@ -1,7 +1,11 @@
 import { AuthControls } from "../features/authentication/AuthControls";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { availableLanguages, changeLanguage, useTranslation } from "@flowershop/i18n";
+import { createPromotionAdminClient } from "@flowershop/api-client";
+import { PromotionsPage } from "../features/promotions/PromotionsPage";
+import { RequireAuth } from "../features/authentication/RequireAuth";
+import { getApiClient } from "../lib/api";
 import { HomePage } from "../features/dashboard/HomePage";
 
 function AdminLayout() {
@@ -16,6 +20,7 @@ function AdminLayout() {
           <NavLink to="/" end>
             {t("backoffice.dashboard")}
           </NavLink>
+          <NavLink to="/promotions">{t("promotions.title")}</NavLink>
           <NavLink to="/about">{t("backoffice.about")}</NavLink>
         </nav>
         <label>
@@ -34,6 +39,11 @@ function AdminLayout() {
     </div>
   );
 }
+function PromotionsRoute() {
+  const client = useMemo(() => createPromotionAdminClient(getApiClient()), []);
+  return <PromotionsPage client={client} />;
+}
+
 export function App() {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
@@ -48,6 +58,9 @@ export function App() {
       <Routes>
         <Route element={<AdminLayout />}>
           <Route index element={<HomePage />} />
+          <Route element={<RequireAuth roles={["ADMIN"]} />}>
+            <Route path="promotions" element={<PromotionsRoute />} />
+          </Route>
           <Route path="about" element={<h1>{t("backoffice.about")}</h1>} />
           <Route
             path="*"

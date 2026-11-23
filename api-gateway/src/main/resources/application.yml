@@ -1,5 +1,7 @@
 flowershop:
   services:
+    promotion:
+      url: ${PROMOTION_SERVICE_URL:http://localhost:8081}
     order:
       url: ${ORDER_SERVICE_URL:http://localhost:8086}
       enabled: ${ORDER_ROUTES_ENABLED:false}

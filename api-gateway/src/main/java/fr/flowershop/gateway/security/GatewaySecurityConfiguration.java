@@ -269,6 +269,47 @@ public class GatewaySecurityConfiguration {
     }
 
     @Bean
+    @Order(-1)
+    public SecurityWebFilterChain promotionEndpoints(ServerHttpSecurity http,
+            @Value("${flowershop.security.allowed-origins:}") String origins,
+            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
+            @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwks,
+            @Value("${flowershop.security.promotion-audience:promotion-service}") String audience) {
+        final String root = "/api/v1/promotion/admin/promotions";
+        final String item = root + "/{promotionId}";
+        List<String> allowed = Arrays.stream(origins.split(",")).map(String::trim)
+                .filter(origin -> !origin.isEmpty()).toList();
+        if (allowed.stream().anyMatch(origin -> origin.contains("*"))) {
+            throw new IllegalArgumentException("CORS origins must be explicit");
+        }
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(allowed);
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept-Language",
+                "X-Correlation-ID", "traceparent", "tracestate"));
+        cors.setExposedHeaders(List.of("X-Correlation-ID", "Retry-After"));
+        cors.setAllowCredentials(false);
+        cors.setMaxAge(600L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/v1/promotion/**", cors);
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(GatewaySecurityConfiguration::realmAuthorities);
+        return stateless(http)
+                .securityMatcher(ServerWebExchangeMatchers.pathMatchers("/api/v1/promotion/**"))
+                .cors(spec -> spec.configurationSource(source))
+                .authorizeExchange(auth -> auth
+                        .pathMatchers(HttpMethod.GET, root, item).hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.POST, root).hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PUT, item).hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.DELETE, item).hasRole("ADMIN")
+                        .anyExchange().denyAll())
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt
+                        .jwtDecoder(gatewayJwtDecoder(issuer, jwks, audience))
+                        .jwtAuthenticationConverter(new ReactiveJwtAuthenticationConverterAdapter(converter))))
+                .build();
+    }
+
+    @Bean
     @Order(0)
     public SecurityWebFilterChain declaredEndpoints(ServerHttpSecurity http,
             @Value("${flowershop.security.allowed-origins:}") String origins) {
