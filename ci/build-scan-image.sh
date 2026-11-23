@@ -33,7 +33,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 publish=false
-if [[ "${CI_PIPELINE_SOURCE:-}" != merge_request_event && "${CI_COMMIT_BRANCH:-}" == main &&
+if [[ "${CI_PIPELINE_SOURCE:-}" != merge_request_event && -z "${CI_MERGE_REQUEST_ID:-}" && "${CI_COMMIT_BRANCH:-}" == main &&
       "${CI_COMMIT_REF_PROTECTED:-}" == true ]]; then
   publish=true
   # Fail closed: a mistaken variable must never redirect a push to Polytech.
