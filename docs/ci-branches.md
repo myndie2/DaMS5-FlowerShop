@@ -21,6 +21,15 @@ de `dev` ou `main`, les autres pipelines FlowerShop qui utilisent ce verrou
 attendent avant de démarrer leurs jobs. Consulter les tests, scans et
 déploiements dans la pipeline enfant.
 
+Dans **Build → Pipelines**, ouvrir la pipeline et consulter `integration_pipeline`.
+
+- **Waiting for resource** sur `integration_pipeline` signifie qu’une autre
+  pipeline détient le verrou. Les jobs de l’enfant démarrent après sa libération.
+- **Pending** sur un job de l’enfant signifie que le job attend un runner
+  disponible et compatible. Le verrou reste détenu pendant cette attente.
+- Un échec dans l’enfant remonte à la pipeline parente. Ouvrir l’enfant pour
+  trouver le job en échec et consulter son journal.
+
 Les pipelines de feature comparent toujours leur ref à `dev`. Les pipelines
 de MR utilisent le SHA de base du diff GitLab pour sélectionner les jobs.
 Les branches déjà ouvertes doivent intégrer cette configuration pour rejoindre

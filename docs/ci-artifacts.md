@@ -11,6 +11,9 @@ Le délai commence au dépôt de l'artifact sur GitLab, pas à la fin de la pipe
 La politique s'applique aux nouveaux artifacts produits avec cette configuration ;
 elle ne modifie pas rétroactivement la date des fichiers déjà présents.
 Conserver une durée explicite pour les nouveaux jobs producteurs d'artifacts.
+La [file d’attente du projet](ci-branches.md#file-dattente-des-pipelines)
+réduit la concurrence entre ses pipelines. Le délai d’expiration continue
+à courir quand un job attend un runner.
 
 Les images du Container Registry, les caches et les journaux des jobs sont
 distincts : cette politique ne les supprime pas et ne remplace pas leurs règles
