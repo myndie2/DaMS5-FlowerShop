@@ -446,3 +446,11 @@ footer > a:last-child {
     transition: none !important;
   }
 }
+
+.account-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; max-width: 360px; }
+.account-controls .header-link { display: inline-flex; align-items: center; background: transparent; border: 0; border-bottom: 1px solid #aeb8a9; color: inherit; cursor: pointer; }
+.account-controls p { font-size: 12px; margin: 0; }
+.account-name { font-size: 13px; overflow-wrap: anywhere; }
+.role-badge { padding: 5px 9px; border: 1px solid #b5c4ad; border-radius: 100px; background: #e8efdf; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+.welcome-message { font-size: 15px; color: #426649; margin: 0 0 24px; }
+@media (max-width: 640px) { .account-controls { max-width: 100%; justify-content: flex-start; } }

@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   test: {
-    include: ["packages/**/*.test.ts", "apps/{backoffice,storefront,mobile}/src/**/*.test.tsx"],
+    include: ["packages/**/*.test.ts", "apps/{backoffice,storefront,mobile}/src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     restoreMocks: true,
   },

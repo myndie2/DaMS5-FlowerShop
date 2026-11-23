@@ -231,6 +231,7 @@ sast:
         - 'user-service/**/*'
         - 'log-client/**/*'
         - 'flowershop-realm.json'
+        - '.gitlab-ci.yml'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -1249,13 +1250,21 @@ test_user_service:
       junit: user-service/build/test-results/test/TEST-*.xml
     paths:
       - user-service/build/reports/tests/test/
-      - user-service/build/libs/user-service.jar
     expire_in: 1 hour
+
 
 image_user_service:
   rules: *user_checks
   extends: .image_local
-  dependencies: [test_user_service]
+  dependencies: []
+  before_script:
+    - bash ci/install-image-tools.sh
+    - dnf install -y java-21-openjdk-devel
+    - cd user-service
+    - sh ./gradlew --include-build ../log-service --no-daemon --console=plain bootJar
+    - cd ..
+    - dnf clean all
+    - rm -rf /var/cache/dnf /tmp/*
   variables:
     IMAGE_SERVICE: user-service
     IMAGE_CONTEXT: user-service

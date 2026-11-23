@@ -10,9 +10,12 @@
     "preview": "vite preview --port 4174"
   },
   "dependencies": {
+    "@flowershop/api-client": "*",
+    "react-router-dom": "7.18.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@flowershop/design-tokens": "*"
+    "@flowershop/design-tokens": "*",
+    "@flowershop/web-auth": "*"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
