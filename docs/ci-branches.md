@@ -12,6 +12,27 @@
 
 Un test de régression vérifie qu’un comportement existant fonctionne toujours. Les suites des services détectent des régressions dans leurs périmètres. Les tests transverses détectent des problèmes entre services, par exemple sur le parcours Panier → Commande. Vérifier quels parcours la CI exécute réellement et ajouter les scénarios manquants dans les tickets des fonctionnalités concernées.
 
+## File d’attente de dev et main
+
+Les pipelines de branche `dev` et `main` démarrent leurs jobs dans une pipeline
+enfant depuis le job `integration_pipeline`. Ce job détient le verrou commun
+`integration-pipelines` jusqu’à la fin de la pipeline enfant. Consulter les
+jobs dans la pipeline enfant pour vérifier les tests, les scans et le déploiement.
+Les pipelines de feature et les pipelines de MR continuent à tourner en parallèle.
+
+Après la première création du groupe sur GitLab, un mainteneur règle son
+`process_mode` sur `oldest_first` via
+`PUT /projects/:id/resource_groups/integration-pipelines`, avec
+`process_mode=oldest_first`. Le mode par défaut sérialise les exécutions,
+avec un ordre non garanti. Le verrou `production` des jobs de déploiement
+reste distinct.
+
+Vérifier la mise en service avec deux pipelines de branche qui se chevauchent.
+Une seule pipeline enfant doit démarrer et l’autre job doit attendre le verrou
+avant de lancer ses jobs. Vérifier aussi la remontée du résultat de l’enfant
+et le démarrage normal d’une pipeline de MR. Les runners de l’école restent
+partagés et les artifacts expirent trois heures après leur dépôt.
+
 ## Tests à ajouter dans une MR de feature
 
 - Ajouter les tests des comportements modifiés avec le code de la feature. Pour une correction, couvrir le cas qui échouait. Si un contrat ou un échange entre services change, ajouter un test d’intégration ciblé.
