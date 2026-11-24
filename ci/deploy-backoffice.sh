@@ -38,3 +38,13 @@ for path in / /promotions /auth/callback; do
         "$public_url$path" -o "$render_dir/smoke.html"
     grep -Fq '/backoffice/assets/' "$render_dir/smoke.html"
 done
+
+redirect=$(curl --silent --show-error --max-time 15 -o /dev/null \
+    -w '%{http_code} %{redirect_url}' "http://${public_url#https://}/promotions")
+case "$redirect" in
+    "301 $public_url/promotions"|"308 $public_url/promotions") ;;
+    *)
+        echo "La route HTTP du backoffice doit rediriger vers son URL HTTPS." >&2
+        exit 1
+        ;;
+esac

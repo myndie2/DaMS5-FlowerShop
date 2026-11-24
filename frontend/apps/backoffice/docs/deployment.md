@@ -15,6 +15,8 @@ après déploiement depuis `main`.
   `/api/v1/` et `/auth/` gardent leur routage vers la Gateway et Keycloak.
   Le serveur statique renvoie l’application sur les liens directs
   comme `/backoffice/promotions` et `/backoffice/auth/callback`.
+  Une requête reçue en HTTP est redirigée en HTTPS sur ce même chemin.
+  Les probes internes interrogent Nginx directement.
 
 ## Mise en service Keycloak
 
@@ -46,3 +48,20 @@ Promotions. Le compte de test administrateur utilise le rôle de realm `ADMIN`.
 En cas d’erreur de redirection, vérifier les valeurs du client Keycloak.
 Si l’écran charge et que l’API échoue, lire le statut dans **Network** et
 relever l’en-tête de réponse `X-Correlation-ID` pour retrouver la requête.
+
+
+## Retour arrière
+
+Après un déploiement qui remplace une révision déjà fonctionnelle, identifier
+cette révision avec `kubectl -n polytech-dams5-02 rollout history deployment/flowershop-backoffice`.
+Un mainteneur peut revenir à la révision vérifiée avec
+`kubectl -n polytech-dams5-02 rollout undo deployment/flowershop-backoffice --to-revision=<révision>`,
+puis vérifier le rollout, l’URL HTTPS et la connexion. Garder l’image de cette
+révision disponible dans le registre et corriger aussi la configuration Git
+avant le prochain déploiement.
+
+Pour la première livraison, il n’existe aucune révision précédente. Si le
+backoffice doit être retiré, revenir sur la livraison dans Git avec l’équipe
+et retirer l’Ingress `flowershop-backoffice` via la procédure d’exploitation.
+Les ressources du backoffice sont distinctes du storefront, de la Gateway
+et de Keycloak.
