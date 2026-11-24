@@ -15,6 +15,10 @@ export default function TabsLayout() {
         options={{ title: t("mobile.home"), tabBarIcon: () => null }}
       />
       <Tabs.Screen
+        name="cart"
+        options={{ title: t("cart.tab"), tabBarIcon: () => null }}
+      />
+      <Tabs.Screen
         name="account"
         options={{ title: t("mobile.account"), tabBarIcon: () => null }}
       />

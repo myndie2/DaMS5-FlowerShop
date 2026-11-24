@@ -66,7 +66,7 @@ export function createApiClient({
       const response = await fetcher(url, {
         ...init,
         headers,
-        credentials: "omit",
+        credentials: getAccessToken ? "omit" : (init.credentials ?? "omit"),
         ...(getAccessToken ? { redirect: "error" as const } : {}),
       });
       if (!response.ok) throw new ApiError(response.status);
@@ -76,4 +76,5 @@ export function createApiClient({
   };
 }
 
+export { createAnonymousCartClient, type Cart, type CartItem } from "./cart";
 export { createPromotionAdminClient, type Promotion, type PromotionInput } from "./promotions";
