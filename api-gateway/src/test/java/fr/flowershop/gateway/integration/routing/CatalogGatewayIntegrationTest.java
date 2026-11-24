@@ -334,13 +334,14 @@ class CatalogGatewayIntegrationTest {
                 "/products/" + ID + "/variants",
                 "/variants/" + ID,
                 "/variants/" + ID + "/attributes",
-                "/products/" + ID + "/variants/attributes");
+                "/products/" + ID + "/variants/attributes",
+                "/products/" + ID + "/variants/offers");
     }
 
     // Sous-ensemble des lectures acceptant includeInactive.
     static Stream<String> inactiveReads() {
         return publicReads().filter(path ->
-                !"/languages".equals(path) && !"/products".equals(path));
+                !"/languages".equals(path) && !"/products".equals(path) && !path.endsWith("/offers"));
     }
 
     // Une entrée par combinaison méthode/chemin réservée à ADMIN.

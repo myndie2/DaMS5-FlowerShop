@@ -33,6 +33,19 @@ const attribute: VariantAttribute = { attributeId, code: "COLOR", name: "Couleur
 const detail: VariantWithAttributes = { ...variant, attributes: [attribute] };
 const language: CatalogueLanguage = { languageId: "fr-id", code: "fr", name: "Français" };
 
+it("lit les offres publiques sans demander de droits ADMIN et préserve null, zéro et false", async () => {
+  const offers = [
+    { variantId, amountTtc: null, currency: "EUR", available: false },
+    { variantId: productId, amountTtc: 0, currency: "EUR", available: true },
+  ];
+  const { client, lastUrl, fetcher } = setup(offers);
+  const controller = new AbortController();
+  expect(await client.listProductOffers(productId, { signal: controller.signal })).toEqual(offers);
+  expect(lastUrl().pathname).toBe(`/api/v1/catalog/products/${productId}/variants/offers`);
+  expect(lastUrl().searchParams.has("includeInactive")).toBe(false);
+  expect(fetcher.mock.lastCall?.[1]?.signal).toBe(controller.signal);
+});
+
 function setup(response: unknown = page, getLanguage?: () => string) {
   const fetcher = vi.fn<typeof fetch>().mockImplementation(async () =>
     new Response(JSON.stringify(response), { headers: { "Content-Type": "application/json" } }),

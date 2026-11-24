@@ -1,10 +1,13 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createI18n, I18nextProvider } from "@flowershop/i18n";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { createApiClient, createCatalogueClient, type ProductPage, type ProductSearchItem } from "@flowershop/api-client";
 import { App } from "../../App";
 
 afterEach(cleanup);
+let translations: Awaited<ReturnType<typeof createI18n>>;
+beforeEach(async () => { translations = await createI18n("fr"); });
 const productId = "11111111-1111-4111-8111-111111111111";
 const categoryId = "22222222-2222-4222-8222-222222222222";
 const product: ProductSearchItem = {
@@ -25,24 +28,31 @@ function LocationProbe() {
 }
 function setup(options: {
   entry?: string;
-  search?: (url: URL, signal?: AbortSignal | null) => Response | Promise<Response>;
+  search?: (url: URL, signal?: AbortSignal | null, language?: string) => Response | Promise<Response>;
   detail?: () => Response | Promise<Response>;
-  categories?: () => Response | Promise<Response>;
+  categories?: (language: string) => Response | Promise<Response>;
+  variants?: (language: string) => Response | Promise<Response>;
+  offers?: () => Response | Promise<Response>;
+  images?: (url: URL) => Response | Promise<Response>;
 } = {}) {
   const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
     const url = new URL(String(input));
-    if (url.pathname === "/api/v1/catalog/categories") return options.categories?.() ?? json([category]);
+    const language = new Headers(init?.headers).get("Accept-Language") || "fr";
+    if (url.pathname === "/api/v1/catalog/categories") return options.categories?.(language) ?? json([category]);
+    if (url.pathname.endsWith("/variants/attributes")) return options.variants?.(language) ?? json([]);
+    if (url.pathname.endsWith("/variants/offers")) return options.offers?.() ?? json([]);
+    if (url.pathname.endsWith("/images")) return options.images?.(url) ?? json([]);
     if (url.pathname === `/api/v1/catalog/products/${productId}`) {
       return options.detail?.() ?? json({ productId, vatId: product.vatId, categoryIds: product.categoryIds,
         active: true, languageId: "fr", name: product.name, description: product.description });
     }
-    if (url.pathname === "/api/v1/catalog/products") return options.search?.(url, init?.signal) ?? json(page());
+    if (url.pathname === "/api/v1/catalog/products") return options.search?.(url, init?.signal, language) ?? json(page());
     throw new Error(`Unexpected endpoint ${url.pathname}`);
   });
   const client = createCatalogueClient(createApiClient({ baseUrl: "https://eden.test/api/v1", fetcher, getLanguage: () => "fr" }));
-  render(<MemoryRouter basename="/hello/" initialEntries={[options.entry || "/hello/?view=catalogue"]}>
+  render(<I18nextProvider i18n={translations}><MemoryRouter basename="/hello/" initialEntries={[options.entry || "/hello/?view=catalogue"]}>
     <App client={client} /><LocationProbe />
-  </MemoryRouter>);
+  </MemoryRouter></I18nextProvider>);
   function searches() { return fetcher.mock.calls.map(([input]) => new URL(String(input))).filter((url) => url.pathname.endsWith("/products")); }
   return { fetcher, searches };
 }
@@ -238,4 +248,98 @@ it("rend le catalogue accessible depuis l’accueil", async () => {
   expect(screen.getByRole("heading", { name: "Un intérieur qui respire." })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Catalogue" }));
   await screen.findByRole("heading", { name: "Monstera" });
+});
+
+it("filtre la disponibilité côté serveur et conserve le filtre en revenant de la fiche", async () => {
+  const { searches } = setup({ entry: "/hello/?view=catalogue&page=2" });
+  await screen.findByRole("heading", { name: "Monstera" });
+  fireEvent.click(screen.getByLabelText("Uniquement les produits disponibles"));
+  fireEvent.click(screen.getByRole("button", { name: "Appliquer les filtres" }));
+  await waitFor(() => expect(searches().at(-1)?.searchParams.get("inStock")).toBe("true"));
+  expect(searches().at(-1)?.searchParams.get("page")).toBe("0");
+  fireEvent.click(await screen.findByRole("link", { name: "Découvrir Monstera" }));
+  fireEvent.click(await screen.findByRole("link", { name: /Retour au catalogue/ }));
+  expect((screen.getByLabelText("Uniquement les produits disponibles") as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
+  await waitFor(() => expect(searches().at(-1)?.searchParams.has("inStock")).toBe(false));
+});
+
+it.each([
+  ["fr", "Le catalogue EDEN.", "Monstera"],
+  ["en", "The EDEN catalogue.", "Green plant"],
+  ["es", "El catálogo EDEN.", "Planta verde"],
+  ["it", "Il catalogo EDEN.", "Pianta verde"],
+])("traduit l’interface et recharge les données métier en %s", async (language, title, name) => {
+  const names: Record<string, string> = { fr: "Monstera", en: "Green plant", es: "Planta verde", it: "Pianta verde" };
+  const { fetcher } = setup({ search: (_url, _signal, locale) => json(page([{ ...product, name: names[locale || "fr"] || "Monstera" }])) });
+  await screen.findByRole("heading", { name: "Monstera" });
+  fireEvent.change(screen.getByLabelText("Langue"), { target: { value: language } });
+  await screen.findByRole("heading", { name: title });
+  await screen.findByRole("heading", { name });
+  const requests = fetcher.mock.calls.filter(([url]) => String(url).endsWith("/categories"));
+  expect(new Headers(requests.at(-1)?.[1]?.headers).get("Accept-Language")).toBe(language);
+  expect(document.documentElement.lang).toBe(language);
+});
+
+const firstVariant = "33333333-3333-4333-8333-333333333333";
+const secondVariant = "44444444-4444-4444-8444-444444444444";
+const variants = [
+  { variantId: firstVariant, productId, sku: "GREEN-S", active: true, attributes: [{ attributeId: "colour", code: "COLOR", name: "Couleur", value: "Vert" }] },
+  { variantId: secondVariant, productId, sku: "GREEN-L", active: true, attributes: [{ attributeId: "size", code: "SIZE", name: "Taille", value: "Grand" }] },
+];
+const image = { imageId: "image-1", variantId: firstVariant, url: "https://res.cloudinary.com/test/image/upload/photo.jpg", position: 0, contentType: "image/jpeg", sizeBytes: 10, createdAt: "2026-11-24T12:00:00Z" };
+
+it("sélectionne une variante et affiche son propre prix, ses attributs et sa disponibilité", async () => {
+  const { fetcher } = setup({ entry: `/hello/?view=catalogue&product=${productId}`, variants: () => json(variants), offers: () => json([
+    { variantId: firstVariant, amountTtc: 0, currency: "EUR", available: false },
+    { variantId: secondVariant, amountTtc: 36, currency: "EUR", available: true },
+  ]) });
+  await screen.findByText("0,00 EUR TTC");
+  expect(screen.getByText("Indisponible")).toBeTruthy();
+  expect(screen.getByText("Vert")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Variante"), { target: { value: secondVariant } });
+  await screen.findByText("36,00 EUR TTC");
+  expect(screen.getByText("Disponible")).toBeTruthy();
+  expect(screen.getByText("Grand")).toBeTruthy();
+  expect(screen.queryByText("Vert")).toBeNull();
+  expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/offers"))).toHaveLength(1);
+  expect(fetcher.mock.calls.some(([url]) => /\/(price|stock)$/.test(String(url)))).toBe(false);
+});
+
+it("utilise les URL Cloudinary reçues et permet de parcourir la galerie", async () => {
+  setup({ entry: `/hello/?view=catalogue&product=${productId}`, variants: () => json(variants), images: () => json([image, { ...image, imageId: "image-2", position: 1, url: "https://res.cloudinary.com/test/image/upload/second.webp" }]) });
+  const first = await screen.findByRole("img", { name: "Monstera — image 1" });
+  expect(first.getAttribute("src")).toBe(image.url);
+  fireEvent.load(first);
+  fireEvent.click(screen.getByRole("button", { name: "Afficher l’image 2" }));
+  expect(screen.getByRole("img", { name: "Monstera — image 2" }).getAttribute("src")).toContain("second.webp");
+  fireEvent.error(screen.getByRole("img", { name: "Monstera — image 2" }));
+  expect(screen.getByText("Cette image est indisponible.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+  expect(screen.getByRole("img", { name: "Monstera — image 2" })).toBeTruthy();
+});
+
+it("signale les images et prix manquants sans montant fictif", async () => {
+  setup({ entry: `/hello/?view=catalogue&product=${productId}`, variants: () => json(variants), offers: () => json([{ variantId: firstVariant, amountTtc: null, currency: "EUR", available: false }]) });
+  await screen.findByText("Aucune image disponible.");
+  expect(await screen.findByText("Prix non disponible")).toBeTruthy();
+});
+
+it("permet de relancer une erreur de galerie sans perdre la fiche", async () => {
+  let failed = true;
+  setup({ entry: `/hello/?view=catalogue&product=${productId}`, variants: () => json(variants), images: () => failed ? json({}, 429) : json([image]) });
+  expect((await screen.findByRole("alert")).textContent).toContain("Trop de demandes");
+  failed = false;
+  fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+  await screen.findByRole("img", { name: "Monstera — image 1" });
+  expect(screen.getByRole("heading", { name: "Monstera", level: 1 })).toBeTruthy();
+});
+
+it("recharge les attributs traduits de la fiche sans confondre les traductions métier et UI", async () => {
+  setup({ entry: `/hello/?view=catalogue&product=${productId}`, variants: (language) => json([{ ...variants[0], attributes: [{ attributeId: "colour", code: "COLOR", name: language === "it" ? "Colore" : "Couleur", value: "Vert" }] }]) });
+  await screen.findByText("Couleur");
+  fireEvent.change(screen.getByLabelText("Langue"), { target: { value: "it" } });
+  await screen.findByText("Colore");
+  expect(screen.getByLabelText("Variante")).toBeTruthy();
+  expect(screen.getByText("Vert")).toBeTruthy();
 });

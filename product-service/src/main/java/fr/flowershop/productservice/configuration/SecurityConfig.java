@@ -94,6 +94,7 @@ public class SecurityConfig {
                                 "/products/*",
                                 "/products/*/variants",
                                 "/products/*/variants/attributes",
+                                "/products/*/variants/offers",
                                 "/variants/*",
                                 "/variants/*/attributes",
                                 "/variants/*/images",

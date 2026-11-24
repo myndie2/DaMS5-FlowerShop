@@ -33,6 +33,7 @@ Chaque fonction retourne une Promise du type indiqué et effectue un GET.
 | listProductVariants(productId, options?) | Variant[] | catalog/products/{id}/variants |
 | getVariant(id, options?) | Variant | catalog/variants/{id} |
 | listProductVariantsWithAttributes(productId, options?) | VariantWithAttributes[] | catalog/products/{id}/variants/attributes |
+| listProductOffers(productId, options?) | VariantOffer[] | catalog/products/{id}/variants/offers |
 | getVariantAttributes(id, options?) | VariantAttribute[] | catalog/variants/{id}/attributes |
 | listVariantImages(variantId, options?) | VariantImage[] | catalog/variants/{id}/images |
 | listLanguages(options?) | CatalogueLanguage[] | catalog/languages |
@@ -136,8 +137,10 @@ export function CataloguePage({
 ```
 
 Les libellés de cet exemple sont à raccorder aux dictionnaires de l'écran #59.
-Le catalogue ne fournit pas d'API anonyme de prix/stock détaillé. Ses lectures
-publiques exposent le prix TTC minimum et le filtre inStock.
+`listProductOffers` fournit une projection publique par variante : `variantId`,
+`amountTtc: number | null`, `currency`, `available`. Ses options sont uniquement
+`headers` et `signal`. Un prix absent reste null, zéro est préservé. Les quantités
+exactes et les données de gestion restent protégées sur les routes existantes.
 
 ## Vérifications
 
