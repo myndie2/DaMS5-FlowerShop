@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17.6
+    environment:
+      POSTGRES_DB: kpi
+      POSTGRES_USER: kpi
+      POSTGRES_PASSWORD: ${KPI_DB_PASSWORD:?Définir KPI_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5439:5432"
+    volumes:
+      - kpi-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kpi -d kpi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kpi-data:
