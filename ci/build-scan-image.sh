@@ -54,6 +54,8 @@ buildah build --isolation=chroot --platform=linux/amd64 --pull=always \
 # Despite its name, this push exports a LOCAL archive; it contacts no registry.
 buildah push "$local_image" "docker-archive:$work_dir/image.tar:$local_image"
 printf '\n=== Scan local Trivy ===\n'
+df -h "$work_dir" "$CI_PROJECT_DIR"
+df -i "$work_dir" "$CI_PROJECT_DIR"
 scan_status=0
 trivy image --input "$work_dir/image.tar" --cache-dir "$work_dir/trivy-cache" \
   --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --timeout 10m \
