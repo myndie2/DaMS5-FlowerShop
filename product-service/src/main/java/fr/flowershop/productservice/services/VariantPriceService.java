@@ -11,6 +11,9 @@ import fr.flowershop.productservice.models.Product;
 import fr.flowershop.productservice.models.Variant;
 import fr.flowershop.productservice.models.VariantPrice;
 import fr.flowershop.productservice.models.Vat;
+import fr.flowershop.productservice.dto.VariantOfferResponse;
+import fr.flowershop.productservice.models.VariantStock;
+import fr.flowershop.productservice.repositories.VariantStockRepository;
 import fr.flowershop.productservice.repositories.ProductRepository;
 import fr.flowershop.productservice.repositories.VariantPriceRepository;
 import fr.flowershop.productservice.repositories.VariantRepository;
@@ -45,19 +48,22 @@ public class VariantPriceService {
     private final ProductRepository productRepository;
     private final VatRepository vatRepository;
     private final EntityManager entityManager;
+    private final VariantStockRepository stockRepository;
 
     public VariantPriceService(
             VariantPriceRepository variantPriceRepository,
             VariantRepository variantRepository,
             ProductRepository productRepository,
             VatRepository vatRepository,
-            EntityManager entityManager
+            EntityManager entityManager,
+            VariantStockRepository stockRepository
     ) {
         this.variantPriceRepository = variantPriceRepository;
         this.variantRepository = variantRepository;
         this.productRepository = productRepository;
         this.vatRepository = vatRepository;
         this.entityManager = entityManager;
+        this.stockRepository = stockRepository;
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -158,6 +164,35 @@ public class VariantPriceService {
                 .filter(price -> price != null)
                 .map(price -> toResult(price, product, vat))
                 .toList();
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<VariantOfferResponse> findPublicOffersByProductId(UUID productId) {
+        Product product = requireProduct(productId);
+        if (!product.isActive()) {
+            throw new VariantPriceProductNotFoundException(productId);
+        }
+        Vat vat = requireVat(product.getVatId());
+        List<Variant> variants = variantRepository
+                .findAllByProductIdAndActiveTrueAndDeletedAtIsNullOrderBySkuAsc(productId);
+        if (variants.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = variants.stream().map(Variant::getVariantId).toList();
+        Map<UUID, VariantPrice> prices = variantPriceRepository.findAllByVariantIdIn(ids).stream()
+                .collect(Collectors.toMap(VariantPrice::getVariantId, Function.identity()));
+        Map<UUID, VariantStock> stocks = stockRepository.findAllByVariantIdIn(ids).stream()
+                .collect(Collectors.toMap(VariantStock::getVariantId, Function.identity()));
+        return variants.stream().map(variant -> {
+            VariantPrice price = prices.get(variant.getVariantId());
+            VariantStock stock = stocks.get(variant.getVariantId());
+            return new VariantOfferResponse(
+                    variant.getVariantId(),
+                    price == null ? null : calculateAmountTtc(price.getAmountHt(), vat.getRate()),
+                    CURRENCY,
+                    stock != null && stock.getQuantity() > 0
+            );
+        }).toList();
     }
 
     private PriceContext requirePriceContext(UUID variantId) {

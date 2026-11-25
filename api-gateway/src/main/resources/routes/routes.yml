@@ -201,6 +201,20 @@ spring:
                     redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
                     redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
                     redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: catalog-product-variant-offers-list-v1
+              uri: ${flowershop.services.product.url}
+              predicates:
+                - Path=/api/v1/catalog/products/{productId}/variants/offers
+                - Method=GET
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
             - id: catalog-vats-list-v1
               uri: ${flowershop.services.product.url}
               predicates:

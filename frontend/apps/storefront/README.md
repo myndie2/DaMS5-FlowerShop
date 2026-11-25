@@ -43,25 +43,48 @@ Tous les appels passent par `@flowershop/api-client` :
 - `searchProducts` → GET `/api/v1/catalog/products`
 - `getProduct` → GET `/api/v1/catalog/products/{id}`
 - `listCategories` → GET `/api/v1/catalog/categories`
+- `listProductVariantsWithAttributes` → GET `/api/v1/catalog/products/{id}/variants/attributes`
+- `listVariantImages` → GET `/api/v1/catalog/variants/{id}/images`
+- `listProductOffers` → GET `/api/v1/catalog/products/{id}/variants/offers`
 
-La langue suit `document.documentElement.lang` (français actuellement), lue
-dynamiquement par le transport. Aucun `includeInactive` ni jeton n'est demandé.
+Le sélecteur du catalogue propose fr/en/es/it via `@flowershop/i18n` et conserve
+la préférence en localStorage si disponible. Le transport lit dynamiquement la
+session de langue ; les lectures traduites transmettent aussi explicitement
+`Accept-Language` et sont relancées au changement de langue. L'attribut HTML lang
+est synchronisé. Les traductions d'interface ne remplacent pas celles du backend :
+un nom ou un attribut métier absent ne reçoit pas de traduction inventée.
+Aucun `includeInactive` ni jeton n'est demandé par le catalogue.
 Le client ne contacte jamais directement Product Service.
 
 ## Comportement
 
 Les filtres sont appliqués par le serveur : recherche, catégorie, prix minimum /
-maximum et tri. La taille de page est 20, avec un index commençant à zéro.
+maximum, disponibilité (`inStock=true`) et tri. La taille de page est 20, avec un index commençant à zéro.
 Un changement de recherche ou de filtre réinitialise la page. Les bornes de prix
 sont positives ou nulles, avec deux décimales au maximum ; une fourchette inversée
 est refusée. Les paramètres d'URL invalides peuvent être réinitialisés.
 
 Les cartes utilisent les catégories connues et le prix minimum TTC facultatif.
 Un prix absent ou null affiche « Prix non disponible », zéro reste un vrai prix.
-Le DTO de détail ne contient aucun prix : la fiche affiche seulement son nom,
-sa description et les catégories disponibles. Aucune image de variante,
-fonction panier ou paiement n'est ajoutée. Le catalogue reste public ; la
-connexion de l'accueil est décrite ci-dessous.
+Le DTO de détail ne contient aucun prix : le nom, la description et les catégories
+proviennent du produit, les caractéristiques de la liste des variantes enrichies.
+La variante sélectionnée détermine la galerie et l'offre affichée. Les URL des
+images sont utilisées telles que reçues (Cloudinary), avec sélection de l'image
+principale, chargement, erreur et nouvel essai. Une image absente n'est pas remplacée
+par une fausse photo produit.
+
+L'offre publique expose seulement variantId, amountTtc (nullable), currency et
+available. Le prix TTC correspond à la variante sélectionnée, jamais au minimum
+du produit. Un stock absent ou nul donne available=false ; true signifie une
+quantité disponible strictement positive sur une variante active d'un produit
+actif, sans garantie de réservation. Aucun stock exact, HT, TVA ou version n'est
+exposé. Les anciennes routes `/price` et `/stock` restent protégées.
+Aucune fonction panier ou paiement n'est ajoutée. La connexion de l'accueil
+est décrite ci-dessous.
+
+Déployer d'abord Product Service et la Gateway avec la route `/offers`, puis le
+Storefront. L'absence de cette route est affichée comme une erreur récupérable,
+sans utiliser un prix minimum comme prix de variante.
 
 Les requêtes obsolètes sont annulées et leurs résultats ignorés. Les erreurs
 réseau et HTTP sont distinctes d'un résultat vide ; 429 et indisponibilité
@@ -126,3 +149,27 @@ Keycloak. Le retour OIDC utilise `/hello/`, déjà servi par le serveur web.
 Après configuration du client : connexion USER, accueil personnalisé sans badge,
 déconnexion ; connexion ADMIN, accueil avec badge ADMIN ; déconnexion.
 La mise à jour du site distant nécessite ensuite la MR et sa publication CI.
+
+### Vérifications en lecture seule du 24 novembre 2026
+
+Le catalogue DEMO87, les catégories et les langues ont répondu HTTP 200 via la
+Gateway distante. Une fiche DEMO87 a été consultée en fr/en/es/it ; ses variantes
+enrichies, ses images et un HEAD sur une URL Cloudinary ont répondu 200. Une
+première recherche avait répondu 503 (`SERVICE_UNAVAILABLE`) : sa cause n'est
+pas établie, ne pas assimiler ces contrôles ponctuels à une garantie de disponibilité.
+Les lectures anonymes `/price` et `/stock` ont répondu 401 comme prévu.
+
+La nouvelle route `/offers` répond encore 404 sur le déploiement existant. Les
+tests locaux PostgreSQL et Gateway valident son implémentation, mais son parcours
+réel devra être vérifié après publication conjointe des composants concernés.
+
+Le navigateur local (`http://localhost:5174`) n'a pas pu consulter la Gateway
+distante : la même requête avec ce header Origin répond 403 (CORS). Ne pas ouvrir
+les origines de production pour contourner ce contrôle. Pour la recette, utiliser
+une Gateway locale configurée pour le développement, ou la même origine après
+déploiement. La sécurité déployée et les données DEMO87 n'ont pas été modifiées.
+
+Recette restant à effectuer sur l'application publiée : sélection de variantes
+avec leurs offres, disponibilité, chargement/galerie Cloudinary, changement de
+langue, filtres, pagination, actualisation directe et rendu mobile. Les tests
+frontend avec fetcher simulé ne remplacent pas cette recette E2E.
