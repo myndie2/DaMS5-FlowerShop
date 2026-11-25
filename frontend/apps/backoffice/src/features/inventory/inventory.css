@@ -14,3 +14,14 @@
 .inventory caption { text-align: left; font-weight: 650; }
 .inventory th, .inventory td { padding: 12px 8px; border-bottom: 1px solid var(--border); }
 @media (max-width: 850px) { .inventory-panel { padding: 16px; } }
+.inventory-editor { margin-top: 12px; }
+.inventory-editor form { min-width: 240px; max-width: 340px; display: grid; gap: 8px; }
+.inventory-editor h3, .inventory-editor p { margin: 0; }
+.inventory-editor p { font-size: 0.875rem; overflow-wrap: anywhere; }
+.inventory-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.inventory-editor input { width: 100%; }
+.inventory-filters { border: 0; margin: 0; padding: 0; }
+.inventory-exit-overlay { position: fixed; inset: 0; z-index: 10; background: rgb(0 0 0 / 45%); display: grid; place-items: center; padding: 16px; }
+.inventory-exit-dialog { background: var(--surface); color: var(--text); border-radius: 16px; padding: 24px; width: min(100%, 560px); max-height: 90vh; overflow-y: auto; }
+.inventory-exit-dialog button { font: inherit; min-height: 44px; padding: 8px 12px; margin: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
+.inventory-exit-dialog button:focus-visible { outline: 3px solid var(--accent); }

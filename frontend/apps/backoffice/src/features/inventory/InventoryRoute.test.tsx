@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { createApiClient } from "@flowershop/api-client";
 import { createI18n, I18nextProvider } from "@flowershop/i18n";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 async function show(path = "/inventory") {
   const i18n = await createI18n("fr");
-  render(<I18nextProvider i18n={i18n}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] })} /></I18nextProvider>);
 }
 it("bloque la route aux anonymes sans lancer de lecture administrative", async () => {
   await show();
@@ -50,4 +50,24 @@ it("permet à ADMIN de naviguer vers le cockpit via le transport authentifié", 
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer admin-test");
     expect(init?.method).toBe("GET");
   }
+});
+it("protège aussi les brouillons lors d’une navigation depuis le véritable layout ADMIN", async () => {
+  mocks.authenticated = true;
+  mocks.roles = ["ADMIN"];
+  mocks.fetcher.mockImplementation(async (input) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith("/categories") || path.endsWith("/prices")) return Response.json([]);
+    if (path.endsWith("/attributes")) return Response.json([{ variantId: "v1", productId: "p1", sku: "ROSE", active: true, attributes: [] }]);
+    if (path.endsWith("/stocks")) return Response.json([{ variantId: "v1", sku: "ROSE", active: true, initialized: true, quantity: 7, version: 3, updatedAt: "2026-11-25T10:00:00Z", available: true }]);
+    return Response.json({ products: [{ productId: "p1", name: "Rose", active: true }], page: 0, size: 20, totalElements: 1, totalPages: 1 });
+  });
+  await show();
+  fireEvent.click(await screen.findByRole("button", { name: "Rose" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Modifier le stock — ROSE" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Quantité" }), { target: { value: "9" } });
+  fireEvent.click(screen.getByRole("link", { name: "À propos" }));
+  await screen.findByRole("alertdialog");
+  fireEvent.click(screen.getByRole("button", { name: "Rester et conserver" }));
+  expect((screen.getByRole("textbox", { name: "Quantité" }) as HTMLInputElement).value).toBe("9");
+  expect(screen.queryByRole("heading", { name: "À propos" })).toBeNull();
 });

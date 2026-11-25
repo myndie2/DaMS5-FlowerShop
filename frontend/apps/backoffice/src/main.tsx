@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { colors } from "@flowershop/design-tokens";
 import { I18nextProvider } from "@flowershop/i18n";
 import { App } from "./app/App";
@@ -18,12 +18,11 @@ if (window.location.pathname !== `${import.meta.env.BASE_URL}auth/callback`) {
 }
 void Promise.all([backofficeLanguage.ready, auth.initialize()]).then(([i18n]) => {
   restoreReturnPath(import.meta.env.BASE_URL);
+  const router = createBrowserRouter([{ path: "*", element: <App /> }], { basename: import.meta.env.BASE_URL });
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
-          <App />
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </I18nextProvider>
     </StrictMode>,
   );
