@@ -21,8 +21,11 @@ import static org.mockito.Mockito.when;
 import fr.flowershop.kpiservice.clients.OrderKpiClient;
 import fr.flowershop.kpiservice.repositories.DailyOrderCountRepository;
 import fr.flowershop.kpiservice.services.DailyOrderCountCollector;
+import fr.flowershop.kpiservice.services.DailyOrderKpiService;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.math.BigDecimal;
+import java.util.Map;
 
 
 
@@ -39,6 +42,9 @@ class KpiPersistenceIntegrationTest {
 
     @Autowired
     private DailyOrderCountRepository dailyOrderCountRepository;
+
+    @Autowired
+    private DailyOrderKpiService dailyOrderKpiService;
 
     @Test
     void createsDailyOrderCountsOnAnEmptyDatabase() {
@@ -103,6 +109,42 @@ class KpiPersistenceIntegrationTest {
 
         assertThrows(IllegalStateException.class, () -> collector.collect(date));
         assertEquals(lastSnapshot, readSnapshot(date));
+    }
+
+    @Test
+    void readsTheUpdatedKpisForTheOriginalOrderDate() {
+        LocalDate date = LocalDate.of(2026, 11, 16);
+        Instant firstRefresh = Instant.parse("2026-11-16T10:00:00Z");
+        Instant secondRefresh = Instant.parse("2026-11-17T10:00:00Z");
+
+        dailyOrderCountRepository.saveSnapshot(date, Map.of(
+                "PAID", 12L,
+                "EXPIRED", 3L,
+                "PENDING_PAYMENT", 5L,
+                "PENDING_STOCK", 0L,
+                "CANCELLED", 0L
+        ), firstRefresh);
+
+        var first = dailyOrderKpiService.findByDateRange(date, date).getFirst();
+        assertEquals(Long.valueOf(20), first.totalOrders());
+        assertEquals(new BigDecimal("60.00"), first.paymentRatePercent());
+        assertEquals(new BigDecimal("15.00"), first.expirationRatePercent());
+        assertEquals(firstRefresh, first.refreshedAt());
+
+        dailyOrderCountRepository.saveSnapshot(date, Map.of(
+                "PAID", 13L,
+                "EXPIRED", 3L,
+                "PENDING_PAYMENT", 4L,
+                "PENDING_STOCK", 0L,
+                "CANCELLED", 0L
+        ), secondRefresh);
+
+        var updated = dailyOrderKpiService.findByDateRange(date, date).getFirst();
+        assertEquals(date, updated.businessDate());
+        assertEquals(Long.valueOf(20), updated.totalOrders());
+        assertEquals(Long.valueOf(13), updated.countsByStatus().get("PAID"));
+        assertEquals(new BigDecimal("65.00"), updated.paymentRatePercent());
+        assertEquals(secondRefresh, updated.refreshedAt());
     }
 
     private java.util.List<java.util.Map<String, Object>> readSnapshot(LocalDate date) {
