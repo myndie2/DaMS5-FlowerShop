@@ -257,6 +257,8 @@ sast:
         paths: &frontend_checks_paths
           - 'frontend/**/*'
           - 'i18n/**/*'
+          - 'ci/deploy-backoffice.sh'
+          - 'k8s/backoffice.yaml'
     - if: *branch_changes
       changes:
         compare_to: 'refs/heads/dev'
@@ -1336,6 +1338,7 @@ validate_frontend:
   script:
     - npm run lint
     - npm run typecheck
+    - sh -n ../ci/deploy-backoffice.sh
 
 test_frontend:
   extends: .frontend_job
@@ -1352,7 +1355,7 @@ build_frontend:
   extends: .frontend_job
   stage: build
   script:
-    - npm run build:backoffice
+    - npm run build -w @flowershop/backoffice -- --base=/backoffice/
     - npm run build:mobile:web
     - npm run build:mobile:android
   artifacts:
@@ -1360,6 +1363,37 @@ build_frontend:
     paths:
       - frontend/apps/backoffice/dist/
       - frontend/apps/mobile/dist/
+
+image_backoffice:
+  rules: *frontend_checks
+  extends: .image_local
+  dependencies: [build_frontend]
+  variables:
+    IMAGE_SERVICE: backoffice
+    IMAGE_CONTEXT: frontend/apps/backoffice
+    IMAGE_DIGEST_FILE: backoffice-image-digest.txt
+
+deploy_backoffice:
+  stage: deploy
+  needs:
+    - job: image_backoffice
+      artifacts: true
+    - job: deploy_api_gateway
+      artifacts: false
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+    url: https://dams5-02.students.polytech.lange.xyz/backoffice/
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
+  before_script: *kubectl_setup
+  script:
+    - sh ci/deploy-backoffice.sh
 
 image_api_gateway:
   rules: *gateway_checks
