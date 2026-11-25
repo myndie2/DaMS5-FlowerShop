@@ -6,6 +6,7 @@ dnf install -y skopeo tar gzip ca-certificates
 if ! command -v curl >/dev/null 2>&1; then
   dnf install -y curl
 fi
+dnf clean all
 version=0.69.3
 case "$(uname -m)" in
   x86_64) arch=64bit ;;
