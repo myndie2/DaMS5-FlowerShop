@@ -6,11 +6,6 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 1
-  strategy:
     type: Recreate
   selector:
     matchLabels:
@@ -141,7 +136,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: nfs-tower
+  storageClassName: longhorn
   resources:
     requests:
       storage: 2Gi
