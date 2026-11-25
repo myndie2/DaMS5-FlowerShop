@@ -54,3 +54,11 @@ et le rôle `ADMIN` dans `realm_access.roles`, comme l’exige cette route.
 Le test d’intégration HTTP simule Keycloak et OrderService. Il vérifie
 l’envoi du jeton et des filtres, la lecture d’un compteur à zéro et la
 propagation d’un refus HTTP 403.
+
+## Collecte quotidienne et rattrapage
+
+La collecte automatique est désactivée par défaut. Avec
+`KPI_ORDERS_COLLECTION_ENABLED=true`, le service collecte aujourd’hui et
+les deux jours précédents, puis attend 15 minutes après chaque passage.
+La fenêtre et le délai peuvent être ajustés avec
+`KPI_ORDERS_COLLECTION_DAYS` et `KPI_ORDERS_COLLECTION_DELAY`.
