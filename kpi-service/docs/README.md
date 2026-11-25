@@ -62,3 +62,15 @@ La collecte automatique est désactivée par défaut. Avec
 les deux jours précédents, puis attend 15 minutes après chaque passage.
 La fenêtre et le délai peuvent être ajustés avec
 `KPI_ORDERS_COLLECTION_DAYS` et `KPI_ORDERS_COLLECTION_DELAY`.
+
+
+## Panier moyen des commandes payées
+
+La collecte planifiée calcule le panier moyen par jour de création et par
+devise, à partir des commandes au statut `PAID`. Elle utilise le montant
+des articles après remises, hors frais de livraison, et arrondit la moyenne
+au centime.
+
+Un jour collecté sans commande payée conserve son horodatage, avec un panier
+moyen indisponible. Le rattrapage manuel existant traite les compteurs de
+commandes. Le panier moyen est rafraîchi par la collecte planifiée.

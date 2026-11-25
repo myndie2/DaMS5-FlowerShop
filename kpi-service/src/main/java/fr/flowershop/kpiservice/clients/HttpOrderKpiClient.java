@@ -9,6 +9,8 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import fr.flowershop.kpiservice.dto.PaidOrderPage;
+
 @Component
 public class HttpOrderKpiClient implements OrderKpiClient {
 
@@ -25,14 +27,6 @@ public class HttpOrderKpiClient implements OrderKpiClient {
 
     @Override
     public long countOrders(Instant createdFrom, Instant createdBefore, String status) {
-        OAuth2AuthorizedClient client = clientManager.authorize(
-                OAuth2AuthorizeRequest.withClientRegistrationId("order-kpi")
-                        .principal("kpi-service")
-                        .build());
-
-        if (client == null) {
-            throw new IllegalStateException("Impossible d'obtenir un jeton pour OrderService.");
-        }
 
         OrderCountResponse response = restClient.get()
                 .uri(builder -> {
@@ -46,7 +40,7 @@ public class HttpOrderKpiClient implements OrderKpiClient {
                     }
                     return builder.build();
                 })
-                .headers(headers -> headers.setBearerAuth(client.getAccessToken().getTokenValue()))
+                .headers(headers -> headers.setBearerAuth(accessToken()))
                 .retrieve()
                 .body(OrderCountResponse.class);
 
@@ -54,6 +48,41 @@ public class HttpOrderKpiClient implements OrderKpiClient {
             throw new IllegalStateException("La réponse d'OrderService ne contient pas totalElements.");
         }
         return response.totalElements();
+    }
+
+    @Override
+    public PaidOrderPage findPaidOrders(Instant createdFrom, Instant createdBefore, int page) {
+        PaidOrderPage response = restClient.get()
+                .uri(builder -> builder.path("/admin/orders")
+                        .queryParam("createdFrom", createdFrom)
+                        .queryParam("createdBefore", createdBefore)
+                        .queryParam("status", "PAID")
+                        .queryParam("sort", "createdAt,asc")
+                        .queryParam("page", page)
+                        .queryParam("size", 100)
+                        .build())
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .retrieve()
+                .body(PaidOrderPage.class);
+
+        if (response == null || response.content() == null) {
+            throw new IllegalStateException("La page de commandes payées est absente.");
+        }
+
+        return response;
+    }
+
+    private String accessToken() {
+        OAuth2AuthorizedClient client = clientManager.authorize(
+                OAuth2AuthorizeRequest.withClientRegistrationId("order-kpi")
+                        .principal("kpi-service")
+                        .build());
+
+        if (client == null) {
+            throw new IllegalStateException("Impossible d'obtenir un jeton pour OrderService.");
+        }
+
+        return client.getAccessToken().getTokenValue();
     }
 
     private record OrderCountResponse(Long totalElements) {
