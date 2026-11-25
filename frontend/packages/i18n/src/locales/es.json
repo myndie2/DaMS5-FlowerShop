@@ -156,5 +156,27 @@
     "gallery": "Galería del producto",
     "thumbnail": "Mostrar imagen {{number}}",
     "footnote": "Un toque de naturaleza en casa."
+  },
+  "inventory": {
+    "title": "Existencias y precios",
+    "products": "Productos activos",
+    "sku": "SKU",
+    "loadingCategories": "Cargando categorías…",
+    "loading": "Cargando…",
+    "failed": "Error de carga",
+    "denied": "La sesión de administrador no existe, ha caducado o no está autorizada.",
+    "loadError": "No se puede cargar esta información. Inténtalo de nuevo.",
+    "variants": "Variantes",
+    "stock": "Existencias",
+    "price": "Precio",
+    "stockStatus": "Estado de existencias",
+    "ht": "Precio sin IVA",
+    "ttc": "Precio con IVA",
+    "currency": "Moneda",
+    "priceStatus": "Estado del precio",
+    "initialized": "Inicializado",
+    "uninitialized": "Sin inicializar",
+    "missingStock": "Existencias ausentes en la respuesta del servidor",
+    "noAttributes": "Sin características"
   }
 }

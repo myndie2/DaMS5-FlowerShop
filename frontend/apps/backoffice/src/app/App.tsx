@@ -2,7 +2,8 @@ import { AuthControls } from "../features/authentication/AuthControls";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { useEffect, useMemo } from "react";
 import { availableLanguages, changeLanguage, useTranslation } from "@flowershop/i18n";
-import { createPromotionAdminClient } from "@flowershop/api-client";
+import { createCatalogueClient, createPromotionAdminClient, createVariantInventoryAdminClient } from "@flowershop/api-client";
+import { InventoryPage } from "../features/inventory/InventoryPage";
 import { PromotionsPage } from "../features/promotions/PromotionsPage";
 import { RequireAuth } from "../features/authentication/RequireAuth";
 import { getApiClient } from "../lib/api";
@@ -21,6 +22,7 @@ function AdminLayout() {
             {t("backoffice.dashboard")}
           </NavLink>
           <NavLink to="/promotions">{t("promotions.title")}</NavLink>
+          <NavLink to="/inventory">{t("inventory.title")}</NavLink>
           <NavLink to="/about">{t("backoffice.about")}</NavLink>
         </nav>
         <label>
@@ -44,6 +46,14 @@ function PromotionsRoute() {
   return <PromotionsPage client={client} />;
 }
 
+function InventoryRoute() {
+  const clients = useMemo(() => {
+    const transport = getApiClient();
+    return { catalogue: createCatalogueClient(transport), inventory: createVariantInventoryAdminClient(transport) };
+  }, []);
+  return <InventoryPage {...clients} />;
+}
+
 export function App() {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
@@ -60,6 +70,7 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route element={<RequireAuth roles={["ADMIN"]} />}>
             <Route path="promotions" element={<PromotionsRoute />} />
+            <Route path="inventory" element={<InventoryRoute />} />
           </Route>
           <Route path="about" element={<h1>{t("backoffice.about")}</h1>} />
           <Route

@@ -156,5 +156,27 @@
     "gallery": "Galleria del prodotto",
     "thumbnail": "Mostra immagine {{number}}",
     "footnote": "Un tocco di natura a casa."
+  },
+  "inventory": {
+    "title": "Scorte e prezzi",
+    "products": "Prodotti attivi",
+    "sku": "SKU",
+    "loadingCategories": "Caricamento delle categorie…",
+    "loading": "Caricamento…",
+    "failed": "Caricamento non riuscito",
+    "denied": "La sessione amministratore è assente, scaduta o non autorizzata.",
+    "loadError": "Impossibile caricare queste informazioni. Riprova.",
+    "variants": "Varianti",
+    "stock": "Scorte",
+    "price": "Prezzo",
+    "stockStatus": "Stato delle scorte",
+    "ht": "Prezzo IVA esclusa",
+    "ttc": "Prezzo IVA inclusa",
+    "currency": "Valuta",
+    "priceStatus": "Stato del prezzo",
+    "initialized": "Inizializzato",
+    "uninitialized": "Non inizializzato",
+    "missingStock": "Scorte assenti nella risposta del server",
+    "noAttributes": "Nessuna caratteristica"
   }
 }

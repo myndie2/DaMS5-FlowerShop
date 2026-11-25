@@ -156,5 +156,27 @@
     "gallery": "Product gallery",
     "thumbnail": "Show image {{number}}",
     "footnote": "A touch of nature at home."
+  },
+  "inventory": {
+    "title": "Stock & Pricing",
+    "products": "Active products",
+    "sku": "SKU",
+    "loadingCategories": "Loading categories…",
+    "loading": "Loading…",
+    "failed": "Loading failed",
+    "denied": "The administrator session is missing, expired or unauthorized.",
+    "loadError": "Unable to load this information. Please try again.",
+    "variants": "Variants",
+    "stock": "Stock",
+    "price": "Price",
+    "stockStatus": "Stock status",
+    "ht": "Price excl. VAT",
+    "ttc": "Price incl. VAT",
+    "currency": "Currency",
+    "priceStatus": "Price status",
+    "initialized": "Initialized",
+    "uninitialized": "Not initialized",
+    "missingStock": "Stock missing from server response",
+    "noAttributes": "No attributes"
   }
 }

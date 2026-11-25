@@ -156,5 +156,27 @@
     "gallery": "Galerie du produit",
     "thumbnail": "Afficher l’image {{number}}",
     "footnote": "Une touche de nature, chez vous."
+  },
+  "inventory": {
+    "title": "Stocks et prix",
+    "products": "Produits actifs",
+    "sku": "SKU",
+    "loadingCategories": "Chargement des catégories…",
+    "loading": "Chargement…",
+    "failed": "Échec du chargement",
+    "denied": "La session administrateur est absente, expirée ou non autorisée.",
+    "loadError": "Impossible de charger ces informations. Réessayez.",
+    "variants": "Variantes",
+    "stock": "Stock",
+    "price": "Prix",
+    "stockStatus": "Statut du stock",
+    "ht": "Prix HT",
+    "ttc": "Prix TTC",
+    "currency": "Devise",
+    "priceStatus": "Statut du prix",
+    "initialized": "Initialisé",
+    "uninitialized": "Non initialisé",
+    "missingStock": "Stock absent de la réponse du serveur",
+    "noAttributes": "Aucune caractéristique"
   }
 }
