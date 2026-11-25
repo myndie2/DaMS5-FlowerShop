@@ -32,3 +32,25 @@ La réponse attendue est HTTP 200 avec le statut `UP`.
 ```bash
 ./gradlew test
 ```
+
+## Lecture des compteurs de commandes
+
+`kpi-service` utilise le flux OAuth2 `client_credentials` pour appeler
+`GET /admin/orders` sur OrderService. Le client lit `totalElements` et
+accepte des filtres par période de création et par statut.
+
+| Variable | Valeur locale par défaut |
+|---|---|
+| `ORDER_SERVICE_URL` | `http://127.0.0.1:8086` |
+| `KPI_CLIENT_ID` | `kpi-service` |
+| `KPI_CLIENT_SECRET` | À renseigner dans l’environnement |
+| `KPI_TOKEN_URI` | `http://127.0.0.1:8080/realms/flowershop/protocol/openid-connect/token` |
+
+Pour la recette locale, activer la consultation dans OrderService avec
+`ORDER_CONSULTATION_ENABLED=true`. Configurer le compte de service
+`kpi-service` dans le realm `flowershop` avec l’audience `order-service`
+et le rôle `ADMIN` dans `realm_access.roles`, comme l’exige cette route.
+
+Le test d’intégration HTTP simule Keycloak et OrderService. Il vérifie
+l’envoi du jeton et des filtres, la lecture d’un compteur à zéro et la
+propagation d’un refus HTTP 403.
