@@ -1,7 +1,9 @@
+import { useTranslation } from "@flowershop/i18n";
 import { useEffect, useState } from "react";
 import type { Category } from "@flowershop/api-client";
 
 export function SearchField({ search, onSearch }: { search: string; onSearch: (value: string) => void }) {
+  const { t } = useTranslation();
   const [value, setValue] = useState(search);
   useEffect(() => setValue(search), [search]);
   useEffect(() => {
@@ -9,8 +11,8 @@ export function SearchField({ search, onSearch }: { search: string; onSearch: (v
     const timer = window.setTimeout(() => onSearch(value), 350);
     return () => window.clearTimeout(timer);
   }, [value, search, onSearch]);
-  return <label className="catalogue-search">Rechercher un produit
-    <input type="search" placeholder="Un peu de nature…" maxLength={100} value={value} onChange={(event) => setValue(event.target.value)} />
+  return <label className="catalogue-search">{t("catalogue.search")}
+    <input type="search" placeholder={t("catalogue.placeholder")} maxLength={100} value={value} onChange={(event) => setValue(event.target.value)} />
   </label>;
 }
 
@@ -18,7 +20,8 @@ export function CatalogueFilters({ categories, params, onApply, onReset }: {
   categories: Category[]; params: URLSearchParams;
   onApply: (values: Record<string, string>) => void; onReset: () => void;
 }) {
-  const [error, setError] = useState("");
+  const { t } = useTranslation();
+  const [error, setError] = useState(false);
   const [categoryId, setCategoryId] = useState(params.get("categoryId") || "");
   return <form className="catalogue-filters" onSubmit={(event) => {
     event.preventDefault();
@@ -26,24 +29,25 @@ export function CatalogueFilters({ categories, params, onApply, onReset }: {
     const min = String(data.get("minPrice") || "");
     const max = String(data.get("maxPrice") || "");
     if (min && max && Number(min) > Number(max)) {
-      setError("Le prix minimum doit être inférieur ou égal au prix maximum.");
+      setError(true);
       return;
     }
-    setError("");
-    onApply({ categoryId: String(data.get("categoryId") || ""), minPrice: min, maxPrice: max, sort: String(data.get("sort")) });
+    setError(false);
+    onApply({ categoryId: String(data.get("categoryId") || ""), minPrice: min, maxPrice: max, sort: String(data.get("sort")), inStock: data.get("inStock") ? "true" : "" });
   }}>
-    <label>Catégorie<select name="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-      <option value="">Toutes les catégories</option>
+    <label>{t("catalogue.category")}<select name="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+      <option value="">{t("catalogue.allCategories")}</option>
       {categories.map((category) => <option key={category.categoryId} value={category.categoryId}>{category.name}</option>)}
     </select></label>
-    <label>Prix minimum (€)<input name="minPrice" type="number" min="0" max="999999999999.99" step="0.01" defaultValue={params.get("minPrice") || ""} /></label>
-    <label>Prix maximum (€)<input name="maxPrice" type="number" min="0" max="999999999999.99" step="0.01" defaultValue={params.get("maxPrice") || ""} /></label>
-    <label>Trier par<select name="sort" defaultValue={params.get("sort") || "NAME_ASC"}>
-      <option value="NAME_ASC">Nom : A à Z</option><option value="NAME_DESC">Nom : Z à A</option>
-      <option value="PRICE_ASC">Prix croissant</option><option value="PRICE_DESC">Prix décroissant</option>
+    <label>{t("catalogue.minPrice")}<input name="minPrice" type="number" min="0" max="999999999999.99" step="0.01" defaultValue={params.get("minPrice") || ""} /></label>
+    <label>{t("catalogue.maxPrice")}<input name="maxPrice" type="number" min="0" max="999999999999.99" step="0.01" defaultValue={params.get("maxPrice") || ""} /></label>
+    <label>{t("catalogue.sort")}<select name="sort" defaultValue={params.get("sort") || "NAME_ASC"}>
+      <option value="NAME_ASC">{t("catalogue.nameAsc")}</option><option value="NAME_DESC">{t("catalogue.nameDesc")}</option>
+      <option value="PRICE_ASC">{t("catalogue.priceAsc")}</option><option value="PRICE_DESC">{t("catalogue.priceDesc")}</option>
     </select></label>
-    <div className="filter-actions"><button className="button" type="submit">Appliquer les filtres</button>
-      <button type="button" onClick={onReset}>Réinitialiser</button></div>
-    {error && <p role="alert">{error}</p>}
+    <label className="stock-filter"><input type="checkbox" name="inStock" defaultChecked={params.get("inStock") === "true"} />{t("catalogue.onlyStock")}</label>
+    <div className="filter-actions"><button className="button" type="submit">{t("catalogue.apply")}</button>
+      <button type="button" onClick={onReset}>{t("catalogue.reset")}</button></div>
+    {error && <p role="alert">{t("catalogue.range")}</p>}
   </form>;
 }

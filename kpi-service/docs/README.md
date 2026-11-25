@@ -1,0 +1,64 @@
+# KPI Service
+
+Microservice FlowerShop dédié aux indicateurs métier.
+
+## Prérequis
+
+- Java 21
+- Docker avec Docker Compose
+
+## Démarrage local
+
+Depuis `kpi-service/`, démarrer PostgreSQL puis l’application dans le même terminal.
+
+```bash
+export KPI_DB_PASSWORD='kpi-local-dev'
+docker compose up -d --wait
+./gradlew bootRun
+```
+
+PostgreSQL écoute sur `127.0.0.1:5439`. Spring Boot utilise la base `kpi` et l’utilisateur `kpi` par défaut. `KPI_DB_URL` et `KPI_DB_USER` permettent de modifier ces valeurs. Flyway applique les migrations au démarrage.
+
+Vérifier la santé de l’application depuis un deuxième terminal.
+
+```bash
+curl -i http://localhost:8080/actuator/health
+```
+
+La réponse attendue est HTTP 200 avec le statut `UP`.
+
+## Tests
+
+```bash
+./gradlew test
+```
+
+## Lecture des compteurs de commandes
+
+`kpi-service` utilise le flux OAuth2 `client_credentials` pour appeler
+`GET /admin/orders` sur OrderService. Le client lit `totalElements` et
+accepte des filtres par période de création et par statut.
+
+| Variable | Valeur locale par défaut |
+|---|---|
+| `ORDER_SERVICE_URL` | `http://127.0.0.1:8086` |
+| `KPI_CLIENT_ID` | `kpi-service` |
+| `KPI_CLIENT_SECRET` | À renseigner dans l’environnement |
+| `KPI_TOKEN_URI` | `http://127.0.0.1:8080/realms/flowershop/protocol/openid-connect/token` |
+
+Pour la recette locale, activer la consultation dans OrderService avec
+`ORDER_CONSULTATION_ENABLED=true`. Configurer le compte de service
+`kpi-service` dans le realm `flowershop` avec l’audience `order-service`
+et le rôle `ADMIN` dans `realm_access.roles`, comme l’exige cette route.
+
+Le test d’intégration HTTP simule Keycloak et OrderService. Il vérifie
+l’envoi du jeton et des filtres, la lecture d’un compteur à zéro et la
+propagation d’un refus HTTP 403.
+
+## Collecte quotidienne et rattrapage
+
+La collecte automatique est désactivée par défaut. Avec
+`KPI_ORDERS_COLLECTION_ENABLED=true`, le service collecte aujourd’hui et
+les deux jours précédents, puis attend 15 minutes après chaque passage.
+La fenêtre et le délai peuvent être ajustés avec
+`KPI_ORDERS_COLLECTION_DAYS` et `KPI_ORDERS_COLLECTION_DELAY`.
