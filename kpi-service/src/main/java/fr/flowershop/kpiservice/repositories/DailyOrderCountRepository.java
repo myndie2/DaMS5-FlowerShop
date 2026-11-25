@@ -4,6 +4,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import fr.flowershop.kpiservice.models.DailyOrderCount;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -33,5 +37,21 @@ public class DailyOrderCountRepository {
                             refreshed_at = EXCLUDED.refreshed_at
                         WHERE daily_order_counts.refreshed_at <= EXCLUDED.refreshed_at
                         """, date, entry.getKey(), entry.getValue(), timestamp));
+    }
+
+    public List<DailyOrderCount> findByDateRange(LocalDate from, LocalDate to) {
+        return jdbcTemplate.query("""
+            SELECT business_date, order_status, order_count, refreshed_at
+            FROM daily_order_counts
+            WHERE business_date >= ? AND business_date <= ?
+            ORDER BY business_date, order_status
+            """,
+                (result, rowNumber) -> new DailyOrderCount(
+                        result.getObject("business_date", LocalDate.class),
+                        result.getString("order_status"),
+                        result.getLong("order_count"),
+                        result.getObject("refreshed_at", OffsetDateTime.class).toInstant()
+                ),
+                from, to);
     }
 }
