@@ -24,7 +24,8 @@ class DailyOrderKpiServiceUnitTest {
 
     @Test
     void calculatesTotalAndRatesFromTheSnapshot() {
-        when(repository.findByDateRange(DAY, DAY)).thenReturn(snapshot(12, 3, 5));
+        when(repository.findById_BusinessDateBetweenOrderById_BusinessDateAscId_StatusAsc(DAY, DAY))
+                .thenReturn(snapshot(12, 3, 5));
 
         var kpi = service.findByDateRange(DAY, DAY).getFirst();
 
@@ -37,7 +38,8 @@ class DailyOrderKpiServiceUnitTest {
     @Test
     void distinguishesACollectedZeroFromAMissingSnapshot() {
         LocalDate nextDay = DAY.plusDays(1);
-        when(repository.findByDateRange(DAY, nextDay)).thenReturn(snapshot(0, 0, 0));
+        when(repository.findById_BusinessDateBetweenOrderById_BusinessDateAscId_StatusAsc(DAY, nextDay))
+                .thenReturn(snapshot(0, 0, 0));
 
         var results = service.findByDateRange(DAY, nextDay);
         var collected = results.getFirst();

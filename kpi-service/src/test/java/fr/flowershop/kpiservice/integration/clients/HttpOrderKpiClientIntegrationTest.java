@@ -91,6 +91,48 @@ class HttpOrderKpiClientIntegrationTest {
                 () -> client.countOrders(FROM, BEFORE, null));
     }
 
+    @Test
+    void readsTheRequestedPageOfPaidOrders() {
+        var query = new AtomicReference<String>();
+        var authorization = new AtomicReference<String>();
+
+        server.createContext("/admin/orders", exchange -> {
+            query.set(exchange.getRequestURI().getQuery());
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            sendJson(exchange, 200, """
+                {
+                  "content": [{
+                    "id": "6f35a66b-be84-4fd8-baa2-6eb920065189",
+                    "createdAt": "2026-11-24T10:00:00Z",
+                    "currency": "EUR",
+                    "itemsTotalCents": 3000,
+                    "shippingCents": 500,
+                    "totalCents": 3500
+                  }],
+                  "page": 1,
+                  "size": 100,
+                  "totalElements": 101,
+                  "totalPages": 2
+                }
+                """);
+        });
+
+        var page = client.findPaidOrders(FROM, BEFORE, 1);
+
+        assertEquals("Bearer test-token", authorization.get());
+        assertTrue(query.get().contains("status=PAID"));
+        assertTrue(query.get().contains("createdFrom=" + FROM));
+        assertTrue(query.get().contains("createdBefore=" + BEFORE));
+        assertTrue(query.get().contains("sort=createdAt,asc"));
+        assertTrue(query.get().contains("page=1"));
+        assertTrue(query.get().contains("size=100"));
+
+        assertEquals(2, page.totalPages());
+        assertEquals(1, page.content().size());
+        assertEquals("EUR", page.content().getFirst().currency());
+        assertEquals(3000L, page.content().getFirst().itemsTotalCents());
+    }
+
     private static void sendJson(HttpExchange exchange, int status, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");

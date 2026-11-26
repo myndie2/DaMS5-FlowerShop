@@ -1,7 +1,6 @@
 package fr.flowershop.kpiservice.services;
 
 import fr.flowershop.kpiservice.clients.OrderKpiClient;
-import fr.flowershop.kpiservice.repositories.DailyOrderCountRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -19,15 +18,15 @@ public class DailyOrderCountCollector {
             "PAID", "CANCELLED", "EXPIRED", "PENDING_PAYMENT", "PENDING_STOCK");
 
     private final OrderKpiClient orderClient;
-    private final DailyOrderCountRepository repository;
+    private final DailyOrderCountSnapshotService snapshotService;
     private final ZoneId businessZone;
 
     public DailyOrderCountCollector(
             OrderKpiClient orderClient,
-            DailyOrderCountRepository repository,
+            DailyOrderCountSnapshotService snapshotService,
             @Value("${kpi.orders.business-zone:Europe/Paris}") String businessZone) {
         this.orderClient = orderClient;
-        this.repository = repository;
+        this.snapshotService = snapshotService;
         this.businessZone = ZoneId.of(businessZone);
     }
 
@@ -41,6 +40,6 @@ public class DailyOrderCountCollector {
             counts.put(status, orderClient.countOrders(from, before, status));
         }
 
-        repository.saveSnapshot(date, counts, collectionStartedAt);
+        snapshotService.saveSnapshot(date, counts, collectionStartedAt);
     }
 }

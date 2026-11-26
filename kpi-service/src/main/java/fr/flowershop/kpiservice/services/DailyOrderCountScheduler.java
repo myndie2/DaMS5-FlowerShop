@@ -17,11 +17,13 @@ public class DailyOrderCountScheduler {
     private static final Logger LOGGER = LoggerFactory.getLogger(DailyOrderCountScheduler.class);
 
     private final DailyOrderCountCollector collector;
+    private final DailyAverageBasketService averageBasketService;
     private final ZoneId businessZone;
     private final int daysToRefresh;
 
     public DailyOrderCountScheduler(
             DailyOrderCountCollector collector,
+            DailyAverageBasketService averageBasketService,
             @Value("${kpi.orders.business-zone:Europe/Paris}") String businessZone,
             @Value("${kpi.orders.collection.days-to-refresh:3}") int daysToRefresh) {
         if (daysToRefresh < 1) {
@@ -30,6 +32,7 @@ public class DailyOrderCountScheduler {
         this.collector = collector;
         this.businessZone = ZoneId.of(businessZone);
         this.daysToRefresh = daysToRefresh;
+        this.averageBasketService = averageBasketService;
     }
 
     @Scheduled(fixedDelayString = "${kpi.orders.collection.delay:PT15M}")
@@ -38,6 +41,11 @@ public class DailyOrderCountScheduler {
 
         for (int offset = 0; offset < daysToRefresh; offset++) {
             LocalDate date = today.minusDays(offset);
+            try {
+                averageBasketService.collect(date);
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Échec de la collecte du panier moyen pour le {}", date, exception);
+            }
             try {
                 collector.collect(date);
             } catch (RuntimeException exception) {

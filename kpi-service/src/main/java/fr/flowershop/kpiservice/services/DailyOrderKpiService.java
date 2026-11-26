@@ -29,8 +29,10 @@ public class DailyOrderKpiService {
             throw new IllegalArgumentException("La date de fin précède la date de début.");
         }
 
-        var countsByDate = repository.findByDateRange(from, to).stream()
-                .collect(Collectors.groupingBy(DailyOrderCount::businessDate));
+        var countsByDate = repository
+                .findById_BusinessDateBetweenOrderById_BusinessDateAscId_StatusAsc(from, to)
+                .stream()
+                .collect(Collectors.groupingBy(DailyOrderCount::getBusinessDate));
 
         return from.datesUntil(to.plusDays(1))
                 .map(date -> summarize(date, countsByDate.getOrDefault(date, List.of())))
@@ -39,7 +41,7 @@ public class DailyOrderKpiService {
 
     private static DailyOrderKpi summarize(LocalDate date, List<DailyOrderCount> rows) {
         Map<String, Long> counts = rows.stream().collect(Collectors.toUnmodifiableMap(
-                DailyOrderCount::status, DailyOrderCount::count));
+                DailyOrderCount::getStatus, DailyOrderCount::getCount));
 
         if (!counts.keySet().equals(EXPECTED_STATUSES)) {
             return new DailyOrderKpi(date, null, Map.of(), null, null, null);
@@ -52,7 +54,7 @@ public class DailyOrderKpiService {
                 counts,
                 percentage(counts.get("PAID"), total),
                 percentage(counts.get("EXPIRED"), total),
-                rows.getFirst().refreshedAt());
+                rows.getFirst().getRefreshedAt());
     }
 
     private static BigDecimal percentage(long count, long total) {

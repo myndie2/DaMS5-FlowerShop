@@ -19,15 +19,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import fr.flowershop.kpiservice.clients.OrderKpiClient;
-import fr.flowershop.kpiservice.repositories.DailyOrderCountRepository;
 import fr.flowershop.kpiservice.services.DailyOrderCountCollector;
+import fr.flowershop.kpiservice.services.DailyOrderCountSnapshotService;
 import fr.flowershop.kpiservice.services.DailyOrderKpiService;
+import fr.flowershop.kpiservice.dto.DailyAverageBasket;
+import fr.flowershop.kpiservice.services.DailyAverageBasketSnapshotService;
+import java.util.List;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.Map;
-
-
 
 @SpringBootTest(properties = "spring.cloud.config.enabled=false")
 @Testcontainers
@@ -41,7 +42,10 @@ class KpiPersistenceIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private DailyOrderCountRepository dailyOrderCountRepository;
+    private DailyOrderCountSnapshotService dailyOrderCountSnapshotService;
+
+    @Autowired
+    private DailyAverageBasketSnapshotService dailyAverageBasketSnapshotService;
 
     @Autowired
     private DailyOrderKpiService dailyOrderKpiService;
@@ -64,7 +68,7 @@ class KpiPersistenceIntegrationTest {
 
         OrderKpiClient orderClient = mock(OrderKpiClient.class);
         var collector = new DailyOrderCountCollector(
-                orderClient, dailyOrderCountRepository, "Europe/Paris");
+                orderClient, dailyOrderCountSnapshotService, "Europe/Paris");
 
         collector.collect(date);
 
@@ -88,7 +92,7 @@ class KpiPersistenceIntegrationTest {
 
         OrderKpiClient orderClient = mock(OrderKpiClient.class);
         var collector = new DailyOrderCountCollector(
-                orderClient, dailyOrderCountRepository, "Europe/Paris");
+                orderClient, dailyOrderCountSnapshotService, "Europe/Paris");
 
         when(orderClient.countOrders(from, before, "PAID")).thenReturn(2L);
         collector.collect(date);
@@ -117,7 +121,7 @@ class KpiPersistenceIntegrationTest {
         Instant firstRefresh = Instant.parse("2026-11-16T10:00:00Z");
         Instant secondRefresh = Instant.parse("2026-11-17T10:00:00Z");
 
-        dailyOrderCountRepository.saveSnapshot(date, Map.of(
+        dailyOrderCountSnapshotService.saveSnapshot(date, Map.of(
                 "PAID", 12L,
                 "EXPIRED", 3L,
                 "PENDING_PAYMENT", 5L,
@@ -131,7 +135,7 @@ class KpiPersistenceIntegrationTest {
         assertEquals(new BigDecimal("15.00"), first.expirationRatePercent());
         assertEquals(firstRefresh, first.refreshedAt());
 
-        dailyOrderCountRepository.saveSnapshot(date, Map.of(
+        dailyOrderCountSnapshotService.saveSnapshot(date, Map.of(
                 "PAID", 13L,
                 "EXPIRED", 3L,
                 "PENDING_PAYMENT", 4L,
@@ -145,6 +149,45 @@ class KpiPersistenceIntegrationTest {
         assertEquals(Long.valueOf(13), updated.countsByStatus().get("PAID"));
         assertEquals(new BigDecimal("65.00"), updated.paymentRatePercent());
         assertEquals(secondRefresh, updated.refreshedAt());
+    }
+
+    @Test
+    void replacesBasketTotalsAndKeepsTheDateWhenTheNewSnapshotIsEmpty() {
+        LocalDate date = LocalDate.of(2026, 11, 24);
+
+        dailyAverageBasketSnapshotService.saveSnapshot(date, List.of(
+                new DailyAverageBasket(date, "EUR", 2, 8000, 4000),
+                new DailyAverageBasket(date, "USD", 1, 2500, 2500)
+        ), Instant.parse("2026-11-25T10:00:00Z"));
+
+        assertEquals(List.of("EUR", "USD"), jdbcTemplate.queryForList("""
+            SELECT currency FROM daily_average_baskets
+            WHERE business_date = ?
+            ORDER BY currency
+            """, String.class, date));
+
+        dailyAverageBasketSnapshotService.saveSnapshot(date, List.of(
+                new DailyAverageBasket(date, "EUR", 3, 12000, 4000)
+        ), Instant.parse("2026-11-25T11:00:00Z"));
+
+        assertEquals(List.of("EUR"), jdbcTemplate.queryForList("""
+            SELECT currency FROM daily_average_baskets
+            WHERE business_date = ?
+            """, String.class, date));
+        assertEquals(Long.valueOf(12000), jdbcTemplate.queryForObject("""
+            SELECT items_total_cents FROM daily_average_baskets
+            WHERE business_date = ? AND currency = 'EUR'
+            """, Long.class, date));
+
+        dailyAverageBasketSnapshotService.saveSnapshot(
+                date, List.of(), Instant.parse("2026-11-25T12:00:00Z"));
+
+        assertEquals(Long.valueOf(0), jdbcTemplate.queryForObject("""
+            SELECT COUNT(*) FROM daily_average_baskets WHERE business_date = ?
+            """, Long.class, date));
+        assertEquals(Long.valueOf(1), jdbcTemplate.queryForObject("""
+            SELECT COUNT(*) FROM daily_average_basket_snapshots WHERE business_date = ?
+            """, Long.class, date));
     }
 
     private java.util.List<java.util.Map<String, Object>> readSnapshot(LocalDate date) {
