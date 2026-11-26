@@ -18,12 +18,14 @@ public class DailyOrderCountScheduler {
 
     private final DailyOrderCountCollector collector;
     private final DailyAverageBasketService averageBasketService;
+    private final DailySalesRankingService salesRankingService;
     private final ZoneId businessZone;
     private final int daysToRefresh;
 
     public DailyOrderCountScheduler(
             DailyOrderCountCollector collector,
             DailyAverageBasketService averageBasketService,
+            DailySalesRankingService salesRankingService,
             @Value("${kpi.orders.business-zone:Europe/Paris}") String businessZone,
             @Value("${kpi.orders.collection.days-to-refresh:3}") int daysToRefresh) {
         if (daysToRefresh < 1) {
@@ -33,6 +35,7 @@ public class DailyOrderCountScheduler {
         this.businessZone = ZoneId.of(businessZone);
         this.daysToRefresh = daysToRefresh;
         this.averageBasketService = averageBasketService;
+        this.salesRankingService = salesRankingService;
     }
 
     @Scheduled(fixedDelayString = "${kpi.orders.collection.delay:PT15M}")
@@ -50,6 +53,11 @@ public class DailyOrderCountScheduler {
                 collector.collect(date);
             } catch (RuntimeException exception) {
                 LOGGER.warn("Échec de la collecte des commandes pour le {}", date, exception);
+            }
+            try {
+                salesRankingService.collect(date);
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Échec de la collecte du classement des ventes pour le {}", date, exception);
             }
         }
     }
