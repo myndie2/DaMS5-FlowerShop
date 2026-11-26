@@ -74,3 +74,19 @@ au centime.
 Un jour collecté sans commande payée conserve son horodatage, avec un panier
 moyen indisponible. Le rattrapage manuel existant traite les compteurs de
 commandes. Le panier moyen est rafraîchi par la collecte planifiée.
+
+
+## Classement des produits et variantes les plus vendus
+
+Le classement mesure les unités commandées sur des commandes au statut
+`PAID`, avant déduction des retours. Les commandes sont regroupées par
+jour de création dans le fuseau métier, `Europe/Paris` par défaut.
+
+La collecte parcourt la liste paginée des commandes payées et lit leurs
+lignes via le détail de chaque commande. Les identifiants, SKU et libellés
+proviennent des lignes historiques.
+
+Le relevé conserve toutes les quantités par produit et par variante.
+À la lecture, `findTop(date, limit)` trie par quantité décroissante,
+puis par identifiant en cas d’égalité, et applique la limite à chaque liste.
+Un relevé sans vente contient deux listes vides.

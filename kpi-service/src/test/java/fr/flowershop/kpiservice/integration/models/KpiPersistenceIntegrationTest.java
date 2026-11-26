@@ -24,7 +24,12 @@ import fr.flowershop.kpiservice.services.DailyOrderCountSnapshotService;
 import fr.flowershop.kpiservice.services.DailyOrderKpiService;
 import fr.flowershop.kpiservice.dto.DailyAverageBasket;
 import fr.flowershop.kpiservice.services.DailyAverageBasketSnapshotService;
+import fr.flowershop.kpiservice.dto.DailySalesRanking;
+import fr.flowershop.kpiservice.dto.DailySalesRanking.ProductSales;
+import fr.flowershop.kpiservice.dto.DailySalesRanking.VariantSales;
+import fr.flowershop.kpiservice.services.DailySalesSnapshotService;
 import java.util.List;
+import java.util.UUID;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
@@ -49,6 +54,9 @@ class KpiPersistenceIntegrationTest {
 
     @Autowired
     private DailyOrderKpiService dailyOrderKpiService;
+
+    @Autowired
+    private DailySalesSnapshotService dailySalesSnapshotService;
 
     @Test
     void createsDailyOrderCountsOnAnEmptyDatabase() {
@@ -188,6 +196,61 @@ class KpiPersistenceIntegrationTest {
         assertEquals(Long.valueOf(1), jdbcTemplate.queryForObject("""
             SELECT COUNT(*) FROM daily_average_basket_snapshots WHERE business_date = ?
             """, Long.class, date));
+    }
+
+    @Test
+    void replacesSalesTotalsAndIgnoresAnOlderSnapshot() {
+        LocalDate date = LocalDate.of(2026, 11, 22);
+        UUID productId = new UUID(0, 1);
+        UUID smallVariantId = new UUID(0, 11);
+        UUID largeVariantId = new UUID(0, 12);
+        Instant firstRefresh = Instant.parse("2026-11-26T09:00:00Z");
+        Instant secondRefresh = Instant.parse("2026-11-26T10:00:00Z");
+
+        var first = new DailySalesRanking(
+                date,
+                List.of(new ProductSales(productId, "Bouquet de roses", 5)),
+                List.of(
+                        new VariantSales(smallVariantId, productId,
+                                "ROSE-12", "Bouquet de 12 roses", 3),
+                        new VariantSales(largeVariantId, productId,
+                                "ROSE-24", "Bouquet de 24 roses", 2)));
+
+        var updated = new DailySalesRanking(
+                date,
+                List.of(new ProductSales(productId, "Bouquet de roses", 7)),
+                List.of(new VariantSales(smallVariantId, productId,
+                        "ROSE-12", "Bouquet de 12 roses", 7)));
+
+        dailySalesSnapshotService.saveSnapshot(first, firstRefresh);
+        var topOne = dailySalesSnapshotService.findTop(date, 1).orElseThrow();
+
+        assertEquals(first.products(), topOne.products());
+        assertEquals(List.of(first.variants().getFirst()), topOne.variants());
+        assertEquals(List.of(3L, 2L), jdbcTemplate.queryForList("""
+            SELECT quantity FROM daily_variant_sales
+            WHERE business_date = ?
+            ORDER BY variant_id
+            """, Long.class, date));
+
+        dailySalesSnapshotService.saveSnapshot(updated, secondRefresh);
+        dailySalesSnapshotService.saveSnapshot(first, firstRefresh);
+
+        assertEquals(List.of(7L), jdbcTemplate.queryForList("""
+            SELECT quantity FROM daily_product_sales
+            WHERE business_date = ? AND product_id = ?
+            """, Long.class, date, productId));
+
+        assertEquals(List.of(smallVariantId), jdbcTemplate.queryForList("""
+            SELECT variant_id FROM daily_variant_sales
+            WHERE business_date = ?
+            """, UUID.class, date));
+
+        assertEquals(List.of(7L), jdbcTemplate.queryForList("""
+            SELECT quantity FROM daily_variant_sales
+            WHERE business_date = ?
+            """, Long.class, date));
+        assertEquals(updated, dailySalesSnapshotService.findTop(date, 10).orElseThrow());
     }
 
     private java.util.List<java.util.Map<String, Object>> readSnapshot(LocalDate date) {
