@@ -109,7 +109,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: nfs-tower
+  storageClassName: longhorn
   resources:
     requests:
       storage: 2Gi
