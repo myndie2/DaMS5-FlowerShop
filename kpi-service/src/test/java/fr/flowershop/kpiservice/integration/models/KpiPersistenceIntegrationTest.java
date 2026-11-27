@@ -252,7 +252,7 @@ class KpiPersistenceIntegrationTest {
                         "ROSE-12", "Bouquet de 12 roses", 7)));
 
         dailySalesSnapshotService.saveSnapshot(first, firstRefresh);
-        var topOne = dailySalesSnapshotService.findTop(date, 1).orElseThrow();
+        var topOne = dailySalesSnapshotService.findTop(date, 1).orElseThrow().ranking();
 
         assertEquals(first.products(), topOne.products());
         assertEquals(List.of(first.variants().getFirst()), topOne.variants());
@@ -279,7 +279,7 @@ class KpiPersistenceIntegrationTest {
             SELECT quantity FROM daily_variant_sales
             WHERE business_date = ?
             """, Long.class, date));
-        assertEquals(updated, dailySalesSnapshotService.findTop(date, 10).orElseThrow());
+        assertEquals(updated, dailySalesSnapshotService.findTop(date, 10).orElseThrow().ranking());
     }
 
 

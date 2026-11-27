@@ -6,6 +6,7 @@ import fr.flowershop.kpiservice.models.VariantSalesTotal;
 import fr.flowershop.kpiservice.repositories.DailySalesSnapshotRepository;
 import fr.flowershop.kpiservice.dto.DailySalesRanking.ProductSales;
 import fr.flowershop.kpiservice.dto.DailySalesRanking.VariantSales;
+import fr.flowershop.kpiservice.dto.DailySalesRankingResult;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -51,7 +52,7 @@ public class DailySalesSnapshotService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<DailySalesRanking> findTop(LocalDate date, int limit) {
+    public Optional<DailySalesRankingResult> findTop(LocalDate date, int limit) {
         if (limit < 1) {
             throw new IllegalArgumentException("La taille du classement doit être positive.");
         }
@@ -70,7 +71,8 @@ public class DailySalesSnapshotService {
             var variants = snapshot.getVariants().entrySet().stream()
                     .map(entry -> {
                         var total = entry.getValue();
-                        return new VariantSales(entry.getKey(), total.getProductId(),
+                        return new VariantSales(
+                                entry.getKey(), total.getProductId(),
                                 total.getSku(), total.getLabel(), total.getQuantity());
                     })
                     .sorted(Comparator.comparingLong(VariantSales::quantity).reversed()
@@ -78,7 +80,9 @@ public class DailySalesSnapshotService {
                     .limit(limit)
                     .toList();
 
-            return new DailySalesRanking(date, products, variants);
+            return new DailySalesRankingResult(
+                    snapshot.getRefreshedAt(),
+                    new DailySalesRanking(date, products, variants));
         });
     }
 }
