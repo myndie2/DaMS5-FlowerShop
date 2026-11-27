@@ -37,11 +37,9 @@ navigateur : aucun secret n'y a sa place.
 | VITE_API_URL | /api/v1, racine publique des API |
 | GATEWAY_PROXY_TARGET | https://dams5-02.students.polytech.lange.xyz |
 
-Vite transmet `/api/v1` à la Gateway en conservant le chemin et l'en-tête
-Authorization. Ce proxy sert au développement, pas au déploiement : le futur
-hébergement du back-office devra prévoir son routage `/api/v1`, ou des règles
-CORS explicites si les origines diffèrent. Ne pas utiliser `/hello/` comme
-adresse du back-office : c'est l'accueil public distinct.
+Vite transmet `/api/v1` à la Gateway pendant le développement local.
+En production, le navigateur appelle directement `/api/v1` sous le domaine
+du backoffice. Voir le [déploiement du backoffice](deployment.md).
 
 Pour un Keycloak local, remplacer `VITE_KEYCLOAK_URL` par son adresse locale
 (par exemple `http://localhost:8080`, selon son port et son chemin réels).

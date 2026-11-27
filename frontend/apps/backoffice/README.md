@@ -5,6 +5,9 @@ Consulter [le guide frontend](../../README.md) pour installer, lancer et tester 
 La [documentation de connexion Keycloak](docs/authentication.md) explique le lancement,
 les comptes de test, les routes ADMIN et les appels API authentifiés pour les écrans.
 
+Le [guide de déploiement](docs/deployment.md) décrit le routage Kubernetes,
+la configuration Keycloak et les vérifications à effectuer après livraison.
+
 Les pages sont organisées dans `src/features`, avec la navigation et la mise en page dans `src/app`.
 
 ## Gestion des promotions

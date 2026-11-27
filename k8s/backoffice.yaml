@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-backoffice
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: flowershop-backoffice
+  template:
+    metadata:
+      labels:
+        app: flowershop-backoffice
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: gitlab-com-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          # La CI remplace ce tag par le digest publié avant application.
+          image: registry.gitlab.com/laysa66/flowershop-images/backoffice:ci-managed
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /backoffice/
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /backoffice/
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: "25m"
+              memory: 32Mi
+            limits:
+              cpu: "100m"
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-backoffice
+  namespace: polytech-dams5-02
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-backoffice
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flowershop-backoffice
+  namespace: polytech-dams5-02
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dams5-02.students.polytech.lange.xyz
+      http:
+        paths:
+          - path: /backoffice
+            pathType: Prefix
+            backend:
+              service:
+                name: flowershop-backoffice
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - dams5-02.students.polytech.lange.xyz
+      secretName: nginx-tls

@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -89,6 +90,88 @@ class HttpOrderKpiClientIntegrationTest {
 
         assertThrows(HttpClientErrorException.Forbidden.class,
                 () -> client.countOrders(FROM, BEFORE, null));
+    }
+
+    @Test
+    void readsTheRequestedPageOfPaidOrders() {
+        var query = new AtomicReference<String>();
+        var authorization = new AtomicReference<String>();
+
+        server.createContext("/admin/orders", exchange -> {
+            query.set(exchange.getRequestURI().getQuery());
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            sendJson(exchange, 200, """
+                {
+                  "content": [{
+                    "id": "6f35a66b-be84-4fd8-baa2-6eb920065189",
+                    "createdAt": "2026-11-24T10:00:00Z",
+                    "currency": "EUR",
+                    "itemsTotalCents": 3000,
+                    "shippingCents": 500,
+                    "totalCents": 3500
+                  }],
+                  "page": 1,
+                  "size": 100,
+                  "totalElements": 101,
+                  "totalPages": 2
+                }
+                """);
+        });
+
+        var page = client.findPaidOrders(FROM, BEFORE, 1);
+
+        assertEquals("Bearer test-token", authorization.get());
+        assertTrue(query.get().contains("status=PAID"));
+        assertTrue(query.get().contains("createdFrom=" + FROM));
+        assertTrue(query.get().contains("createdBefore=" + BEFORE));
+        assertTrue(query.get().contains("sort=createdAt,asc"));
+        assertTrue(query.get().contains("page=1"));
+        assertTrue(query.get().contains("size=100"));
+
+        assertEquals(2, page.totalPages());
+        assertEquals(1, page.content().size());
+        assertEquals("EUR", page.content().getFirst().currency());
+        assertEquals(3000L, page.content().getFirst().itemsTotalCents());
+    }
+
+    @Test
+    void readsSalesLinesFromTheRequestedOrder() {
+        UUID orderId = UUID.fromString("6f35a66b-be84-4fd8-baa2-6eb920065189");
+        var path = new AtomicReference<String>();
+        var authorization = new AtomicReference<String>();
+
+        server.createContext("/admin/orders/", exchange -> {
+            path.set(exchange.getRequestURI().getPath());
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+
+            sendJson(exchange, 200, """
+                {
+                  "status": "PAID",
+                  "items": [{
+                    "productId": "11111111-1111-1111-1111-111111111111",
+                    "variantId": "22222222-2222-2222-2222-222222222222",
+                    "sku": "ROSE-12",
+                    "label": "Bouquet de 12 roses",
+                    "quantity": 3,
+                    "totalCents": 9000
+                  }]
+                }
+                """);
+        });
+
+        var detail = client.findOrderSalesDetail(orderId);
+
+        assertEquals("/admin/orders/" + orderId, path.get());
+        assertEquals("Bearer test-token", authorization.get());
+        assertEquals("PAID", detail.status());
+        assertEquals(1, detail.items().size());
+
+        var line = detail.items().getFirst();
+        assertEquals(UUID.fromString("11111111-1111-1111-1111-111111111111"), line.productId());
+        assertEquals(UUID.fromString("22222222-2222-2222-2222-222222222222"), line.variantId());
+        assertEquals("ROSE-12", line.sku());
+        assertEquals("Bouquet de 12 roses", line.label());
+        assertEquals(3, line.quantity());
     }
 
     private static void sendJson(HttpExchange exchange, int status, String body) throws IOException {
