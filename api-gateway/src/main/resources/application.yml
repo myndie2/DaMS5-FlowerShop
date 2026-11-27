@@ -8,6 +8,8 @@ flowershop:
     cart:
       url: ${CART_SERVICE_URL:http://localhost:8083}
       enabled: ${CART_ROUTES_ENABLED:false}
+    kpi:
+      url: ${KPI_SERVICE_URL:http://localhost:8087}
 
 spring:
   application:
