@@ -90,3 +90,22 @@ Le relevé conserve toutes les quantités par produit et par variante.
 À la lecture, `findTop(date, limit)` trie par quantité décroissante,
 puis par identifiant en cas d’égalité, et applique la limite à chaque liste.
 Un relevé sans vente contient deux listes vides.
+
+
+## Disponibilité et historique des stocks
+
+La collecte parcourt le catalogue public paginé, y compris les produits
+en rupture, puis enregistre les stocks des variantes actives.
+
+La collecte est désactivée par défaut. `KPI_STOCK_COLLECTION_ENABLED=true`
+l’active. `KPI_STOCK_COLLECTION_INTERVAL_MINUTES` fixe la cadence, à
+15 minutes par défaut. Le seuil de stock faible est de 5 unités par défaut.
+
+Une variante en stock faible compte aussi parmi les disponibles. Le taux
+d’indisponibilité divise le nombre de variantes indisponibles par le nombre
+de variantes actives dont le stock est initialisé. Si ce nombre est nul,
+le taux est indisponible.
+
+L’historique distingue une rupture observée, une variante absente d’un
+relevé et un créneau sans relevé. La lecture des créneaux manquants suppose
+une cadence constante sur la période consultée.
