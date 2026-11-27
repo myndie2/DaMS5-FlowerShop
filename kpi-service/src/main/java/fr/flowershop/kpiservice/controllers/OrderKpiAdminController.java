@@ -2,6 +2,8 @@ package fr.flowershop.kpiservice.controllers;
 
 import fr.flowershop.kpiservice.dto.DailyOrderKpi;
 import fr.flowershop.kpiservice.services.DailyOrderKpiService;
+import fr.flowershop.kpiservice.dto.DailyAverageBasketResult;
+import fr.flowershop.kpiservice.services.DailyAverageBasketSnapshotService;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -23,8 +25,13 @@ public class OrderKpiAdminController {
 
     private final DailyOrderKpiService service;
 
-    public OrderKpiAdminController(DailyOrderKpiService service) {
+    private final DailyAverageBasketSnapshotService averageBasketService;
+
+    public OrderKpiAdminController(
+            DailyOrderKpiService service,
+            DailyAverageBasketSnapshotService averageBasketService) {
         this.service = service;
+        this.averageBasketService = averageBasketService;
     }
 
     @GetMapping("/daily")

@@ -181,6 +181,14 @@ class KpiPersistenceIntegrationTest {
                 new DailyAverageBasket(date, "USD", 1, 2500, 2500)
         ), Instant.parse("2026-11-25T10:00:00Z"));
 
+        var result = dailyAverageBasketSnapshotService.findByDate(date);
+
+        assertEquals(Instant.parse("2026-11-25T10:00:00Z"), result.refreshedAt());
+        assertEquals(List.of(
+                new DailyAverageBasket(date, "EUR", 2, 8000, 4000),
+                new DailyAverageBasket(date, "USD", 1, 2500, 2500)
+        ), result.baskets());
+
         assertEquals(List.of("EUR", "USD"), jdbcTemplate.queryForList("""
             SELECT currency FROM daily_average_baskets
             WHERE business_date = ?
@@ -202,6 +210,14 @@ class KpiPersistenceIntegrationTest {
 
         dailyAverageBasketSnapshotService.saveSnapshot(
                 date, List.of(), Instant.parse("2026-11-25T12:00:00Z"));
+
+        var empty = dailyAverageBasketSnapshotService.findByDate(date);
+        assertEquals(Instant.parse("2026-11-25T12:00:00Z"), empty.refreshedAt());
+        assertEquals(List.of(), empty.baskets());
+
+        var missing = dailyAverageBasketSnapshotService.findByDate(date.minusDays(1));
+        assertNull(missing.refreshedAt());
+        assertEquals(List.of(), missing.baskets());
 
         assertEquals(Long.valueOf(0), jdbcTemplate.queryForObject("""
             SELECT COUNT(*) FROM daily_average_baskets WHERE business_date = ?

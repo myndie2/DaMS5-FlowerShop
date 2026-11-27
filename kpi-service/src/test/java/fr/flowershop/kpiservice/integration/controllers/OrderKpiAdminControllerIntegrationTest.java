@@ -2,6 +2,7 @@ package fr.flowershop.kpiservice.integration.controllers;
 
 import fr.flowershop.kpiservice.controllers.OrderKpiAdminController;
 import fr.flowershop.kpiservice.services.DailyOrderKpiService;
+import fr.flowershop.kpiservice.services.DailyAverageBasketSnapshotService;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -19,8 +20,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OrderKpiAdminControllerIntegrationTest {
 
     private final DailyOrderKpiService service = mock(DailyOrderKpiService.class);
+    private final DailyAverageBasketSnapshotService averageBasketService = mock(DailyAverageBasketSnapshotService.class);
     private final MockMvc mvc = MockMvcBuilders
-            .standaloneSetup(new OrderKpiAdminController(service))
+            .standaloneSetup(new OrderKpiAdminController(service, averageBasketService))
             .build();
 
     @Test

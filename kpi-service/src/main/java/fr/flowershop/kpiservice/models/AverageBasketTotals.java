@@ -19,4 +19,12 @@ public class AverageBasketTotals {
         this.paidOrderCount = paidOrderCount;
         this.itemsTotalCents = itemsTotalCents;
     }
+
+    public long getPaidOrderCount() {
+        return paidOrderCount;
+    }
+
+    public long getItemsTotalCents() {
+        return itemsTotalCents;
+    }
 }
