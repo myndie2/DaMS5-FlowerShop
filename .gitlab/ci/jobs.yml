@@ -1175,6 +1175,59 @@ deploy_product_service:
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/product-service-monitor.yaml
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/product-service-monitor.yaml
 
+deploy_kpi_service:
+  stage: deploy
+  needs:
+    - job: image_kpi_service
+      artifacts: true
+    - job: deploy_config_server
+      artifacts: false
+  image: alpine:3.22.1
+  resource_group: production
+  timeout: 20m
+  environment:
+    name: production
+  variables:
+    KUBE_NAMESPACE: polytech-dams5-02
+    KUBECTL_VERSION: v1.36.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_MERGE_REQUEST_ID == null'
+  before_script: *kubectl_setup
+  script:
+    - |
+      test -s kpi-service-image-digest.txt
+      IMAGE_DIGEST="$(cat kpi-service-image-digest.txt)"
+      if ! printf '%s\n' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Digest absent ou invalide : déploiement annulé."
+        exit 1
+      fi
+
+      RENDER_DIR="$(mktemp -d)"
+      cp k8s/kpi-service.yaml "$RENDER_DIR/kpi-service.yaml"
+      cat > "$RENDER_DIR/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+      - kpi-service.yaml
+      images:
+      - name: ${EXTERNAL_REGISTRY_IMAGE}/kpi-service
+        newName: ${EXTERNAL_REGISTRY_IMAGE}/kpi-service
+        digest: ${IMAGE_DIGEST}
+      EOF
+
+      kubectl kustomize "$RENDER_DIR" > /tmp/kpi-service-rendered.yaml
+      if ! grep -Fq "image: ${EXTERNAL_REGISTRY_IMAGE}/kpi-service@${IMAGE_DIGEST}" \
+          /tmp/kpi-service-rendered.yaml; then
+        echo "La référence de l'image ne correspond pas à l'image publiée."
+        exit 1
+      fi
+    - kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" get secret gitlab-com-registry flowershop-kpi-db flowershop-config-access flowershop-kpi-oauth flowershop-monitoring -o name
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f /tmp/kpi-service-rendered.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/kpi-service-rendered.yaml
+      kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-kpi-db --timeout=300s
+      kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-kpi-service --timeout=600s
+
 deploy_promotion_service:
   stage: deploy
   needs:
