@@ -25,7 +25,7 @@ function Results({ client, categories, criteria, query, onPage }: {
       : <div className="product-grid">{page.products.map((product) => {
         const detail = new URLSearchParams(query);
         detail.set("product", product.productId);
-        return <ProductCard key={product.productId} product={product} categories={categories} href={`?${detail}`} />;
+        return <ProductCard key={product.productId} product={product} categories={categories} href={`?${detail}`} client={client} />;
       })}</div>}
     <nav className="catalogue-pagination" aria-label={t("catalogue.pagination")}>
       <button type="button" disabled={page.page <= 0} onClick={() => onPage(page.page - 1)}>{t("catalogue.previous")}</button>
@@ -55,7 +55,12 @@ export function CataloguePage({ client, categories }: { client: CatalogueClient;
   const filterKey = [params.get("categoryId"), params.get("minPrice"), params.get("maxPrice"), params.get("sort"), params.get("inStock")].join("|");
   return <>
     <div className="catalogue-intro"><p className="eyebrow">{t("catalogue.eyebrow")}</p><h1>{t("catalogue.title")}</h1><p>{t("catalogue.intro")}</p></div>
-    <SearchField search={params.get("search") || ""} onSearch={onSearch} />
+    <div className="catalogue-toolbar"><SearchField search={params.get("search") || ""} onSearch={onSearch} />
+      {categories.length > 0 && <nav className="catalogue-categories" aria-label={`${t("catalogue.category")} — EDEN`}>
+        <button type="button" aria-pressed={!params.get("categoryId")} onClick={() => update({ categoryId: "" })}>{t("catalogue.allCategories")}</button>
+        {categories.map((category) => <button type="button" key={category.categoryId} aria-pressed={params.get("categoryId") === category.categoryId} onClick={() => update({ categoryId: category.categoryId })}>{category.name}</button>)}
+      </nav>}
+    </div>
     <CatalogueFilters key={filterKey} categories={categories} params={params} onApply={update} onReset={() => setParams({ view: "catalogue" })} />
     {typeof criteria === "string" ? <p role="alert" className="catalogue-notice">{t(criteria)}</p>
       : <Results key={query} client={client} categories={categories} criteria={criteria} query={query} onPage={(page) => update({ page: String(page) })} />}
