@@ -28,7 +28,7 @@ export function AccountControls() {
           )}
           {session.isAuthenticated ? (
             <>
-              <a className="account-name" href="#accueil">
+              <a className="account-name" href="?view=account">
                 {session.username}
               </a>
               {session.isAdmin && (

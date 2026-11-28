@@ -1,0 +1,36 @@
+.account-page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+  
+  .account-page section {
+    margin-top: 2rem;
+    padding: 1.5rem;
+    border: 1px solid #d2d9ca;
+    border-radius: 8px;
+    background: #fff;
+  }
+  
+  .account-page form {
+    display: grid;
+    gap: 0.9rem;
+    margin-top: 1rem;
+  }
+  
+  .account-page label {
+    display: grid;
+    gap: 0.3rem;
+    font-weight: 500;
+  }
+  
+  .account-page input {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #c7bda7;
+    border-radius: 4px;
+  }
+  
+  .account-page button {
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+  }

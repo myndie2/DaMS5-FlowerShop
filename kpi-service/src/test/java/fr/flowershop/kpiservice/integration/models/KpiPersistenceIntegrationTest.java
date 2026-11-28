@@ -3,11 +3,8 @@ package fr.flowershop.kpiservice.integration.models;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -34,6 +31,7 @@ import fr.flowershop.kpiservice.dto.VariantStockObservation;
 import fr.flowershop.kpiservice.models.VariantStockState;
 import fr.flowershop.kpiservice.services.StockAvailabilitySnapshotService;
 import fr.flowershop.kpiservice.services.StockAvailabilityHistoryService;
+import fr.flowershop.kpiservice.support.PostgresTestSupport;
 import java.util.List;
 import java.util.UUID;
 import java.time.Instant;
@@ -42,13 +40,9 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.time.ZoneOffset;
 
+@ActiveProfiles("test")
 @SpringBootTest(properties = "spring.cloud.config.enabled=false")
-@Testcontainers
-class KpiPersistenceIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17.6");
+class KpiPersistenceIntegrationTest extends PostgresTestSupport{
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
