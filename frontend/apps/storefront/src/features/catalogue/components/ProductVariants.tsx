@@ -20,7 +20,7 @@ function VariantOffer({ client, productId, variantId }: { client: CatalogueClien
     <p className="product-price">{offer.amountTtc == null ? t("catalogue.priceMissing") : t("catalogue.offerPrice", {
       amount: new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(offer.amountTtc), currency: offer.currency,
     })}</p>
-    <p>{t(offer.available ? "catalogue.available" : "catalogue.outOfStock")}</p>
+    <p className={offer.available ? "offer-availability available" : "offer-availability unavailable"}><span aria-hidden="true">●</span> {t(offer.available ? "catalogue.available" : "catalogue.outOfStock")}</p>
   </div>;
 }
 
@@ -28,7 +28,7 @@ function VariantDetails({ client, variant, name }: { client: CatalogueClient; va
   const { t } = useTranslation();
   return <div className="variant-details">
     <VariantGallery key={variant.variantId} client={client} variantId={variant.variantId} name={name} />
-    <div><h2>{variant.sku}</h2>
+    <div className="variant-specifications"><p className="variant-reference">Réf. {variant.sku}</p>
       {variant.attributes.length > 0 && <dl aria-label={t("catalogue.attributes")}>{variant.attributes.map((attribute) => <div key={attribute.attributeId}><dt>{attribute.name}</dt><dd>{attribute.value}</dd></div>)}</dl>}
     </div>
   </div>;
@@ -51,11 +51,11 @@ export function ProductVariants({ client, productId, name }: { client: Catalogue
   return <section className="product-variants">
     <label>{t("catalogue.variant")}<select value={variant.variantId} onChange={(event) => setSelected(event.target.value)}>{variants.map((item) => <option key={item.variantId} value={item.variantId}>{item.sku}</option>)}</select></label>
     <VariantOffer client={client} productId={productId} variantId={variant.variantId} />
-    <button disabled={adding} onClick={() => {
+    <button className="add-to-cart" type="button" disabled={adding} onClick={() => {
       if (!session.isAuthenticated) { void session.login(); return; }
       setAdding(true); setMessage("");
       void addToCart(variant.variantId).then(() => setMessage("Article ajouté au panier.")).catch(() => setMessage("Nous n’avons pas pu confirmer l’ajout. Vérifiez votre panier avant de réessayer." )).finally(() => setAdding(false));
-    }}>{adding ? "Ajout…" : "Ajouter au panier"}</button><p role="status">{message} {message && <Link to="?view=cart">Voir mon panier</Link>}</p>
+    }}>{adding ? "Ajout…" : "Ajouter au panier"}</button>{message && <p className="cart-feedback" role="status">{message} <Link to="?view=cart">Voir mon panier →</Link></p>}
     <VariantDetails client={client} variant={variant} name={name} />
   </section>;
 }
