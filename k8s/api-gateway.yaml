@@ -98,7 +98,7 @@ spec:
         - name: TRACING_EXPORT_ENABLED
           value: 'false'
         - name: GATEWAY_CORS_ALLOWED_ORIGINS
-          value: ''
+          value: https://dams5-02.students.polytech.lange.xyz
         - name: JAVA_TOOL_OPTIONS
           value: -XX:MaxRAMPercentage=60
         - name: MANAGEMENT_SERVER_ADDRESS
