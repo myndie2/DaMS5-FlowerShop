@@ -7,6 +7,9 @@ plugins {
 group = 'fr.flowershop'
 version = '0.0.1-SNAPSHOT'
 
+ext['tomcat.version'] = '11.0.26'
+ext['jackson-bom.version'] = '3.1.7'
+
 java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(21)
@@ -39,4 +42,8 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+tasks.named('bootJar') {
+	archiveFileName.set('app.jar')
 }
