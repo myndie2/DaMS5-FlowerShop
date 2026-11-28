@@ -3,16 +3,14 @@ package fr.flowershop.kpiservice.integration.configuration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import fr.flowershop.kpiservice.support.PostgresTestSupport;
 
 @SpringBootTest(properties = {
         "spring.cloud.config.enabled=false",
@@ -21,12 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "flowershop.monitoring.password=monitoring-test-password"
 })
 @AutoConfigureMockMvc
-@Testcontainers
-class MonitoringSecurityIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17.6");
+class MonitoringSecurityIntegrationTest extends PostgresTestSupport {
 
     @Autowired
     private MockMvc mockMvc;

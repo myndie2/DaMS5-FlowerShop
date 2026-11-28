@@ -172,6 +172,19 @@ sast:
         compare_to: 'refs/heads/dev'
         paths: *product_checks_paths
 
+.ci_kpi:
+  rules: &kpi_checks
+    - *full_checks
+    - if: *mr_changes
+      changes:
+        compare_to: '$CI_MERGE_REQUEST_DIFF_BASE_SHA'
+        paths: &kpi_checks_paths
+          - 'kpi-service/**/*'
+    - if: *branch_changes
+      changes:
+        compare_to: 'refs/heads/dev'
+        paths: *kpi_checks_paths
+
 .ci_gateway:
   rules: &gateway_checks
     - *full_checks
@@ -573,6 +586,33 @@ test_product_service:
       - product-service/build/libs/app.jar
     expire_in: 3 hours
 
+test_kpi_service:
+  rules: *kpi_checks
+  stage: test
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  services:
+    - name: postgres:17.6
+      alias: postgres
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-kpi-service"
+    KPISERVICE_TEST_DB: "gitlab"
+    POSTGRES_DB: "kpiservice_ci"
+    POSTGRES_USER: "kpiservice_ci"
+    POSTGRES_PASSWORD: "ci-only-disposable-database"
+  script:
+    - cd kpi-service
+    - sh ./gradlew --no-daemon --console=plain test bootJar
+  artifacts:
+    when: always
+    reports:
+      junit: kpi-service/build/test-results/test/TEST-*.xml
+    paths:
+      - kpi-service/build/reports/tests/test/
+      - kpi-service/build/libs/app.jar
+    expire_in: 3 hours
+
 validate_api_gateway:
   rules: *gateway_checks
   stage: validate
@@ -943,6 +983,16 @@ image_product_service:
     IMAGE_CONTEXT: product-service
     IMAGE_DIGEST_FILE: product-service-image-digest.txt
     IMAGE_JAR: product-service/build/libs/app.jar
+
+image_kpi_service:
+  rules: *kpi_checks
+  extends: .image_local
+  dependencies: [test_kpi_service]
+  variables:
+    IMAGE_SERVICE: kpi-service
+    IMAGE_CONTEXT: kpi-service
+    IMAGE_DIGEST_FILE: kpi-service-image-digest.txt
+    IMAGE_JAR: kpi-service/build/libs/app.jar
 
 image_config_server:
   rules: *config_checks
