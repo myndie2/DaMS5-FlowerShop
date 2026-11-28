@@ -7,7 +7,7 @@ export const auth = new AuthService({
     import.meta.env.VITE_KEYCLOAK_URL ||
     "https://dams5-02.students.polytech.lange.xyz/auth",
   realm: import.meta.env.VITE_KEYCLOAK_REALM || "flowershop",
-  checkSso: false,
+  checkSso: true,
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || "flowershop-storefront",
   redirectUri: new URL(import.meta.env.BASE_URL, window.location.origin).href,
 });
@@ -17,7 +17,10 @@ export function useAuth() {
     ...session,
     isAuthenticated: session.status === "authenticated",
     isAdmin: session.roles.includes("ADMIN"),
-    login: () => auth.login("fr"),
+    login: () => {
+      sessionStorage.setItem("eden-open-catalogue-after-login", "1");
+      return auth.login("fr");
+    },
     logout: auth.logout,
   };
 }

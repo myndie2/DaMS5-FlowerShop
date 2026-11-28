@@ -46,7 +46,7 @@ export function AccountControls() {
             </>
           ) : (
             <button
-              className="header-link"
+              className="header-login"
               type="button"
               onClick={() => void session.login().catch(() => undefined)}
             >

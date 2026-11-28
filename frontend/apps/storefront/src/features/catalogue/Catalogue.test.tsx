@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { createApiClient, createCatalogueClient, type ProductPage, type ProductSearchItem } from "@flowershop/api-client";
 import { App } from "../../App";
+import { auth } from "../../lib/auth";
 
 afterEach(cleanup);
 let translations: Awaited<ReturnType<typeof createI18n>>;
@@ -199,7 +200,7 @@ it("conserve les produits si le chargement des catégories échoue et permet de 
   let failed = true;
   setup({ categories: () => failed ? json({}, 503) : json([category]) });
   await screen.findByRole("heading", { name: "Monstera" });
-  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(await screen.findByText("Les catégories n’ont pas pu être chargées.")).toBeTruthy();
   failed = false;
   fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
   expect(await screen.findByRole("option", { name: "Plantes" })).toBeTruthy();
@@ -243,11 +244,15 @@ it("refuse des paramètres d’URL invalides et permet leur réinitialisation", 
   await screen.findByRole("heading", { name: "Monstera" });
 });
 
-it("rend le catalogue accessible depuis l’accueil", async () => {
+it("invite à se connecter avant de découvrir le catalogue depuis l’accueil", () => {
+  const login = vi.spyOn(auth, "login").mockResolvedValue(undefined);
   setup({ entry: "/hello/" });
   expect(screen.getByRole("heading", { name: "Un intérieur qui respire." })).toBeTruthy();
-  fireEvent.click(screen.getByRole("link", { name: "Catalogue" }));
-  await screen.findByRole("heading", { name: "Monstera" });
+  expect(screen.queryByRole("link", { name: "Catalogue" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Explorer nos univers/ }));
+  expect(login).toHaveBeenCalledOnce();
+  login.mockRestore();
+  sessionStorage.removeItem("eden-open-catalogue-after-login");
 });
 
 it("filtre la disponibilité côté serveur et conserve le filtre en revenant de la fiche", async () => {

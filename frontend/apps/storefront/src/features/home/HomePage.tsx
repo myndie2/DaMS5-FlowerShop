@@ -47,7 +47,11 @@ export function HomePage() {
         </a>
         <nav aria-label="Navigation principale">
           <a href="#accueil">Accueil</a>
-          <Link to="?view=catalogue">Catalogue</Link>
+          {session.isAuthenticated && <>
+            <Link to="?view=catalogue">Catalogue</Link>
+            <Link to="?view=cart">Panier</Link>
+            <Link to="?view=orders">Mes commandes</Link>
+          </>}
           <a href="#collections">Nos univers</a>
           <a href="#apropos">À propos</a>
         </nav>
@@ -68,12 +72,15 @@ export function HomePage() {
               <em>tout simplement.</em>
             </h1>
             <p className="intro">
-              Des plantes, des fleurs et de jolies idées pour faire entrer un
-              peu de nature chez vous.
+              Des fleurs et des bouquets pour fleurir votre quotidien et partager vos plus belles attentions.
             </p>
-            <a className="button" href="#collections">
-              Explorer nos univers <span aria-hidden="true">↗</span>
-            </a>
+            {session.isAuthenticated ? (
+              <Link className="button" to="?view=catalogue">Explorer nos univers <span aria-hidden="true">↗</span></Link>
+            ) : (
+              <button className="button" type="button" onClick={() => void session.login().catch(() => undefined)}>
+                Explorer nos univers <span aria-hidden="true">↗</span>
+              </button>
+            )}
             <div className="hero-footnote">
               <span className="small-flower" aria-hidden="true">
                 ✳
