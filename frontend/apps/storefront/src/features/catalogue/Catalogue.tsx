@@ -3,9 +3,9 @@ import { useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { CatalogueClient } from "@flowershop/api-client";
 import { useResource } from "./useResource";
-import { RequestError } from "./components/RequestError";
 import { CataloguePage } from "./pages/CataloguePage";
 import { ProductPage } from "./pages/ProductPage";
+import { ShopHeader } from "../../components/ShopHeader";
 
 export function Catalogue({ client }: { client: CatalogueClient }) {
   const { t, i18n } = useTranslation();
@@ -19,16 +19,13 @@ export function Catalogue({ client }: { client: CatalogueClient }) {
   back.delete("product");
   return <>
     <a className="skip-link" href="#contenu">{t("catalogue.skip")}</a>
-    <header className="site-header">
-      <Link className="brand" to="/" aria-label={`EDEN, ${t("catalogue.home")}`}>EDEN<span aria-hidden="true">✳</span></Link>
-      <nav aria-label={t("catalogue.navigation")}><Link to="/">{t("catalogue.home")}</Link><Link to="?view=catalogue" aria-current="page">{t("catalogue.catalogue")}</Link></nav>
-      <label className="catalogue-language">{t("catalogue.language")}<select value={language} onChange={(event) => void changeLanguage(i18n, event.target.value)}>{availableLanguages.map(({ code, nativeName }) => <option key={code} value={code}>{nativeName}</option>)}</select></label>
-    </header>
+    <ShopHeader current="catalogue" />
     <main id="contenu" className="catalogue-shell">
-      {resource.status === "error" && <section aria-label={t("catalogue.category")}><p>{t("catalogue.categoryError")}</p><RequestError error={resource.error} retry={retry} /></section>}
+      <label className="catalogue-language">{t("catalogue.language")}<select value={language} onChange={(event) => void changeLanguage(i18n, event.target.value)}>{availableLanguages.map(({ code, nativeName }) => <option key={code} value={code}>{nativeName}</option>)}</select></label>
+      {resource.status === "error" && <div className="category-warning" role="status"><span>{t("catalogue.categoryError")}</span><button type="button" onClick={retry}>{t("catalogue.retry")}</button></div>}
       {id ? <ProductPage key={id} client={client} id={id} categories={categories} back={`?${back}`} />
         : <CataloguePage client={client} categories={categories} />}
     </main>
-    <footer><Link className="brand" to="/">EDEN<span aria-hidden="true">✳</span></Link><p>{t("catalogue.footnote")}</p></footer>
+    <footer><Link className="brand" to="?view=catalogue">EDEN<span aria-hidden="true">✳</span></Link><p>{t("catalogue.footnote")}</p></footer>
   </>;
 }

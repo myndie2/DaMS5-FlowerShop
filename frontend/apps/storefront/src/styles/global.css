@@ -449,8 +449,15 @@ footer > a:last-child {
 
 .account-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; max-width: 360px; }
 .account-controls .header-link { display: inline-flex; align-items: center; background: transparent; border: 0; border-bottom: 1px solid #aeb8a9; color: inherit; cursor: pointer; }
+.account-controls .header-login { display: inline-flex; align-items: center; gap: 12px; padding: 12px 18px; border: 1px solid #244b3c; border-radius: 5px; background: #244b3c; color: #fff; font-weight: 600; cursor: pointer; }
+.account-controls .header-login:hover { background: #37654e; }
+.account-controls .header-login:focus-visible { outline: 3px solid #b87e62; outline-offset: 3px; }
 .account-controls p { font-size: 12px; margin: 0; }
 .account-name { font-size: 13px; overflow-wrap: anywhere; }
 .role-badge { padding: 5px 9px; border: 1px solid #b5c4ad; border-radius: 100px; background: #e8efdf; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
 .welcome-message { font-size: 15px; color: #426649; margin: 0 0 24px; }
+.shop-account { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: #244b3c; font-size: 14px; }
+.shop-account button { padding: 9px 14px; border: 1px solid #244b3c; border-radius: 5px; color: #244b3c; background: transparent; cursor: pointer; }
+.shop-account button:hover { background: #e8efdf; }
+.shop-header nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 6px; }
 @media (max-width: 640px) { .account-controls { max-width: 100%; justify-content: flex-start; } }

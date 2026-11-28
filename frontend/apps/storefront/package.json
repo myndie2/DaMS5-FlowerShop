@@ -11,12 +11,14 @@
   },
   "dependencies": {
     "@flowershop/api-client": "*",
+    "@flowershop/design-tokens": "*",
     "@flowershop/i18n": "*",
-    "react-router-dom": "7.18.5",
+    "@flowershop/web-auth": "*",
+    "@stripe/react-stripe-js": "^7.1.0",
+    "@stripe/stripe-js": "^10.4.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@flowershop/design-tokens": "*",
-    "@flowershop/web-auth": "*"
+    "react-router-dom": "7.18.5"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

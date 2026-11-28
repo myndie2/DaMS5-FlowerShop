@@ -1,6 +1,7 @@
 package fr.flowershop.kpiservice.clients;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import fr.flowershop.kpiservice.dto.PaidOrderPage;
+import fr.flowershop.kpiservice.dto.OrderSalesDetail;
 
 @Component
 public class HttpOrderKpiClient implements OrderKpiClient {
@@ -70,6 +72,21 @@ public class HttpOrderKpiClient implements OrderKpiClient {
         }
 
         return response;
+    }
+
+    @Override
+    public OrderSalesDetail findOrderSalesDetail(UUID orderId) {
+        OrderSalesDetail detail = restClient.get()
+                .uri("/admin/orders/{id}", orderId)
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .retrieve()
+                .body(OrderSalesDetail.class);
+
+        if (detail == null || detail.status() == null || detail.items() == null) {
+            throw new IllegalStateException("Le détail de la commande " + orderId + " est incomplet.");
+        }
+
+        return detail;
     }
 
     private String accessToken() {

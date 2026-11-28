@@ -50,7 +50,12 @@ le rôle `USER`.
 | PUT | `/carts/me/items/{variantId}` | `200` |
 | DELETE | `/carts/me/items/{variantId}` | `200` |
 | DELETE | `/carts/me` | `200` |
+| DELETE | `/carts/me/clear-if-unchanged?expectedCartId=…&expectedVersion=…` | `200`, ou `409` si le panier a changé |
 | POST | `/carts/me/merge-anonymous` | `200` |
+
+Le vidage conditionnel ne supprime les articles que si l’identifiant et la version
+correspondent encore au panier demandé. Une modification concurrente est protégée
+par le verrouillage optimiste de la base ; en cas de conflit le client conserve le panier.
 
 Routes anonymes, sans JWT :
 

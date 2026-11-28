@@ -67,6 +67,7 @@ class GatewaySecurityIntegrationTest {
                 () -> "http://127.0.0.1:" + JWKS.getAddress().getPort() + "/certs");
         properties.add("flowershop.services.user.url", () -> "http://127.0.0.1:" + TARGET.port());
         properties.add("flowershop.services.product.url", () -> "http://127.0.0.1:" + TARGET.port());
+        properties.add("flowershop.services.kpi.url", () -> "http://127.0.0.1:" + TARGET.port());
     }
 
     @BeforeEach
@@ -193,6 +194,49 @@ class GatewaySecurityIntegrationTest {
         client.get().uri("/api/v1/identity/user/profile?rejected=true")
                 .headers(h -> h.setBearerAuth(jwt)).exchange().expectStatus().isEqualTo(422)
                 .expectBody(String.class).isEqualTo("user-service-response");
+    }
+
+    @Test
+    void rejectsUnauthorizedKpiRequestsBeforeForwarding() throws Exception {
+        String path = "/api/v1/kpi/admin/orders/daily?from=2026-11-27&to=2026-11-27";
+
+        client.get().uri(path)
+                .exchange().expectStatus().isUnauthorized();
+
+        String user = token(claims -> claims.audience("kpi-service"));
+        client.get().uri(path).headers(headers -> headers.setBearerAuth(user))
+                .exchange().expectStatus().isForbidden();
+
+        String adminForAnotherService = token(claims ->
+                claims.claim("realm_access", Map.of("roles", List.of("ADMIN"))));
+        client.get().uri(path).headers(headers -> headers.setBearerAuth(adminForAnotherService))
+                .exchange().expectStatus().isUnauthorized();
+
+        assertThat(REQUESTS).isEmpty();
+    }
+
+    @Test
+    void forwardsTheFiveKpiRoutesWithAnAdminToken() throws Exception {
+        String admin = token(claims -> claims.audience("kpi-service")
+                .claim("realm_access", Map.of("roles", List.of("ADMIN"))));
+
+        List<String> paths = List.of(
+                "/admin/orders/daily?from=2026-11-27&to=2026-11-27",
+                "/admin/orders/average-basket?date=2026-11-27",
+                "/admin/sales/top?date=2026-11-27&limit=5",
+                "/admin/stocks/summary",
+                "/admin/stocks/variants/00000000-0000-0000-0000-000000000011/history"
+        );
+
+        for (String path : paths) {
+            client.get().uri("/api/v1/kpi" + path)
+                    .headers(headers -> headers.setBearerAuth(admin))
+                    .exchange().expectStatus().isOk();
+        }
+
+        assertThat(REQUESTS).containsExactlyElementsOf(paths.stream()
+                .map(path -> path + "|Bearer " + admin)
+                .toList());
     }
 
     private void unauthorized(Consumer<JWTClaimsSet.Builder> change) throws Exception {

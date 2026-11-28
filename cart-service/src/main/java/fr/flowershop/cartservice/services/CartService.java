@@ -110,6 +110,17 @@ public class CartService {
     }
 
     @Transactional
+    public CartResponse clearIfUnchanged(String userSubject, UUID expectedCartId, long expectedVersion) {
+        Cart cart = findCart(userSubject);
+        if (!cart.getCartId().equals(expectedCartId) || cart.getVersion() != expectedVersion) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cart changed since checkout");
+        }
+        cart.clearItems();
+        cart.setPromotionCode(null);
+        return toResponse(cartRepository.saveAndFlush(cart));
+    }
+
+    @Transactional
     public CartResponse applyPromotion(String userSubject, String code) {
         Cart cart = findCart(userSubject);
         if (cart.getItems().isEmpty()) {

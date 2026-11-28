@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.client.registration.InMemoryClientReg
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -131,6 +132,46 @@ class HttpOrderKpiClientIntegrationTest {
         assertEquals(1, page.content().size());
         assertEquals("EUR", page.content().getFirst().currency());
         assertEquals(3000L, page.content().getFirst().itemsTotalCents());
+    }
+
+    @Test
+    void readsSalesLinesFromTheRequestedOrder() {
+        UUID orderId = UUID.fromString("6f35a66b-be84-4fd8-baa2-6eb920065189");
+        var path = new AtomicReference<String>();
+        var authorization = new AtomicReference<String>();
+
+        server.createContext("/admin/orders/", exchange -> {
+            path.set(exchange.getRequestURI().getPath());
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+
+            sendJson(exchange, 200, """
+                {
+                  "status": "PAID",
+                  "items": [{
+                    "productId": "11111111-1111-1111-1111-111111111111",
+                    "variantId": "22222222-2222-2222-2222-222222222222",
+                    "sku": "ROSE-12",
+                    "label": "Bouquet de 12 roses",
+                    "quantity": 3,
+                    "totalCents": 9000
+                  }]
+                }
+                """);
+        });
+
+        var detail = client.findOrderSalesDetail(orderId);
+
+        assertEquals("/admin/orders/" + orderId, path.get());
+        assertEquals("Bearer test-token", authorization.get());
+        assertEquals("PAID", detail.status());
+        assertEquals(1, detail.items().size());
+
+        var line = detail.items().getFirst();
+        assertEquals(UUID.fromString("11111111-1111-1111-1111-111111111111"), line.productId());
+        assertEquals(UUID.fromString("22222222-2222-2222-2222-222222222222"), line.variantId());
+        assertEquals("ROSE-12", line.sku());
+        assertEquals("Bouquet de 12 roses", line.label());
+        assertEquals(3, line.quantity());
     }
 
     private static void sendJson(HttpExchange exchange, int status, String body) throws IOException {
