@@ -1227,6 +1227,9 @@ deploy_kpi_service:
       kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f /tmp/kpi-service-rendered.yaml
       kubectl -n "$KUBE_NAMESPACE" rollout status statefulset/flowershop-kpi-db --timeout=300s
       kubectl -n "$KUBE_NAMESPACE" rollout status deployment/flowershop-kpi-service --timeout=600s
+    - |
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply --dry-run=server -f k8s/kpi-service-monitor.yaml
+      kubectl --request-timeout=30s -n "$KUBE_NAMESPACE" apply -f k8s/kpi-service-monitor.yaml
 
 deploy_promotion_service:
   stage: deploy
