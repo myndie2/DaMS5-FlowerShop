@@ -17,6 +17,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.flowershop.kpiservice.clients.OrderKpiClient;
 import fr.flowershop.kpiservice.services.DailyOrderCountCollector;
@@ -24,11 +26,21 @@ import fr.flowershop.kpiservice.services.DailyOrderCountSnapshotService;
 import fr.flowershop.kpiservice.services.DailyOrderKpiService;
 import fr.flowershop.kpiservice.dto.DailyAverageBasket;
 import fr.flowershop.kpiservice.services.DailyAverageBasketSnapshotService;
+import fr.flowershop.kpiservice.dto.DailySalesRanking;
+import fr.flowershop.kpiservice.dto.DailySalesRanking.ProductSales;
+import fr.flowershop.kpiservice.dto.DailySalesRanking.VariantSales;
+import fr.flowershop.kpiservice.services.DailySalesSnapshotService;
+import fr.flowershop.kpiservice.dto.VariantStockObservation;
+import fr.flowershop.kpiservice.models.VariantStockState;
+import fr.flowershop.kpiservice.services.StockAvailabilitySnapshotService;
+import fr.flowershop.kpiservice.services.StockAvailabilityHistoryService;
 import java.util.List;
+import java.util.UUID;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.Map;
+import java.time.ZoneOffset;
 
 @SpringBootTest(properties = "spring.cloud.config.enabled=false")
 @Testcontainers
@@ -49,6 +61,15 @@ class KpiPersistenceIntegrationTest {
 
     @Autowired
     private DailyOrderKpiService dailyOrderKpiService;
+
+    @Autowired
+    private DailySalesSnapshotService dailySalesSnapshotService;
+
+    @Autowired
+    private StockAvailabilitySnapshotService stockAvailabilitySnapshotService;
+
+    @Autowired
+    private StockAvailabilityHistoryService stockAvailabilityHistoryService;
 
     @Test
     void createsDailyOrderCountsOnAnEmptyDatabase() {
@@ -188,6 +209,161 @@ class KpiPersistenceIntegrationTest {
         assertEquals(Long.valueOf(1), jdbcTemplate.queryForObject("""
             SELECT COUNT(*) FROM daily_average_basket_snapshots WHERE business_date = ?
             """, Long.class, date));
+    }
+
+    @Test
+    void replacesSalesTotalsAndIgnoresAnOlderSnapshot() {
+        LocalDate date = LocalDate.of(2026, 11, 22);
+        UUID productId = new UUID(0, 1);
+        UUID smallVariantId = new UUID(0, 11);
+        UUID largeVariantId = new UUID(0, 12);
+        Instant firstRefresh = Instant.parse("2026-11-26T09:00:00Z");
+        Instant secondRefresh = Instant.parse("2026-11-26T10:00:00Z");
+
+        var first = new DailySalesRanking(
+                date,
+                List.of(new ProductSales(productId, "Bouquet de roses", 5)),
+                List.of(
+                        new VariantSales(smallVariantId, productId,
+                                "ROSE-12", "Bouquet de 12 roses", 3),
+                        new VariantSales(largeVariantId, productId,
+                                "ROSE-24", "Bouquet de 24 roses", 2)));
+
+        var updated = new DailySalesRanking(
+                date,
+                List.of(new ProductSales(productId, "Bouquet de roses", 7)),
+                List.of(new VariantSales(smallVariantId, productId,
+                        "ROSE-12", "Bouquet de 12 roses", 7)));
+
+        dailySalesSnapshotService.saveSnapshot(first, firstRefresh);
+        var topOne = dailySalesSnapshotService.findTop(date, 1).orElseThrow();
+
+        assertEquals(first.products(), topOne.products());
+        assertEquals(List.of(first.variants().getFirst()), topOne.variants());
+        assertEquals(List.of(3L, 2L), jdbcTemplate.queryForList("""
+            SELECT quantity FROM daily_variant_sales
+            WHERE business_date = ?
+            ORDER BY variant_id
+            """, Long.class, date));
+
+        dailySalesSnapshotService.saveSnapshot(updated, secondRefresh);
+        dailySalesSnapshotService.saveSnapshot(first, firstRefresh);
+
+        assertEquals(List.of(7L), jdbcTemplate.queryForList("""
+            SELECT quantity FROM daily_product_sales
+            WHERE business_date = ? AND product_id = ?
+            """, Long.class, date, productId));
+
+        assertEquals(List.of(smallVariantId), jdbcTemplate.queryForList("""
+            SELECT variant_id FROM daily_variant_sales
+            WHERE business_date = ?
+            """, UUID.class, date));
+
+        assertEquals(List.of(7L), jdbcTemplate.queryForList("""
+            SELECT quantity FROM daily_variant_sales
+            WHERE business_date = ?
+            """, Long.class, date));
+        assertEquals(updated, dailySalesSnapshotService.findTop(date, 10).orElseThrow());
+    }
+
+
+    @Test
+    void replacesStockObservationForTheSameSlotAndIgnoresAnOlderSnapshot() {
+        Instant slot = Instant.parse("2026-11-27T09:00:00Z");
+        Instant firstObservation = slot.plusSeconds(60);
+        Instant secondObservation = slot.plusSeconds(120);
+        UUID productId = new UUID(0, 1);
+        UUID variantId = new UUID(0, 11);
+
+        var available = new VariantStockObservation(
+                productId, variantId, "ROSE-12", 8, VariantStockState.AVAILABLE);
+        var unavailable = new VariantStockObservation(
+                productId, variantId, "ROSE-12", 0, VariantStockState.UNAVAILABLE);
+
+        stockAvailabilitySnapshotService.saveSnapshot(
+                slot, firstObservation, List.of(available));
+        stockAvailabilitySnapshotService.saveSnapshot(
+                slot, secondObservation, List.of(unavailable));
+        stockAvailabilitySnapshotService.saveSnapshot(
+                slot, firstObservation, List.of(available));
+
+        assertEquals(List.of("UNAVAILABLE"), jdbcTemplate.queryForList("""
+            SELECT state FROM variant_stock_observations
+            WHERE slot_start = ? AND variant_id = ?
+            """, String.class, slot.atOffset(ZoneOffset.UTC), variantId));
+    }
+
+    @Test
+    void readsStockHistoryInOrderAndDistinguishesAMissingSnapshot() {
+        Instant from = Instant.parse("2026-11-27T12:00:00Z");
+        Instant unavailableSlot = from.plusSeconds(900);
+        Instant missingSlot = from.plusSeconds(1800);
+        Instant availableAgainSlot = from.plusSeconds(2700);
+        Instant before = from.plusSeconds(3600);
+
+        UUID productId = new UUID(0, 2);
+        UUID variantId = new UUID(0, 21);
+        var available = new VariantStockObservation(
+                productId, variantId, "ROSE-24", 8, VariantStockState.AVAILABLE);
+        var unavailable = new VariantStockObservation(
+                productId, variantId, "ROSE-24", 0, VariantStockState.UNAVAILABLE);
+
+        stockAvailabilitySnapshotService.saveSnapshot(
+                availableAgainSlot, availableAgainSlot.plusSeconds(30), List.of(available));
+        stockAvailabilitySnapshotService.saveSnapshot(
+                from, from.plusSeconds(30), List.of(available));
+        stockAvailabilitySnapshotService.saveSnapshot(
+                unavailableSlot, unavailableSlot.plusSeconds(30), List.of(unavailable));
+
+        var history = stockAvailabilityHistoryService.findHistory(variantId, from, before);
+
+        assertEquals(List.of(from, unavailableSlot, missingSlot, availableAgainSlot),
+                history.stream().map(point -> point.slotStart()).toList());
+        assertEquals(VariantStockState.AVAILABLE, history.get(0).state());
+        assertEquals(VariantStockState.UNAVAILABLE, history.get(1).state());
+        assertEquals(Integer.valueOf(0), history.get(1).quantity());
+        assertEquals(true, history.get(1).snapshotPresent());
+        assertEquals(false, history.get(2).snapshotPresent());
+        assertEquals(null, history.get(2).state());
+        assertEquals(VariantStockState.AVAILABLE, history.get(3).state());
+    }
+
+    @Test
+    void summarizesStockAvailabilityAndDistinguishesMissingFromEmptySnapshots() {
+        Instant slot = Instant.parse("2026-11-27T14:00:00Z");
+        Instant observedAt = slot.plusSeconds(30);
+        Instant emptySlot = slot.plusSeconds(900);
+        Instant missingSlot = slot.plusSeconds(1800);
+        UUID productId = new UUID(0, 3);
+
+        stockAvailabilitySnapshotService.saveSnapshot(slot, observedAt, List.of(
+                new VariantStockObservation(productId, new UUID(0, 31),
+                        "ROSE-12", 8, VariantStockState.AVAILABLE),
+                new VariantStockObservation(productId, new UUID(0, 32),
+                        "ROSE-24", 5, VariantStockState.LOW_STOCK),
+                new VariantStockObservation(productId, new UUID(0, 33),
+                        "ROSE-36", 0, VariantStockState.UNAVAILABLE),
+                new VariantStockObservation(productId, new UUID(0, 34),
+                        "ROSE-48", null, VariantStockState.NOT_INITIALIZED)
+        ));
+
+        var summary = stockAvailabilitySnapshotService.findSummary(slot).orElseThrow();
+
+        assertEquals(slot, summary.slotStart());
+        assertEquals(observedAt, summary.observedAt());
+        assertEquals(2L, summary.availableCount());
+        assertEquals(1L, summary.lowStockCount());
+        assertEquals(1L, summary.unavailableCount());
+        assertEquals(1L, summary.notInitializedCount());
+        assertEquals(new BigDecimal("33.33"), summary.unavailableRatePercent());
+
+        stockAvailabilitySnapshotService.saveSnapshot(
+                emptySlot, emptySlot.plusSeconds(30), List.of());
+
+        var empty = stockAvailabilitySnapshotService.findSummary(emptySlot).orElseThrow();
+        assertEquals(0L, empty.availableCount());
+        assertNull(empty.unavailableRatePercent());
+        assertTrue(stockAvailabilitySnapshotService.findSummary(missingSlot).isEmpty());
     }
 
     private java.util.List<java.util.Map<String, Object>> readSnapshot(LocalDate date) {
