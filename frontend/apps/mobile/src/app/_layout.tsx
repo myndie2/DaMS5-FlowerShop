@@ -1,4 +1,4 @@
-import { StripeProvider, useStripe } from "@stripe/stripe-react-native";
+import { StripeProvider, useStripe } from "../lib/stripe";
 import * as Linking from "expo-linking";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";

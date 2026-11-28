@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { randomUUID } from "expo-crypto";
-import { useStripe } from "@stripe/stripe-react-native";
+import { useStripe } from "../../lib/stripe";
 import { createOrdersClient, type Cart } from "@flowershop/api-client";
 import { colors, radii, spacing } from "@flowershop/design-tokens";
 import { getAuthenticatedApiClient } from "../../lib/api";
