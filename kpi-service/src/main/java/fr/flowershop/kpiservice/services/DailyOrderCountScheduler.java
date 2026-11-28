@@ -1,5 +1,8 @@
 package fr.flowershop.kpiservice.services;
 
+import fr.flowershop.kpiservice.observability.KpiCollectionMetrics;
+import fr.flowershop.kpiservice.observability.KpiCollectionMetrics.Family;
+
 import java.time.LocalDate;
 import java.time.ZoneId;
 
@@ -21,11 +24,13 @@ public class DailyOrderCountScheduler {
     private final DailySalesRankingService salesRankingService;
     private final ZoneId businessZone;
     private final int daysToRefresh;
+    private final KpiCollectionMetrics metrics;
 
     public DailyOrderCountScheduler(
             DailyOrderCountCollector collector,
             DailyAverageBasketService averageBasketService,
             DailySalesRankingService salesRankingService,
+            KpiCollectionMetrics metrics,
             @Value("${kpi.orders.business-zone:Europe/Paris}") String businessZone,
             @Value("${kpi.orders.collection.days-to-refresh:3}") int daysToRefresh) {
         if (daysToRefresh < 1) {
@@ -36,6 +41,7 @@ public class DailyOrderCountScheduler {
         this.daysToRefresh = daysToRefresh;
         this.averageBasketService = averageBasketService;
         this.salesRankingService = salesRankingService;
+        this.metrics = metrics;
     }
 
     @Scheduled(fixedDelayString = "${kpi.orders.collection.delay:PT15M}")
@@ -45,20 +51,30 @@ public class DailyOrderCountScheduler {
         for (int offset = 0; offset < daysToRefresh; offset++) {
             LocalDate date = today.minusDays(offset);
             try {
-                averageBasketService.collect(date);
+                collect(Family.AVERAGE_BASKET, date, () -> averageBasketService.collect(date));
             } catch (RuntimeException exception) {
                 LOGGER.warn("Échec de la collecte du panier moyen pour le {}", date, exception);
             }
             try {
-                collector.collect(date);
+                collect(Family.ORDERS, date, () -> collector.collect(date));
             } catch (RuntimeException exception) {
                 LOGGER.warn("Échec de la collecte des commandes pour le {}", date, exception);
             }
             try {
-                salesRankingService.collect(date);
+                collect(Family.SALES, date, () -> salesRankingService.collect(date));
             } catch (RuntimeException exception) {
                 LOGGER.warn("Échec de la collecte du classement des ventes pour le {}", date, exception);
             }
+        }
+    }
+
+    private void collect(Family family, LocalDate date, Runnable collection) {
+        try {
+            metrics.record(family, collection);
+        } catch (RuntimeException exception) {
+            LOGGER.warn(
+                    "Échec de collecte KPI : famille={}, jour={}, source=OrderService, type={}",
+                    family, date, exception.getClass().getSimpleName());
         }
     }
 }
