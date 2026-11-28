@@ -17,6 +17,10 @@
     "home": "Home",
     "account": "Il mio account"
   },
+  "notifications": {
+    "title": "Notifiche",
+    "signInRequired": "Accedi per vedere le notifiche relative a ordini, pagamenti e consegne."
+  },
   "cart": {
     "tab": "Carrello",
     "title": "Il mio carrello",

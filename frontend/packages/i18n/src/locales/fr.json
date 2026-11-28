@@ -17,6 +17,10 @@
     "home": "Accueil",
     "account": "Mon compte"
   },
+  "notifications": {
+    "title": "Notifications",
+    "signInRequired": "Connectez-vous pour consulter les notifications de vos commandes, paiements et livraisons."
+  },
   "cart": {
     "tab": "Panier",
     "title": "Mon panier",

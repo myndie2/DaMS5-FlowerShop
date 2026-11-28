@@ -17,6 +17,10 @@
     "home": "Inicio",
     "account": "Mi cuenta"
   },
+  "notifications": {
+    "title": "Notificaciones",
+    "signInRequired": "Inicia sesión para ver las notificaciones de tus pedidos, pagos y entregas."
+  },
   "cart": {
     "tab": "Cesta",
     "title": "Mi cesta",

@@ -17,6 +17,10 @@
     "home": "Home",
     "account": "My account"
   },
+  "notifications": {
+    "title": "Notifications",
+    "signInRequired": "Sign in to see notifications about your orders, payments, and deliveries."
+  },
   "cart": {
     "tab": "Cart",
     "title": "My cart",

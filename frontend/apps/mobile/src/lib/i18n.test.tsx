@@ -5,6 +5,7 @@ import { I18nextProvider, LANGUAGE_STORAGE_KEY } from "@flowershop/i18n";
 import RootLayout from "../app/_layout";
 import TabsLayout from "../app/(tabs)/_layout";
 import { AccountScreen } from "../features/account/AccountScreen";
+import { NotificationsScreen } from "../features/notifications/NotificationsScreen";
 import { createMobileLanguageSession } from "./i18n";
 
 const storage = vi.hoisted(() => {
@@ -60,12 +61,17 @@ it("restaure la langue et traduit les onglets dès le changement dans Compte", a
     <I18nextProvider i18n={i18n}>
       <TabsLayout />
       <AccountScreen />
+      <NotificationsScreen />
     </I18nextProvider>,
   );
   expect(screen.getByText("Mi cuenta")).toBeTruthy();
+  expect(screen.getAllByText("Notificaciones")).toHaveLength(2);
+  expect(screen.getByText("Inicia sesión para ver las notificaciones de tus pedidos, pagos y entregas.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "English" }));
   expect(await screen.findByText("My account")).toBeTruthy();
   expect(screen.getByText("Home")).toBeTruthy();
+  expect(screen.getAllByText("Notifications")).toHaveLength(2);
+  expect(screen.getByText("Sign in to see notifications about your orders, payments, and deliveries.")).toBeTruthy();
   expect(session.getLanguage()).toBe("en");
   await waitFor(() => expect(storage.write).toHaveBeenCalledWith(LANGUAGE_STORAGE_KEY, "en"));
 });

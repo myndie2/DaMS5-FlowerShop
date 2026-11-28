@@ -19,6 +19,10 @@ export default function TabsLayout() {
         options={{ title: t("cart.tab"), tabBarIcon: () => null }}
       />
       <Tabs.Screen
+        name="notifications"
+        options={{ title: t("notifications.title"), tabBarIcon: () => null }}
+      />
+      <Tabs.Screen
         name="account"
         options={{ title: t("mobile.account"), tabBarIcon: () => null }}
       />
