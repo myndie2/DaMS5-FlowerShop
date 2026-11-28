@@ -1,0 +1,237 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowershop-kpi-service
+  namespace: polytech-dams5-02
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: flowershop-kpi-service
+  template:
+    metadata:
+      labels:
+        app: flowershop-kpi-service
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: gitlab-com-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kpi-service
+          # La CI remplace ce tag par le digest publié avant application.
+          image: registry.gitlab.com/laysa66/flowershop-images/kpi-service:ci-managed
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8087
+          env:
+            - name: KPI_DB_URL
+              value: jdbc:postgresql://flowershop-kpi-db:5432/kpi
+            - name: KPI_DB_USER
+              value: kpi
+            - name: KPI_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-kpi-db
+                  key: password
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=60"
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: SERVER_ADDRESS
+              value: "0.0.0.0"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: SERVER_PORT
+              value: "8087"
+            - name: CONFIG_SERVER_URL
+              value: http://flowershop-config-server:8888
+            - name: SPRING_CLOUD_CONFIG_LABEL
+              value: main
+            - name: CONFIG_SERVER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: username
+            - name: CONFIG_SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: password
+            - name: KEYCLOAK_ISSUER_URI
+              value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs
+            - name: KPI_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-kpi-oauth
+                  key: client-secret
+            - name: KPI_ORDERS_COLLECTION_ENABLED
+              value: "false"
+            - name: KPI_STOCK_COLLECTION_ENABLED
+              value: "false"
+            - name: MONITORING_ENABLED
+              value: "true"
+            - name: MONITORING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: password
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: 512Mi
+            limits:
+              cpu: "350m"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-kpi-service
+  namespace: polytech-dams5-02
+  labels:
+    app: flowershop-kpi-service
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-kpi-service
+  ports:
+    - name: http
+      port: 8087
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowershop-kpi-db
+  namespace: polytech-dams5-02
+  labels:
+    app: flowershop-kpi-db
+spec:
+  type: ClusterIP
+  selector:
+    app: flowershop-kpi-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: flowershop-kpi-db
+  namespace: polytech-dams5-02
+spec:
+  serviceName: flowershop-kpi-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flowershop-kpi-db
+  template:
+    metadata:
+      labels:
+        app: flowershop-kpi-db
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:17.6
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: kpi
+            - name: POSTGRES_USER
+              value: kpi
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-kpi-db
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          startupProbe:
+            exec:
+              command: [pg_isready, -U, kpi, -d, kpi]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, kpi, -d, kpi]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: 256Mi
+            limits:
+              cpu: "150m"
+              memory: 512Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 2Gi
