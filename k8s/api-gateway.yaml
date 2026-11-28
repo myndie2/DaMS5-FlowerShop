@@ -117,6 +117,8 @@ spec:
             secretKeyRef:
               name: flowershop-monitoring
               key: password
+        - name: KPI_SERVICE_URL
+          value: http://flowershop-kpi-service:8087
         volumeMounts:
         - name: tmp
           mountPath: /tmp
