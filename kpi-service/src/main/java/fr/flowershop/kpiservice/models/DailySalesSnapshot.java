@@ -58,4 +58,6 @@ public class DailySalesSnapshot {
     public Map<UUID, VariantSalesTotal> getVariants() {
         return variants;
     }
+
+    public Instant getRefreshedAt() {return refreshedAt;}
 }

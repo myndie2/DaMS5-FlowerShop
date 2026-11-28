@@ -271,6 +271,50 @@ public class GatewaySecurityConfiguration {
 
     @Bean
     @Order(-1)
+    public SecurityWebFilterChain kpiEndpoints(
+            ServerHttpSecurity http,
+            @Value("${flowershop.security.allowed-origins:}") String origins,
+            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
+            @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwks,
+            @Value("${flowershop.security.kpi-audience:kpi-service}") String audience) {
+        List<String> allowed = Arrays.stream(origins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
+        if (allowed.stream().anyMatch(origin -> origin.contains("*"))) {
+            throw new IllegalArgumentException("CORS origins must be explicit");
+        }
+
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(allowed);
+        cors.setAllowedMethods(List.of("GET", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type",
+                "X-Correlation-ID", "traceparent", "tracestate"));
+        cors.setExposedHeaders(List.of("X-Correlation-ID", "Retry-After"));
+        cors.setAllowCredentials(false);
+        cors.setMaxAge(600L);
+
+        var source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/v1/kpi/**", cors);
+
+        var converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(GatewaySecurityConfiguration::realmAuthorities);
+
+        return stateless(http)
+                .securityMatcher(ServerWebExchangeMatchers.pathMatchers("/api/v1/kpi/**"))
+                .cors(spec -> spec.configurationSource(source))
+                .authorizeExchange(auth -> auth
+                        .pathMatchers(HttpMethod.GET, "/api/v1/kpi/admin/**").hasRole("ADMIN")
+                        .anyExchange().denyAll())
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt
+                        .jwtDecoder(gatewayJwtDecoder(issuer, jwks, audience))
+                        .jwtAuthenticationConverter(
+                                new ReactiveJwtAuthenticationConverterAdapter(converter))))
+                .build();
+    }
+
+    @Bean
+    @Order(-1)
     public SecurityWebFilterChain promotionEndpoints(ServerHttpSecurity http,
             @Value("${flowershop.security.allowed-origins:}") String origins,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,

@@ -38,4 +38,12 @@ public class DailyAverageBasketSnapshot {
         totalsByCurrency.clear();
         totalsByCurrency.putAll(totals);
     }
+
+    public Instant getRefreshedAt() {
+        return refreshedAt;
+    }
+
+    public Map<String, AverageBasketTotals> getTotalsByCurrency() {
+        return Map.copyOf(totalsByCurrency);
+    }
 }
