@@ -537,6 +537,29 @@ class CatalogGatewayIntegrationTest {
     }
 
     @Test
+    void deliveryAddressesRequireUserAndReachUserService() throws Exception {
+        String path = "/api/v1/users/addresses";
+        client.get().uri(path).exchange().expectStatus().isUnauthorized();
+        String user = token(claims -> claims.audience("user-service"));
+        client.get().uri(path).headers(headers -> headers.setBearerAuth(user))
+                .exchange().expectStatus().isOk();
+        client.post().uri(path).headers(headers -> headers.setBearerAuth(user))
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{}")
+                .exchange().expectStatus().isCreated();
+        assertThat(REQUESTS).extracting(ReceivedRequest::uri).containsExactly(path, path);
+    }
+
+    @Test
+    void conditionalCartClearRequiresUserAndPreservesVersion() throws Exception {
+        String path = "/carts/me/clear-if-unchanged?expectedCartId=123&expectedVersion=4";
+        sendCart(HttpMethod.DELETE, path, null, null).expectStatus().isUnauthorized();
+        String user = token(claims -> claims.audience("user-service"));
+        sendCart(HttpMethod.DELETE, path, null, user).expectStatus().isNoContent();
+        assertThat(REQUESTS).containsExactly(new ReceivedRequest(
+                "DELETE", path, "Bearer " + user, null, "fr", ""));
+    }
+
+    @Test
     void anonymousCartRouteIsPublicAndPreservesTargetRequest() {
         sendCart(HttpMethod.GET, "/carts/anonymous", null, null)
                 .expectStatus().isOk()

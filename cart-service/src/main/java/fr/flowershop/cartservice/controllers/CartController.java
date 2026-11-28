@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -80,6 +81,16 @@ public class CartController {
     @DeleteMapping("/me")
     public CartResponse clear(@AuthenticationPrincipal Jwt jwt) {
         return cartService.clear(jwt.getSubject());
+    }
+
+    @DeleteMapping("/me/clear-if-unchanged")
+    public CartResponse clearIfUnchanged(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam UUID expectedCartId, @RequestParam Long expectedVersion) {
+        if (expectedVersion < 0) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Cart identity and version are required");
+        }
+        return cartService.clearIfUnchanged(jwt.getSubject(), expectedCartId, expectedVersion);
     }
 
     @PostMapping("/me/promotion")

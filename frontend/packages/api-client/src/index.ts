@@ -77,4 +77,5 @@ export function createApiClient({
 }
 
 export { createAnonymousCartClient, type Cart, type CartItem } from "./cart";
+export { createOrdersClient, type OrderPage, type OrderSummary } from "./orders";
 export { createPromotionAdminClient, type Promotion, type PromotionInput } from "./promotions";

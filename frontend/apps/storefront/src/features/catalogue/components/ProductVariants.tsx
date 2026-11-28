@@ -4,6 +4,9 @@ import { useTranslation } from "@flowershop/i18n";
 import { useResource } from "../useResource";
 import { RequestError } from "./RequestError";
 import { VariantGallery } from "./VariantGallery";
+import { useAuth } from "../../../lib/auth";
+import { addToCart } from "../../cart/api";
+import { Link } from "react-router-dom";
 
 function VariantOffer({ client, productId, variantId }: { client: CatalogueClient; productId: string; variantId: string }) {
   const { t, i18n } = useTranslation();
@@ -33,6 +36,9 @@ function VariantDetails({ client, variant, name }: { client: CatalogueClient; va
 
 export function ProductVariants({ client, productId, name }: { client: CatalogueClient; productId: string; name: string }) {
   const { t, i18n } = useTranslation();
+  const session = useAuth();
+  const [message, setMessage] = useState("");
+  const [adding, setAdding] = useState(false);
   const language = i18n.language;
   const load = useCallback((signal: AbortSignal) => client.listProductVariantsWithAttributes(productId, { signal, headers: { "Accept-Language": language } }), [client, productId, language]);
   const { resource, retry } = useResource(load);
@@ -45,6 +51,11 @@ export function ProductVariants({ client, productId, name }: { client: Catalogue
   return <section className="product-variants">
     <label>{t("catalogue.variant")}<select value={variant.variantId} onChange={(event) => setSelected(event.target.value)}>{variants.map((item) => <option key={item.variantId} value={item.variantId}>{item.sku}</option>)}</select></label>
     <VariantOffer client={client} productId={productId} variantId={variant.variantId} />
+    <button disabled={adding} onClick={() => {
+      if (!session.isAuthenticated) { void session.login(); return; }
+      setAdding(true); setMessage("");
+      void addToCart(variant.variantId).then(() => setMessage("Article ajouté au panier.")).catch(() => setMessage("Nous n’avons pas pu confirmer l’ajout. Vérifiez votre panier avant de réessayer." )).finally(() => setAdding(false));
+    }}>{adding ? "Ajout…" : "Ajouter au panier"}</button><p role="status">{message} {message && <Link to="?view=cart">Voir mon panier</Link>}</p>
     <VariantDetails client={client} variant={variant} name={name} />
   </section>;
 }

@@ -47,6 +47,19 @@ spring:
                     redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
                     redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
                     redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: users-addresses-v1
+              uri: ${flowershop.services.user.url}
+              predicates:
+                - Path=/api/v1/users/addresses
+                - Method=GET,POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
             - id: catalog-languages-list-v1
               uri: ${flowershop.services.product.url}
               predicates:
@@ -428,6 +441,21 @@ spring:
               predicates:
                 - name: CartEnabled
                 - Path=/api/v1/cart/carts/me
+                - Method=DELETE
+              filters:
+                - StripPrefix=3
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@gatewayRateLimitKeyResolver}"
+                    rate-limiter: "#{@redisRateLimiter}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:10}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_RATE_LIMIT_TOKENS:1}
+            - id: cart-clear-if-unchanged-v1
+              uri: ${flowershop.services.cart.url}
+              predicates:
+                - name: CartEnabled
+                - Path=/api/v1/cart/carts/me/clear-if-unchanged
                 - Method=DELETE
               filters:
                 - StripPrefix=3

@@ -69,6 +69,23 @@ class CartServiceUnitTest {
     }
 
     @Test
+    void clearsOnlyTheExpectedCartVersion() {
+        cart.addItem(new CartItem(VARIANT_ID, PRODUCT_ID, 2, new BigDecimal("12.50"), "EUR"));
+        when(cartRepository.saveAndFlush(any(Cart.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        CartResponse result = cartService.clearIfUnchanged("user-subject", cart.getCartId(), cart.getVersion());
+        assertEquals(0, result.items().size());
+    }
+
+    @Test
+    void doesNotClearCartWhenItsVersionChanged() {
+        cart.addItem(new CartItem(VARIANT_ID, PRODUCT_ID, 2, new BigDecimal("12.50"), "EUR"));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> cartService.clearIfUnchanged("user-subject", cart.getCartId(), cart.getVersion() + 1));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(1, cart.getItems().size());
+    }
+
+    @Test
     void addsItemAndCalculatesSubtotalFromServerPrice() {
         when(productCatalogClient.getVariant(VARIANT_ID))
                 .thenReturn(new ProductCatalogClient.ProductVariant(

@@ -25,6 +25,7 @@ Routes :
 - `PUT /api/v1/cart/carts/me/items/{variantId}`
 - `DELETE /api/v1/cart/carts/me/items/{variantId}`
 - `DELETE /api/v1/cart/carts/me`
+- `DELETE /api/v1/cart/carts/me/clear-if-unchanged` (identifiant et version attendus en paramètres)
 - `POST /api/v1/cart/carts/me/promotion`
 - `DELETE /api/v1/cart/carts/me/promotion`
 - `POST /api/v1/cart/carts/me/merge-anonymous`

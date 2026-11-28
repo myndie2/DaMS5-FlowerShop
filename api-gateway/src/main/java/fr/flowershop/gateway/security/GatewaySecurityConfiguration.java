@@ -334,11 +334,12 @@ public class GatewaySecurityConfiguration {
         cors.setMaxAge(600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/v1/identity/**", cors);
+        source.registerCorsConfiguration("/api/v1/users/addresses", cors);
         source.registerCorsConfiguration("/api/v1/cart/**", cors);
         return stateless(http).cors(spec -> spec.configurationSource(source))
                 .securityMatcher(ServerWebExchangeMatchers.pathMatchers(
                         "/api/v1/identity/public/info", "/api/v1/identity/user/profile",
-                        "/api/v1/identity/admin/dashboard", "/livez", "/readyz",
+                        "/api/v1/identity/admin/dashboard", "/api/v1/users/addresses", "/livez", "/readyz",
                         "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness",
                         "/actuator/prometheus", "/api/v1/cart/**"))
                 .authorizeExchange(auth -> auth
@@ -348,6 +349,8 @@ public class GatewaySecurityConfiguration {
                         .pathMatchers(HttpMethod.GET, "/api/v1/identity/user/profile").hasRole("USER")
                         .pathMatchers(HttpMethod.GET, "/api/v1/identity/admin/dashboard",
                                 "/actuator/prometheus").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.GET, "/api/v1/users/addresses").hasRole("USER")
+                        .pathMatchers(HttpMethod.POST, "/api/v1/users/addresses").hasRole("USER")
                         .pathMatchers("/api/v1/cart/carts/anonymous/**")
                         .permitAll()
                         .pathMatchers("/api/v1/cart/carts/me/**",
@@ -410,7 +413,8 @@ public class GatewaySecurityConfiguration {
             @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwks,
             @Value("${flowershop.security.audience}") String audience) {
         WebClient client = WebClient.builder().clientConnector(new ReactorClientHttpConnector(
-                HttpClient.create().option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 1000)
+                HttpClient.create().resolver(io.netty.resolver.DefaultAddressResolverGroup.INSTANCE)
+                        .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 1000)
                         .responseTimeout(Duration.ofSeconds(3)))).build();
         NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwks).webClient(client).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(

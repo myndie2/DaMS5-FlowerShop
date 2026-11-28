@@ -134,6 +134,22 @@ class CartPostgresIntegrationTest {
     }
 
     @Test
+    void checkoutCleanupPreservesCartChangedAfterOrder() {
+        String owner = UUID.randomUUID().toString();
+        Cart initial = new Cart(owner);
+        initial.addItem(item(UUID.randomUUID(), 1));
+        Cart saved = repository.saveAndFlush(initial);
+        UUID id = saved.getCartId();
+        long version = saved.getVersion();
+        saved.setPromotionCode("NEW-CODE");
+        repository.saveAndFlush(saved);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.clearIfUnchanged(owner, id, version));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals("NEW-CODE", repository.findByUserSubject(owner).orElseThrow().getPromotionCode());
+    }
+
+    @Test
     void cannotRemoveAnotherUsersItem() {
         String alice = UUID.randomUUID().toString();
         String bob = UUID.randomUUID().toString();
