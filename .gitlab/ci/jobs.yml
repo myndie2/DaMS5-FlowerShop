@@ -586,6 +586,23 @@ test_product_service:
       - product-service/build/libs/app.jar
     expire_in: 3 hours
 
+validate_kpi_service:
+  rules: *kpi_checks
+  stage: validate
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  dependencies: []
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-kpi-service"
+  script:
+    - cd kpi-service
+    - sh ./gradlew --no-daemon --console=plain checkstyleMain checkstyleTest
+  artifacts:
+    when: always
+    paths:
+      - kpi-service/build/reports/checkstyle/
+    expire_in: 3 hours
+
 test_kpi_service:
   rules: *kpi_checks
   stage: test
