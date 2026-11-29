@@ -1,6 +1,7 @@
 package fr.flowershop.productservice.services;
 
 import fr.flowershop.productservice.dto.ProductCreatedResponse;
+import fr.flowershop.productservice.exceptions.ProductVersionConflictException;
 import fr.flowershop.productservice.dto.ProductRequest;
 import fr.flowershop.productservice.dto.ProductTranslationRequest;
 import fr.flowershop.productservice.dto.ProductResponse;
@@ -23,9 +24,11 @@ import fr.flowershop.productservice.repositories.VariantRepository;
 import fr.flowershop.productservice.dto.ProductAttributeFilter;
 import fr.flowershop.productservice.dto.ProductPageResponse;
 import fr.flowershop.productservice.dto.ProductSearchCriteria;
+import fr.flowershop.productservice.dto.ProductSort;
 import fr.flowershop.productservice.repositories.ProductSpecifications;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -87,21 +90,7 @@ public class ProductService {
             throw new IllegalArgumentException("Unknown VAT rate");
         }
 
-        Set<UUID> categoryIds = new HashSet<>();
-
-        // Refuse les doublons et les catégories inconnues ou supprimées.
-        for (UUID categoryId : request.categoryIds()) {
-            if (!categoryIds.add(categoryId)) {
-                throw new IllegalArgumentException(
-                        "A category cannot appear more than once"
-                );
-            }
-
-            categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Unknown or deleted category"
-                    ));
-        }
+        Set<UUID> categoryIds = lockCategories(request.categoryIds(), List.of());
 
         List<Language> languages = languageRepository.findAllByOrderByCodeAsc();
 
@@ -164,7 +153,7 @@ public class ProductService {
 
     // Retourne le produit dans la langue demandée, sans traduction de secours.
     @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Optional<ProductResponse> findById(
             UUID productId,
             String languageCode,
@@ -217,19 +206,25 @@ public class ProductService {
                 product.isActive(),
                 language.getLanguageId(),
                 translation.getName(),
-                translation.getDescription()
+                translation.getDescription(),
+                includeInactive ? product.getVersion() : null
         ));
     }
 
+    // Every mutation of an existing product locks its row before accessing related rows.
+    // Keep this order for translations, categories, VAT, status and cascading soft deletion.
     // Modifie le nom et la description dans une seule langue.
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public Optional<ProductResponse> updateTranslation(
-            UUID productId,
-            ProductTranslationRequest request
-    ) {
-        if (productRepository
-                .findByProductIdAndDeletedAtIsNull(productId).isEmpty()) {
+    public Optional<ProductResponse> updateTranslation(UUID productId, ProductTranslationRequest request) {
+        return updateTranslation(productId, request, null);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public Optional<ProductResponse> updateTranslation(UUID productId, ProductTranslationRequest request, Long expectedVersion) {
+        Optional<Product> result = lockProductAtVersion(productId, expectedVersion);
+        if (result.isEmpty()) {
             return Optional.empty();
         }
 
@@ -251,6 +246,7 @@ public class ProductService {
         translation.setName(request.name());
         translation.setDescription(request.description());
 
+        result.orElseThrow().advanceVersion();
         return findById(productId, language.getCode(), true);
     }
 
@@ -258,8 +254,14 @@ public class ProductService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean updateVat(UUID productId, ProductVatUpdateRequest request) {
+        return updateVat(productId, request, null);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public boolean updateVat(UUID productId, ProductVatUpdateRequest request, Long expectedVersion) {
         Optional<Product> result =
-                productRepository.findByProductIdAndDeletedAtIsNull(productId);
+                lockProductAtVersion(productId, expectedVersion);
 
         if (result.isEmpty()) {
             return false;
@@ -271,36 +273,27 @@ public class ProductService {
 
         result.get().setVatId(request.vatId());
 
+        result.orElseThrow().advanceVersion();
         return true;
     }
 
     // Remplace les catégories
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public boolean updateCategories(
-            UUID productId,
-            ProductCategoriesUpdateRequest request
-    ) {
-        if (productRepository
-                .findByProductIdAndDeletedAtIsNull(productId).isEmpty()) {
+    public boolean updateCategories(UUID productId, ProductCategoriesUpdateRequest request) {
+        return updateCategories(productId, request, null);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public boolean updateCategories(UUID productId, ProductCategoriesUpdateRequest request, Long expectedVersion) {
+        Optional<Product> result = lockProductAtVersion(productId, expectedVersion);
+        if (result.isEmpty()) {
             return false;
         }
 
-        Set<UUID> categoryIds = new HashSet<>();
-
-        // Vérifie toutes les références avant de modifier les associations.
-        for (UUID categoryId : request.categoryIds()) {
-            if (!categoryIds.add(categoryId)) {
-                throw new IllegalArgumentException(
-                        "A category cannot appear more than once"
-                );
-            }
-
-            categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Unknown or deleted category"
-                    ));
-        }
+        Set<UUID> categoryIds = lockCategories(request.categoryIds(),
+                productCategoryRepository.findAllByIdProductId(productId));
 
         productCategoryRepository.deleteAllByIdProductId(productId);
         productCategoryRepository.flush();
@@ -314,15 +307,41 @@ public class ProductService {
             productCategoryRepository.save(new ProductCategory(id));
         }
 
+        result.orElseThrow().advanceVersion();
         return true;
+    }
+
+    // Produit existant, catégories par UUID, puis liens. Le retrait d'une catégorie ne verrouille aucun produit.
+    private Set<UUID> lockCategories(List<UUID> requested, List<ProductCategory> previous) {
+        Set<UUID> target = new HashSet<>(requested);
+        if (target.size() != requested.size()) {
+            throw new IllegalArgumentException("A category cannot appear more than once");
+        }
+        Set<UUID> affected = new HashSet<>(target);
+        previous.forEach(link -> affected.add(link.getId().getCategoryId()));
+        if (!affected.isEmpty()) {
+            long valid = categoryRepository.lockCategories(affected).stream()
+                    .filter(category -> category.getDeletedAt() == null && target.contains(category.getCategoryId()))
+                    .count();
+            if (valid != target.size()) {
+                throw new IllegalArgumentException("Unknown or deleted category");
+            }
+        }
+        return target;
     }
 
     // Retire le produit du catalogue en conservant ses données historiques.
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean delete(UUID productId) {
+        return delete(productId, null);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public boolean delete(UUID productId, Long expectedVersion) {
         Optional<Product> result =
-                productRepository.findByProductIdAndDeletedAtIsNull(productId);
+                lockProductAtVersion(productId, expectedVersion);
 
         if (result.isEmpty()) {
             return false;
@@ -332,6 +351,7 @@ public class ProductService {
         Product product = result.get();
         product.setActive(false);
         product.setDeletedAt(deletionTime);
+        product.advanceVersion();
 
         // Supprime logiquement toutes ses variantes qui ne le sont pas encore.
         // Les variantes déjà supprimées conservent leur date de suppression existante.
@@ -349,7 +369,13 @@ public class ProductService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean setActive(UUID productId, boolean active) {
-        Optional<Product> result = productRepository.findByProductIdAndDeletedAtIsNull(productId);
+        return setActive(productId, active, null);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public boolean setActive(UUID productId, boolean active, Long expectedVersion) {
+        Optional<Product> result = lockProductAtVersion(productId, expectedVersion);
 
         if (result.isEmpty()) {
             return false;
@@ -357,7 +383,16 @@ public class ProductService {
 
         result.get().setActive(active);
 
+        result.orElseThrow().advanceVersion();
         return true;
+    }
+
+    private Optional<Product> lockProductAtVersion(UUID productId, Long expectedVersion) {
+        Optional<Product> product = productRepository.lockNonDeletedProduct(productId);
+        if (expectedVersion != null && product.isPresent() && product.get().getVersion() != expectedVersion) {
+            throw new ProductVersionConflictException(productId);
+        }
+        return product;
     }
 
     // Recherche le catalogue public et prépare une réponse paginée.
@@ -379,6 +414,25 @@ public class ProductService {
             }
         }
 
+        return searchPage(languageCode, criteria, false, null);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public ProductPageResponse searchAdministrative(
+            String languageCode, @NotNull @Valid ProductSearchCriteria criteria, Boolean active
+    ) {
+        if ((long) criteria.page() * criteria.size() > Integer.MAX_VALUE
+                || (criteria.sort() != ProductSort.NAME_ASC
+                && criteria.sort() != ProductSort.NAME_DESC)) {
+            throw new IllegalArgumentException("Invalid administrative search criteria");
+        }
+        return searchPage(languageCode, criteria, true, active);
+    }
+
+    private ProductPageResponse searchPage(
+            String languageCode, ProductSearchCriteria criteria, boolean administrative, Boolean active
+    ) {
         Language language = languageRepository.findByCode(languageCode)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Unsupported language"
@@ -386,10 +440,9 @@ public class ProductService {
 
         // Le tri est défini dans la spécification, la pagination reste en base.
         Page<Product> result = productRepository.findAll(
-                ProductSpecifications.matching(
-                        criteria,
-                        language.getLanguageId()
-                ),
+                administrative
+                        ? ProductSpecifications.administrative(criteria, language.getLanguageId(), active)
+                        : ProductSpecifications.matching(criteria, language.getLanguageId()),
                 PageRequest.of(criteria.page(), criteria.size())
         );
 

@@ -55,6 +55,60 @@ class ProductImageUploadIntegrationTest extends PostgresTestSupport {
     @MockitoBean
     private CloudinaryImageStorageService storageService;
 
+    @Autowired
+    private fr.flowershop.productservice.services.VariantMediaCleanup cleanup;
+
+    @Test
+    void lateUploadOutlivingCleanupGetsRechecked() throws Exception {
+        var uploadStarted = new java.util.concurrent.CompletableFuture<String>();
+        var notFoundObserved = new java.util.concurrent.CountDownLatch(1);
+        var acknowledgeDelete = new java.util.concurrent.CountDownLatch(1);
+        var cloudPresent = new java.util.concurrent.atomic.AtomicBoolean(false);
+        when(storageService.upload(any(byte[].class), anyString())).thenAnswer(call -> {
+            String key = call.getArgument(1);
+            uploadStarted.complete(key);
+            assertTrue(notFoundObserved.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            cloudPresent.set(true);
+            return new ImageStorageResponse(key, "https://test.invalid/image.jpg");
+        });
+        var deletions = new java.util.concurrent.atomic.AtomicInteger();
+        doAnswer(call -> {
+            if (deletions.incrementAndGet() > 1) {
+                cloudPresent.set(false);
+                return null;
+            }
+            assertTrue(!cloudPresent.get());
+            notFoundObserved.countDown();
+            assertTrue(acknowledgeDelete.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            return null;
+        }).when(storageService).delete(anyString());
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var upload = pool.submit(new org.springframework.security.concurrent.DelegatingSecurityContextCallable<>(
+                    () -> imageService.upload(variantId, jpeg())));
+            String key = uploadStarted.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            jdbcTemplate.update("UPDATE variant_media_cleanup SET next_attempt_at = CURRENT_TIMESTAMP "
+                    + "WHERE storage_key = ?", key);
+            var worker = pool.submit(cleanup::retryDue);
+            try {
+                var failure = assertThrows(java.util.concurrent.ExecutionException.class,
+                        () -> upload.get(10, java.util.concurrent.TimeUnit.SECONDS));
+                assertTrue(failure.getCause() instanceof IllegalStateException);
+            } finally {
+                acknowledgeDelete.countDown();
+            }
+            worker.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals("PENDING", jdbcTemplate.queryForObject("SELECT state FROM variant_media_cleanup "
+                    + "WHERE storage_key = ?", String.class, key));
+            assertTrue(cloudPresent.get());
+            assertTrue(!imageRepository.existsByStorageKey(key));
+            cleanup.retryDue();
+            assertEquals("DONE", jdbcTemplate.queryForObject("SELECT state FROM variant_media_cleanup "
+                    + "WHERE storage_key = ?", String.class, key));
+            assertTrue(!cloudPresent.get());
+            assertEquals(2, deletions.get());
+        }
+    }
+
     private UUID vatId;
     private UUID productId;
     private UUID variantId;

@@ -230,7 +230,7 @@ public class CategoryService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean setActive(UUID categoryId, boolean active) {
-        Optional<Category> result = categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
+        Optional<Category> result = categoryRepository.lockNonDeletedCategory(categoryId);
 
         if (result.isEmpty()) {
             return false;
@@ -247,7 +247,7 @@ public class CategoryService {
     @Transactional
     public boolean delete(UUID categoryId) {
         Optional<Category> result =
-                categoryRepository.findByCategoryIdAndDeletedAtIsNull(categoryId);
+                categoryRepository.lockNonDeletedCategory(categoryId);
 
         if (result.isEmpty()) {
             return false;

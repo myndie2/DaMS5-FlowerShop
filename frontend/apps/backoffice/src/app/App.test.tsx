@@ -12,9 +12,10 @@ afterEach(() => {
 
 async function renderApp(path = "/") {
   const i18n = await createBackofficeLanguageSession().ready;
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] });
   return render(
     <I18nextProvider i18n={i18n}>
-      <RouterProvider router={createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] })} />
+      <RouterProvider router={router} />
     </I18nextProvider>,
   );
 }

@@ -1,5 +1,6 @@
 package fr.flowershop.productservice.services;
 
+import fr.flowershop.productservice.exceptions.AttributeInUseException;
 import fr.flowershop.productservice.dto.AttributeCreatedResponse;
 import fr.flowershop.productservice.dto.AttributeRequest;
 import fr.flowershop.productservice.dto.AttributeResponse;
@@ -237,7 +238,7 @@ public class AttributeService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean update(UUID attributeId, AttributeRequest request) {
-        Optional<Attribute> result = attributeRepository.findByAttributeIdAndDeletedAtIsNull(attributeId);
+        Optional<Attribute> result = attributeRepository.lockNonDeletedAttribute(attributeId);
 
         if (result.isEmpty()) {
             return false;
@@ -303,14 +304,14 @@ public class AttributeService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean setActive(UUID attributeId, boolean active) {
-        Optional<Attribute> result = attributeRepository.findByAttributeIdAndDeletedAtIsNull(attributeId);
+        Optional<Attribute> result = attributeRepository.lockNonDeletedAttribute(attributeId);
 
         if (result.isEmpty()) {
             return false;
         }
 
         if (!active && variantAttributeRepository.existsByAttributeIdAndVariantActiveTrue(attributeId)) {
-            throw new IllegalArgumentException("Cannot deactivate attribute used by active variants");
+            throw new AttributeInUseException("Cannot deactivate attribute used by active variants");
         }
 
         Attribute attribute = result.get();
@@ -323,15 +324,14 @@ public class AttributeService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean delete(UUID attributeId) {
-        Optional<Attribute> result =
-                attributeRepository.findByAttributeIdAndDeletedAtIsNull(attributeId);
+        Optional<Attribute> result = attributeRepository.lockNonDeletedAttribute(attributeId);
 
         if (result.isEmpty()) {
             return false;
         }
 
         if (variantAttributeRepository.existsByAttributeIdAndVariantActiveTrue(attributeId)) {
-            throw new IllegalArgumentException("Cannot delete attribute used by active variants");
+            throw new AttributeInUseException("Cannot delete attribute used by active variants");
         }
 
         Attribute attribute = result.get();

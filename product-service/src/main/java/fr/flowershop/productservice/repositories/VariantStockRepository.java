@@ -37,8 +37,16 @@ public interface VariantStockRepository extends JpaRepository<VariantStock, UUID
             WHERE variant_id = :variantId
               AND version = :expectedVersion
             """, nativeQuery = true)
-    int verifyVersionForUnchangedQuantity(
+    int lockAtVersion(
             @Param("variantId") UUID variantId,
             @Param("expectedVersion") long expectedVersion
     );
+
+    @Query(value = """
+            SELECT COALESCE(SUM(item.quantity), 0)
+            FROM stock_reservation_items item
+            JOIN stock_reservations reservation ON reservation.order_id = item.order_id
+            WHERE item.variant_id = :variantId AND reservation.status = 'RESERVED'
+            """, nativeQuery = true)
+    long findRestorableQuantity(@Param("variantId") UUID variantId);
 }

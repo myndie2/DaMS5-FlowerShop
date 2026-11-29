@@ -74,6 +74,7 @@ public class GatewaySecurityConfiguration {
         };
 
         String[] adminReadPaths = {
+                "/api/v1/catalog/admin/products",
                 "/api/v1/catalog/vats",
                 "/api/v1/catalog/vats/{vatId}",
                 "/api/v1/catalog/variants/{variantId}/price",

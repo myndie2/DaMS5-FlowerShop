@@ -16,7 +16,7 @@
 | Filtre de chemin | `StripPrefix=3` : suppression des segments `api`, `v1` et `catalog` |
 | Chemins reçus par le service | Chemins `/products/.../variants` et `/variants/...` explicitement déclarés |
 | Paramètres de requête | `includeInactive=false` par défaut pour les lectures ; `active` obligatoire pour l’activation |
-| Corps | `VariantRequest` ou `VariantAttributesUpdateRequest` selon l’écriture ; aucun pour les autres opérations |
+| Corps | `VariantCreateRequest`, `VariantUpdateRequest` ou `VariantAttributesUpdateRequest` selon l’écriture |
 | Réponses | Voir le tableau des opérations ; statuts, corps et en-têtes utiles de la cible conservés |
 | Accès attendu | Lectures publiques ; `includeInactive=true` et toutes les écritures réservés à ADMIN |
 | Autorisations métier dans le service | Contrôles ADMIN, accès aux données inactives et validations des associations conservés dans ProductService |
@@ -41,16 +41,35 @@
 - `productId`, `variantId` et `attributeId` : UUID.
 - Lectures : `includeInactive=false` par défaut.
 - Lectures d’attributs : en-tête `Accept-Language`, valeur par défaut `fr`.
-- Activation : paramètre booléen `active` obligatoire, sans corps.
-- Création et modification d’une variante : `VariantRequest`,
-  contenant `sku`, obligatoire, de 2 à 50 caractères parmi
-  `A-Z`, `0-9`, `_` et `-`.
-- Remplacement des associations : `VariantAttributesUpdateRequest`,
-  contenant une liste obligatoire `attributes`.
+- Activation et désactivation : `PATCH /variants/{variantId}/active?active=true|false&expectedVersion=N`,
+  sans corps. La version est vérifiée avant toute opération. Si l'état demandé
+  correspond déjà à l'état courant, le service renvoie `204` avec la même
+  version. Une activation valide les attributs et conserve le statut du produit.
+- Suppression logique : `DELETE /variants/{variantId}?expectedVersion=N`,
+  sans corps. La variante est désactivée, datée et retirée des lectures
+  administratives et publiques. Les associations, images, prix, stocks et
+  références de réservation sont conservés. Ces deux routes exigent une
+  version entière positive ou nulle et la font avancer à chaque mutation.
+- Le POST et le PUT de la variante attendent un `sku` de 2 à 50 caractères parmi
+  `A-Z`, `0-9`, `_` et `-`. Le POST accepte des attributs facultatifs et crée
+  la variante inactive.
+- Les deux PUT exigent `expectedVersion`, un entier JSON positif ou nul. Les
+  lectures administratives de variantes avec `includeInactive=true` fournissent
+  `version`. La lecture groupée avec attributs fournit le SKU, les associations
+  et la version dans le même instantané.
+- Le PUT de la variante accepte une liste facultative `attributes`. Une liste
+  fournie remplace toutes les associations dans la même transaction que le SKU.
+  Une liste vide les retire toutes. Une valeur omise ou `null` les conserve.
+  Le PUT dédié aux associations demande une liste `attributes` obligatoire.
 - Chaque association contient `attributeId`, UUID obligatoire,
   et `value`, non blanc de 255 caractères maximum.
-- Le PUT des associations remplace l’ensemble selon le contrat du service.
 - DELETE d’une association ne prend pas de corps.
+- Une version obsolète reçoit `409 Conflict`. Les données invalides et les SKU
+  déjà utilisés reçoivent `400`. Une variante absente, supprimée ou rattachée
+  à un produit supprimé reçoit `404`.
+- La migration `V14__add_variant_version.sql` initialise la version des lignes
+  existantes à zéro. Une révision persistée distingue deux états successifs de
+  même contenu après des modifications intermédiaires.
 
 Les paramètres, en-têtes utiles et corps sont transmis sans modification.
 Les écritures avec corps utilisent `Content-Type: application/json`.
@@ -70,7 +89,7 @@ Authorization: Bearer <JWT_ADMIN_PRODUCT_SERVICE>
 Content-Type: application/json
 
 Corps éventuel :
-{"sku":"ROSE-ROUGE"}
+{"sku":"ROSE-ROUGE","expectedVersion":0}
 
 Méthode + URL reçue par le service :
 PUT /variants/11111111-1111-1111-1111-111111111111
@@ -87,11 +106,12 @@ curl -i -X PUT \
   "http://localhost:8085/api/v1/catalog/variants/$VARIANT_ID" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  --data '{"sku":"ROSE-ROUGE"}'
+  --data '{"sku":"ROSE-ROUGE","expectedVersion":0}'
 ```
 
 `VARIANT_ID` doit désigner une variante existante et le SKU doit respecter
-les contraintes métier.
+les contraintes métier. Remplacer `0` par la version de la dernière lecture
+administrative.
 `ACCESS_TOKEN` doit contenir un JWT valide avec l’audience ProductService
 et le rôle ADMIN.
 

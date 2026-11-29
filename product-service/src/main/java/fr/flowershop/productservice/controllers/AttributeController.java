@@ -1,5 +1,6 @@
 package fr.flowershop.productservice.controllers;
 
+import fr.flowershop.productservice.exceptions.AttributeInUseException;
 import fr.flowershop.productservice.dto.AttributeCreatedResponse;
 import fr.flowershop.productservice.dto.AttributeRequest;
 import fr.flowershop.productservice.dto.AttributeResponse;
@@ -193,6 +194,7 @@ public class AttributeController {
             IllegalArgumentException exception
     ) {
         LOGGER.warn("Attribute request rejected: invalid request");
-        return Map.of("error", exception.getMessage());
+        return Map.of("code", exception instanceof AttributeInUseException ? "ATTRIBUTE_IN_USE" : "VALIDATION_FAILED",
+                "error", exception.getMessage());
     }
 }

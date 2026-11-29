@@ -2,6 +2,8 @@ package fr.flowershop.productservice.controllers;
 
 import fr.flowershop.productservice.dto.ProductCategoriesUpdateRequest;
 import fr.flowershop.productservice.dto.ProductCreatedResponse;
+import fr.flowershop.productservice.exceptions.ProductVersionConflictException;
+import jakarta.validation.constraints.PositiveOrZero;
 import fr.flowershop.productservice.dto.ProductRequest;
 import fr.flowershop.productservice.dto.ProductResponse;
 import fr.flowershop.productservice.dto.ProductTranslationRequest;
@@ -167,9 +169,10 @@ public class ProductController {
     @PutMapping("/{productId}/translations")
     public ProductResponse updateTranslation(
             @PathVariable UUID productId,
-            @Valid @RequestBody ProductTranslationRequest request
+            @Valid @RequestBody ProductTranslationRequest request,
+            @RequestParam(required = false) @PositiveOrZero Long expectedVersion
     ) {
-        return productService.updateTranslation(productId, request)
+        return productService.updateTranslation(productId, request, expectedVersion)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Product not found"
@@ -181,9 +184,10 @@ public class ProductController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateVat(
             @PathVariable UUID productId,
-            @Valid @RequestBody ProductVatUpdateRequest request
+            @Valid @RequestBody ProductVatUpdateRequest request,
+            @RequestParam(required = false) @PositiveOrZero Long expectedVersion
     ) {
-        if (!productService.updateVat(productId, request)) {
+        if (!productService.updateVat(productId, request, expectedVersion)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Product not found"
@@ -196,9 +200,10 @@ public class ProductController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateCategories(
             @PathVariable UUID productId,
-            @Valid @RequestBody ProductCategoriesUpdateRequest request
+            @Valid @RequestBody ProductCategoriesUpdateRequest request,
+            @RequestParam(required = false) @PositiveOrZero Long expectedVersion
     ) {
-        if (!productService.updateCategories(productId, request)) {
+        if (!productService.updateCategories(productId, request, expectedVersion)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Product not found"
@@ -211,9 +216,10 @@ public class ProductController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setActive(
             @PathVariable UUID productId,
-            @RequestParam boolean active
+            @RequestParam boolean active,
+            @RequestParam(required = false) @PositiveOrZero Long expectedVersion
     ) {
-        if (!productService.setActive(productId, active)) {
+        if (!productService.setActive(productId, active, expectedVersion)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Product not found"
@@ -224,8 +230,9 @@ public class ProductController {
     // Supprime logiquement le produit en conservant ses données.
     @DeleteMapping("/{productId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID productId) {
-        if (!productService.delete(productId)) {
+    public void delete(@PathVariable UUID productId,
+            @RequestParam(required = false) @PositiveOrZero Long expectedVersion) {
+        if (!productService.delete(productId, expectedVersion)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Product not found"
@@ -251,6 +258,12 @@ public class ProductController {
         }
 
         return languageCode;
+    }
+
+    @ExceptionHandler(ProductVersionConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, String> handleVersionConflict(ProductVersionConflictException exception) {
+        return Map.of("code", "VERSION_CONFLICT", "error", exception.getMessage());
     }
 
     // Transforme les demandes refusées par le service en réponses HTTP 400.

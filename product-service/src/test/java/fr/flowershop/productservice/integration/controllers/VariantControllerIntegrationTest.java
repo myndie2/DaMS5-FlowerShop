@@ -11,8 +11,11 @@ import fr.flowershop.productservice.dto.VariantAttributeValueRequest;
 import fr.flowershop.productservice.dto.VariantAttributesUpdateRequest;
 import fr.flowershop.productservice.dto.VariantCreatedResponse;
 import fr.flowershop.productservice.dto.VariantRequest;
+import fr.flowershop.productservice.dto.VariantUpdateRequest;
 import fr.flowershop.productservice.dto.VatRequest;
 import fr.flowershop.productservice.models.Vat;
+import fr.flowershop.productservice.models.Variant;
+import fr.flowershop.productservice.repositories.VariantRepository;
 import fr.flowershop.productservice.services.AttributeService;
 import fr.flowershop.productservice.services.ProductService;
 import fr.flowershop.productservice.services.VariantService;
@@ -36,6 +39,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -50,6 +54,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WithMockUser(roles = "ADMIN")
 @Tag("integration")
 class VariantControllerIntegrationTest extends PostgresTestSupport {
+
+    @Autowired
+    private VariantRepository variantRepository;
 
     private static final UUID FRENCH_ID = UUID.fromString("00000000-0000-4000-8000-000000000001");
     private static final UUID ENGLISH_ID = UUID.fromString("00000000-0000-4000-8000-000000000002");
@@ -121,6 +128,48 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.variantId").isNotEmpty());
+
+        mockMvc.perform(get("/products/{productId}/variants", productId).param("includeInactive", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sku").value("ROSE-RED-50"))
+                .andExpect(jsonPath("$[0].active").value(false));
+        mockMvc.perform(get("/products/{productId}/variants", productId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/products/{productId}/variants/offers", productId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void createsInactiveVariantWithAttributesForAnInactiveProduct() throws Exception {
+        assertTrue(productService.setActive(productId, false));
+        mockMvc.perform(post("/products/{productId}/variants", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"ROSE-RED-50","attributes":[{"attributeId":"%s","value":" Rouge "}]}
+                                """.formatted(colorAttributeId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.variantId").isNotEmpty());
+
+        mockMvc.perform(get("/products/{productId}/variants/attributes", productId)
+                        .param("includeInactive", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sku").value("ROSE-RED-50"))
+                .andExpect(jsonPath("$[0].active").value(false))
+                .andExpect(jsonPath("$[0].attributes[0].value").value("Rouge"));
+        mockMvc.perform(get("/products/{productId}/variants", productId))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsInvalidNestedAttributeInCreationRequest() throws Exception {
+        mockMvc.perform(post("/products/{productId}/variants", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku":"ROSE-RED-50","attributes":[{"attributeId":"%s","value":" "}]}
+                                """.formatted(colorAttributeId)))
+                .andExpect(status().isBadRequest());
     }
 
     @ParameterizedTest
@@ -173,6 +222,7 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     @Test
     void returnsVariantDetail() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-001")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
         mockMvc.perform(get("/variants/{variantId}", created.variantId()))
                 .andExpect(status().isOk())
@@ -191,7 +241,7 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     @Test
     void hidesInactiveVariantUnlessIncluded() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-INACT")).orElseThrow();
-        variantService.setActive(created.variantId(), false);
+        setVariantActive(created.variantId(), false);
 
         mockMvc.perform(get("/variants/{variantId}", created.variantId()))
                 .andExpect(status().isNotFound());
@@ -204,8 +254,10 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
 
     @Test
     void listsVariantsOfProduct() throws Exception {
-        variantService.create(productId, new VariantRequest("ROSE-001")).orElseThrow();
-        variantService.create(productId, new VariantRequest("ROSE-002")).orElseThrow();
+        assertTrue(setVariantActive(variantService.create(productId, new VariantRequest("ROSE-001"))
+                .orElseThrow().variantId(), true));
+        assertTrue(setVariantActive(variantService.create(productId, new VariantRequest("ROSE-002"))
+                .orElseThrow().variantId(), true));
 
         mockMvc.perform(get("/products/{productId}/variants", productId))
                 .andExpect(status().isOk())
@@ -217,8 +269,9 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     @Test
     void updatesVariantSku() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-OLD")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        VariantRequest update = new VariantRequest("SKU-NEW");
+        var update = new VariantUpdateRequest("SKU-NEW", null, version(created.variantId()));
 
         mockMvc.perform(put("/variants/{variantId}", created.variantId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -227,22 +280,68 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
 
         mockMvc.perform(get("/variants/{variantId}", created.variantId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sku").value("SKU-NEW"));
+                .andExpect(jsonPath("$.sku").value("SKU-NEW"))
+                .andExpect(jsonPath("$.version").doesNotExist());
+    }
+
+    @Test
+    void editsSkuAndAttributesAtomicallyAndRejectsStaleRequestsOnBothPutRoutes() throws Exception {
+        UUID variantId = variantService.create(productId, new VariantRequest("SKU-OLD")).orElseThrow().variantId();
+        String change = """
+                {"sku":"SKU-EDITED","attributes":[{"attributeId":"%s","value":"Rouge"}],"expectedVersion":0}
+                """.formatted(colorAttributeId);
+        mockMvc.perform(put("/variants/{variantId}", variantId).contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/products/{productId}/variants/attributes", productId).param("includeInactive", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sku").value("SKU-EDITED"))
+                .andExpect(jsonPath("$[0].version").value(1))
+                .andExpect(jsonPath("$[0].active").value(false))
+                .andExpect(jsonPath("$[0].attributes[0].value").value("Rouge"));
+        mockMvc.perform(put("/variants/{variantId}", variantId).contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isConflict());
+        mockMvc.perform(put("/variants/{variantId}/attributes", variantId)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"attributes":[],"expectedVersion":0}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"sku\":\"SKU-NEW\"}", "{\"sku\":\"SKU-NEW\",\"expectedVersion\":-1}",
+            "{\"sku\":\"SKU-NEW\",\"expectedVersion\":1.5}", "{\"sku\":\"SKU-NEW\",\"expectedVersion\":\"0\"}"})
+    void rejectsMissingOrInvalidExpectedVersion(String json) throws Exception {
+        UUID variantId = variantService.create(productId, new VariantRequest("SKU-OLD")).orElseThrow().variantId();
+        mockMvc.perform(put("/variants/{variantId}", variantId).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void refusesEditsOfUnknownAndDeletedVariants() throws Exception {
+        UUID variantId = variantService.create(productId, new VariantRequest("SKU-OLD")).orElseThrow().variantId();
+        assertTrue(productService.delete(productId));
+        for (UUID missing : List.of(variantId, UUID.randomUUID())) {
+            mockMvc.perform(put("/variants/{variantId}", missing).contentType(MediaType.APPLICATION_JSON).content("""
+                            {"sku":"SKU-NEW","expectedVersion":0}
+                            """))
+                    .andExpect(status().isNotFound());
+        }
     }
 
     @Test
     void deactivatesAndReactivatesVariant() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-TOGGLE")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
         mockMvc.perform(patch("/variants/{variantId}/active", created.variantId())
-                        .param("active", "false"))
+                        .param("active", "false").param("expectedVersion", Long.toString(version(created.variantId()))))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/variants/{variantId}", created.variantId()))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(patch("/variants/{variantId}/active", created.variantId())
-                        .param("active", "true"))
+                        .param("active", "true").param("expectedVersion", Long.toString(version(created.variantId()))))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/variants/{variantId}", created.variantId()))
@@ -253,23 +352,90 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     @Test
     void deletesVariant() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-DEL")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        mockMvc.perform(delete("/variants/{variantId}", created.variantId()))
+        mockMvc.perform(delete("/variants/{variantId}", created.variantId())
+                        .param("expectedVersion", Long.toString(version(created.variantId()))))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/variants/{variantId}", created.variantId())
                         .param("includeInactive", "true"))
                 .andExpect(status().isNotFound());
 
-        mockMvc.perform(delete("/variants/{variantId}", created.variantId()))
+        mockMvc.perform(delete("/variants/{variantId}", created.variantId())
+                        .param("expectedVersion", Long.toString(version(created.variantId()))))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void lifecycleChecksVersionAndKeepsNoOpsIdempotent() throws Exception {
+        UUID variantId = variantService.create(productId, new VariantRequest("SKU-LIFECYCLE")).orElseThrow().variantId();
+        for (boolean active : List.of(false, true, true, false, false)) {
+            long before = version(variantId);
+            mockMvc.perform(patch("/variants/{variantId}/active", variantId)
+                            .param("active", String.valueOf(active))
+                            .param("expectedVersion", Long.toString(before)))
+                    .andExpect(status().isNoContent());
+        }
+        mockMvc.perform(get("/variants/{variantId}", variantId).param("includeInactive", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.active").value(false));
+        mockMvc.perform(get("/products/{productId}/variants/offers", productId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(patch("/variants/{variantId}/active", variantId)
+                        .param("active", "false").param("expectedVersion", "1"))
+                .andExpect(status().isConflict());
+        mockMvc.perform(delete("/variants/{variantId}", variantId).param("expectedVersion", "1"))
+                .andExpect(status().isConflict());
+        mockMvc.perform(delete("/variants/{variantId}", variantId).param("expectedVersion", "2"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(patch("/variants/{variantId}/active", variantId)
+                        .param("active", "true").param("expectedVersion", "3"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void activatingVariantDoesNotPublishAnInactiveParent() throws Exception {
+        assertTrue(productService.setActive(productId, false));
+        UUID variantId = variantService.create(productId, new VariantRequest("SKU-HIDDEN")).orElseThrow().variantId();
+        mockMvc.perform(patch("/variants/{variantId}/active", variantId)
+                        .param("active", "true").param("expectedVersion", "0"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/variants/{variantId}", variantId).param("includeInactive", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.version").value(1));
+        mockMvc.perform(get("/variants/{variantId}", variantId)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/products/{productId}/variants/offers", productId)).andExpect(status().isNotFound());
+        mockMvc.perform(delete("/products/{productId}", productId)).andExpect(status().isNoContent());
+        mockMvc.perform(patch("/variants/{variantId}/active", variantId)
+                        .param("active", "true").param("expectedVersion", "1"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void lifecycleRequiresANonNegativeIntegralVersion() throws Exception {
+        UUID variantId = variantService.create(productId, new VariantRequest("SKU-REVISION")).orElseThrow().variantId();
+        mockMvc.perform(delete("/variants/{variantId}", variantId)).andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/variants/{variantId}/active", variantId).param("active", "true"))
+                .andExpect(status().isBadRequest());
+        for (String invalid : List.of("-1", "0.1", "9223372036854775808")) {
+            mockMvc.perform(delete("/variants/{variantId}", variantId).param("expectedVersion", invalid))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(patch("/variants/{variantId}/active", variantId)
+                            .param("active", "true").param("expectedVersion", invalid))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test
     void associatesAttributesToVariant() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-ATTRS")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
+        VariantAttributesUpdateRequest request = attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge"),
                 new VariantAttributeValueRequest(sizeAttributeId, "50 cm")
         ));
@@ -299,7 +465,7 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
         mockMvc.perform(put("/variants/{variantId}/attributes", created.variantId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"attributes": [null]}
+                                {"expectedVersion": 0, "attributes": [null]}
                                 """))
                 .andExpect(status().isBadRequest());
     }
@@ -308,11 +474,11 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     void hidesAttributesOfInactiveVariantUnlessIncluded() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-INACT-ATTRS")).orElseThrow();
 
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
+        VariantAttributesUpdateRequest request = attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         ));
         variantService.updateAttributes(created.variantId(), request);
-        variantService.setActive(created.variantId(), false);
+        setVariantActive(created.variantId(), false);
 
         mockMvc.perform(get("/variants/{variantId}/attributes", created.variantId())
                         .header("Accept-Language", "fr"))
@@ -328,8 +494,9 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     @Test
     void hidesAttributesOfInactiveProductUnlessIncluded() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-PROD-INACT-ATTRS")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
+        VariantAttributesUpdateRequest request = attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         ));
         variantService.updateAttributes(created.variantId(), request);
@@ -349,8 +516,9 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     @Test
     void returnsVariantAttributesInItalian() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-ATTRS-IT")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
+        VariantAttributesUpdateRequest request = attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rosso")
         ));
 
@@ -367,8 +535,9 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     @Test
     void removesAttributeFromVariant() throws Exception {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-REM-ATTR")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
+        VariantAttributesUpdateRequest request = attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         ));
         variantService.updateAttributes(created.variantId(), request);
@@ -384,12 +553,14 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
     @Test
     void returnsAllVariantsWithAttributesMatrix() throws Exception {
         VariantCreatedResponse v1 = variantService.create(productId, new VariantRequest("MATRIX-1")).orElseThrow();
-        variantService.updateAttributes(v1.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(setVariantActive(v1.variantId(), true));
+        variantService.updateAttributes(v1.variantId(), attributes(v1.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         )));
 
         VariantCreatedResponse v2 = variantService.create(productId, new VariantRequest("MATRIX-2")).orElseThrow();
-        variantService.updateAttributes(v2.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(setVariantActive(v2.variantId(), true));
+        variantService.updateAttributes(v2.variantId(), attributes(v2.variantId(), List.of(
                 new VariantAttributeValueRequest(sizeAttributeId, "40 cm")
         )));
 
@@ -412,5 +583,16 @@ class VariantControllerIntegrationTest extends PostgresTestSupport {
         mockMvc.perform(get("/variants/{variantId}/attributes", created.variantId())
                         .header("Accept-Language", "zz"))
                 .andExpect(status().isBadRequest());
+    }
+
+    private long version(UUID variantId) {
+        return variantRepository.findById(variantId).map(Variant::getVersion).orElseThrow();
+    }
+
+    private VariantAttributesUpdateRequest attributes(UUID variantId, List<VariantAttributeValueRequest> values) {
+        return new VariantAttributesUpdateRequest(values, version(variantId));
+    }
+    private boolean setVariantActive(UUID variantId, boolean active) {
+        return variantService.setActive(variantId, active, version(variantId));
     }
 }

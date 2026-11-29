@@ -12,12 +12,12 @@ La table `vats` est créée par la migration Flyway `V2__create_vats.sql`.
 |---|---|
 | `vatId` | UUID généré par le serveur à la création |
 | `label` | Libellé obligatoire, non vide, de 100 caractères maximum |
-| `rate` | Pourcentage entre 0 et 999.99, avec deux décimales maximum |
+| `rate` | Pourcentage entre 0 et 100.00, avec deux décimales maximum |
 | `country` | Code pays composé de deux lettres majuscules |
 
 `20.00` représente 20 %. La valeur est stockée en décimal exact.
 
-La limite de 999.99 est technique et ne représente pas une règle fiscale.
+La limite de 100.00 est technique et ne représente pas une règle fiscale.
 Le format du pays est vérifié, mais pas l’existence du code pays.
 
 ## API
@@ -89,3 +89,21 @@ Un appel sans authentification retourne 401 ; sans le rôle requis, 403.
 Modifier un taux ne modifie ni les montants HT enregistrés des variantes,
 ni leur version. Le TTC est recalculé avec le taux actuellement associé
 au produit.
+
+## Vérification avant Flyway V15
+
+Sur PostgreSQL Product Service, relever les identifiants des taux et des produits
+concernés, y compris les produits supprimés logiquement.
+
+```sql
+SELECT v.vat_id, v.label, v.country, v.rate, p.product_id, p.active, p.deleted_at
+FROM vats v LEFT JOIN products p ON p.vat_id = v.vat_id
+WHERE v.rate < 0 OR v.rate > 100.00
+ORDER BY v.vat_id, p.product_id;
+```
+
+Si la requête retourne des lignes, valider une correction métier avant le
+déploiement. V15 échoue sur ces données et conserve les lignes existantes.
+Côté Order Service, inventorier les instantanés par `order_items.product_id`
+et relever `order_id, variant_id, unit_price_cents, vat_rate` dans sa propre
+base. Aucune correction Catalogue ne doit réécrire un instantané de commande.

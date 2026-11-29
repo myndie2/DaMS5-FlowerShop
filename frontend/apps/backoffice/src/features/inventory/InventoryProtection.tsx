@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useBeforeUnload, useBlocker } from "react-router-dom";
+import { useBeforeUnload } from "react-router-dom";
+import { NavigationProtectionProvider, useNavigationProtection, useNavigationProtectionContext } from "../navigation/NavigationProtection";
 import { useTranslation } from "@flowershop/i18n";
 import { createInventoryMemory, InventoryMemoryContext } from "./InventoryMemory";
 
 // Only catalogue work data is retained in memory. No credentials or browser storage.
-export function InventoryProtectionProvider({ children, authorized = true }: { children: ReactNode; authorized?: boolean }) {
+export function InventoryProtectionProvider(props: { children: ReactNode; authorized?: boolean }) {
+  const context = useNavigationProtectionContext();
+  if (!context) return <NavigationProtectionProvider><InventoryProtectionContent {...props} /></NavigationProtectionProvider>;
+  return <InventoryProtectionContent {...props} />;
+}
+
+function InventoryProtectionContent({ children, authorized = true }: { children: ReactNode; authorized?: boolean }) {
   const [memory] = useState(() => createInventoryMemory(authorized));
   const snapshot = useSyncExternalStore(memory.subscribe, memory.getSnapshot, memory.getSnapshot);
   useLayoutEffect(() => memory.setWritable(authorized), [memory, authorized]);
-  const blocker = useBlocker(snapshot.editions.size > 0);
+  const { blocker, active } = useNavigationProtection("inventory", snapshot.editions.size > 0);
   const proceeding = useRef(false);
   const proceed = useCallback(() => {
     if (blocker.state !== "blocked" || proceeding.current) return;
@@ -17,8 +24,8 @@ export function InventoryProtectionProvider({ children, authorized = true }: { c
   }, [blocker]);
   useEffect(() => {
     if (blocker.state === "unblocked") proceeding.current = false;
-    else if (blocker.state === "blocked" && snapshot.editions.size === 0) proceed();
-  }, [blocker.state, snapshot.editions.size, proceed]);
+    else if (active && blocker.state === "blocked" && snapshot.editions.size === 0) proceed();
+  }, [active, blocker.state, snapshot.editions.size, proceed]);
   useBeforeUnload(useCallback((event: BeforeUnloadEvent) => {
     if (snapshot.editions.size === 0) return;
     event.preventDefault();
@@ -26,7 +33,7 @@ export function InventoryProtectionProvider({ children, authorized = true }: { c
   }, [snapshot.editions.size]));
   return <InventoryMemoryContext.Provider value={memory}>
     {children}
-    {blocker.state === "blocked" && snapshot.editions.size > 0 && <InventoryAbandonDialog stay={() => blocker.reset()} abandon={() => {
+    {active && blocker.state === "blocked" && snapshot.editions.size > 0 && <InventoryAbandonDialog stay={() => blocker.reset()} abandon={() => {
       memory.abandonAll();
       proceed();
     }} />}

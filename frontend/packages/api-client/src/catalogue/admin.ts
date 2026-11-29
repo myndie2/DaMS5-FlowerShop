@@ -1,4 +1,4 @@
-import type { CatalogueRequestOptions, CatalogueTransport } from "./client";
+import type { CatalogueReadOptions, CatalogueRequestOptions, CatalogueTransport } from "./client";
 import type {
   ProductVariantStockResponse,
   VariantStockCreateRequest,
@@ -55,11 +55,12 @@ export function createVariantInventoryAdminClient(transport: CatalogueTransport)
     updateVariantStock(variantId: string, input: VariantStockUpdateRequest, options?: CatalogueRequestOptions) {
       return request<VariantStockResponse>(stockPath(variantId), "PUT", options, input);
     },
-    listProductPrices(productId: string, options?: CatalogueRequestOptions) {
-      return request<VariantPriceResponse[]>(`catalog/products/${encodeURIComponent(productId)}/variants/prices`, "GET", options);
+    listProductPrices(productId: string, options?: CatalogueReadOptions) {
+      const query = options?.includeInactive ? "?includeInactive=true" : "";
+      return request<VariantPriceResponse[]>(`catalog/products/${encodeURIComponent(productId)}/variants/prices${query}`, "GET", options);
     },
-    getVariantPrice(variantId: string, options?: CatalogueRequestOptions) {
-      return request<VariantPriceResponse>(pricePath(variantId), "GET", options);
+    getVariantPrice(variantId: string, options?: CatalogueReadOptions) {
+      return request<VariantPriceResponse>(pricePath(variantId) + (options?.includeInactive ? "?includeInactive=true" : ""), "GET", options);
     },
     initializeVariantPrice(variantId: string, input: VariantPriceCreateRequest, options?: CatalogueRequestOptions) {
       return request<VariantPriceResponse>(pricePath(variantId), "POST", options, input);

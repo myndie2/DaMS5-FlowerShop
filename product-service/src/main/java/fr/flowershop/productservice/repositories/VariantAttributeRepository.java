@@ -16,8 +16,6 @@ public interface VariantAttributeRepository
 
     List<VariantAttribute> findAllByIdVariantIdIn(List<UUID> variantIds);
 
-    void deleteAllByIdVariantId(UUID variantId);
-
     boolean existsByIdAttributeId(UUID attributeId);
 
     @Query("""
