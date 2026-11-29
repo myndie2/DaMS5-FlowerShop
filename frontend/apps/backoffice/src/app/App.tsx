@@ -7,6 +7,8 @@ import { PromotionsPage } from "../features/promotions/PromotionsPage";
 import { RequireAuth } from "../features/authentication/RequireAuth";
 import { getApiClient } from "../lib/api";
 import { HomePage } from "../features/dashboard/HomePage";
+import { IndicatorsPage } from "../features/indicators/pages/IndicatorsPage";
+import { createKpiClient } from "../features/indicators/services/kpi-client";
 
 function AdminLayout() {
   const { t, i18n } = useTranslation();
@@ -21,6 +23,7 @@ function AdminLayout() {
             {t("backoffice.dashboard")}
           </NavLink>
           <NavLink to="/promotions">{t("promotions.title")}</NavLink>
+          <NavLink to="/indicateurs">{t("indicators.title")}</NavLink>
           <NavLink to="/about">{t("backoffice.about")}</NavLink>
         </nav>
         <label>
@@ -44,6 +47,11 @@ function PromotionsRoute() {
   return <PromotionsPage client={client} />;
 }
 
+function IndicatorsRoute() {
+  const client = useMemo(() => createKpiClient(getApiClient()), []);
+  return <IndicatorsPage client={client} />;
+}
+
 export function App() {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
@@ -60,6 +68,7 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route element={<RequireAuth roles={["ADMIN"]} />}>
             <Route path="promotions" element={<PromotionsRoute />} />
+            <Route path="indicateurs" element={<IndicatorsRoute />} />
           </Route>
           <Route path="about" element={<h1>{t("backoffice.about")}</h1>} />
           <Route
