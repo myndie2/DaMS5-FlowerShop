@@ -8,6 +8,16 @@
     "dashboard": "Panel de control",
     "about": "Acerca de"
   },
+  "dashboardHome": {
+    "workspace": "Administración",
+    "intro": "Bienvenido a tu espacio de gestión. Accede a las herramientas esenciales de tu tienda.",
+    "store": "Ver la tienda",
+    "quickAccess": "Accesos rápidos",
+    "products": "Consulta y gestiona los productos del catálogo.",
+    "inventory": "Consulta el inventario y actualiza los precios.",
+    "promotions": "Gestiona las ofertas y promociones.",
+    "indicators": "Consulta los datos e indicadores de la tienda."
+  },
   "indicators": {
     "title": "Indicadores",
     "orders": "Pedidos",
