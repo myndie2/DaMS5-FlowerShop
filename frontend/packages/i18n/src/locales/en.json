@@ -8,6 +8,16 @@
     "dashboard": "Dashboard",
     "about": "About"
   },
+  "dashboardHome": {
+    "workspace": "Administration",
+    "intro": "Welcome to your workspace. Find the essential tools to manage your shop.",
+    "store": "View the shop",
+    "quickAccess": "Quick access",
+    "products": "View and manage catalogue products.",
+    "inventory": "Track stock and update prices.",
+    "promotions": "Manage offers and promotions.",
+    "indicators": "Explore shop data and indicators."
+  },
   "indicators": {
     "title": "Indicators",
     "orders": "Orders",

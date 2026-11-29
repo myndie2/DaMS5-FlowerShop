@@ -52,6 +52,8 @@ function AdminLayout() {
           <NavLink to="/about">{t("backoffice.about")}</NavLink>
         </nav>
 
+        <a className="backoffice-store-link" href="/hello/?view=catalogue">← {t("dashboardHome.store")}</a>
+
         <label>
           {t("common.language")}{" "}
           <select
