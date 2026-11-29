@@ -40,7 +40,6 @@ import java.util.stream.Collectors;
 public class VariantPriceService {
 
     private static final String PRICE_PRIMARY_KEY = "variant_prices_pkey";
-    private static final BigDecimal MAX_VAT_RATE = new BigDecimal("999.99");
     private static final String CURRENCY = "EUR";
 
     private final VariantPriceRepository variantPriceRepository;
@@ -94,8 +93,20 @@ public class VariantPriceService {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('SCOPE_product-service:read')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VariantPriceResult findResultByVariantId(UUID variantId) {
+        return findPrice(variantId, false);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public VariantPriceResult findAdministrativePrice(UUID variantId) {
+        return findPrice(variantId, true);
+    }
+
+    private VariantPriceResult findPrice(UUID variantId, boolean includeInactive) {
         PriceContext context = requirePriceContext(variantId);
-        ensurePubliclyVisible(context);
+        if (!includeInactive) {
+            ensurePubliclyVisible(context);
+        }
         VariantPrice price = variantPriceRepository.findByVariantId(variantId)
                 .orElseThrow(() -> new VariantPriceNotInitializedException(variantId));
 
@@ -140,14 +151,25 @@ public class VariantPriceService {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('SCOPE_product-service:read')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<VariantPriceResult> findAllByProductId(UUID productId) {
+        return findProductPrices(productId, false);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<VariantPriceResult> findAdministrativeProductPrices(UUID productId) {
+        return findProductPrices(productId, true);
+    }
+
+    private List<VariantPriceResult> findProductPrices(UUID productId, boolean includeInactive) {
         Product product = requireProduct(productId);
-        if (!product.isActive()) {
+        if (!includeInactive && !product.isActive()) {
             throw new VariantPriceProductNotFoundException(productId);
         }
 
         Vat vat = requireVat(product.getVatId());
-        List<Variant> variants = variantRepository
-                .findAllByProductIdAndActiveTrueAndDeletedAtIsNullOrderBySkuAsc(productId);
+        List<Variant> variants = includeInactive
+                ? variantRepository.findAllByProductIdAndDeletedAtIsNullOrderBySkuAsc(productId)
+                : variantRepository.findAllByProductIdAndActiveTrueAndDeletedAtIsNullOrderBySkuAsc(productId);
 
         if (variants.isEmpty()) {
             return List.of();
@@ -190,7 +212,7 @@ public class VariantPriceService {
                     variant.getVariantId(),
                     price == null ? null : calculateAmountTtc(price.getAmountHt(), vat.getRate()),
                     CURRENCY,
-                    stock != null && stock.getQuantity() > 0
+                    price != null && stock != null && stock.getQuantity() > 0
             );
         }).toList();
     }
@@ -214,8 +236,7 @@ public class VariantPriceService {
                 .orElseThrow(() -> new VariantPriceVatNotFoundException(vatId));
         BigDecimal rate = vat.getRate();
 
-        if (rate == null || rate.signum() < 0 || rate.compareTo(MAX_VAT_RATE) > 0
-                || rate.scale() > 2) {
+        if (!VatService.isValidRate(rate)) {
             throw new VariantPriceVatNotFoundException(vatId);
         }
 

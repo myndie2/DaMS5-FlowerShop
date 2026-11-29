@@ -7,6 +7,7 @@ public record VatResponse(
         UUID vatId,
         String label,
         BigDecimal rate,
-        String country
+        String country,
+        long version
 ) {
 }

@@ -1,12 +1,16 @@
 package fr.flowershop.productservice.services;
 
+import fr.flowershop.productservice.exceptions.DuplicateVariantSkuException;
 import fr.flowershop.productservice.dto.VariantAttributeResponse;
 import fr.flowershop.productservice.dto.VariantAttributeValueRequest;
 import fr.flowershop.productservice.dto.VariantAttributesUpdateRequest;
 import fr.flowershop.productservice.dto.VariantCreatedResponse;
+import fr.flowershop.productservice.dto.VariantCreateRequest;
 import fr.flowershop.productservice.dto.VariantDetailResponse;
 import fr.flowershop.productservice.dto.VariantRequest;
 import fr.flowershop.productservice.dto.VariantResponse;
+import fr.flowershop.productservice.dto.VariantUpdateRequest;
+import fr.flowershop.productservice.exceptions.VariantConflictException;
 import fr.flowershop.productservice.models.Attribute;
 import fr.flowershop.productservice.models.AttributeTranslation;
 import fr.flowershop.productservice.models.Language;
@@ -22,6 +26,7 @@ import fr.flowershop.productservice.repositories.VariantAttributeRepository;
 import fr.flowershop.productservice.repositories.VariantRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -63,26 +68,39 @@ public class VariantService {
         this.languageRepository = languageRepository;
     }
 
-    // Crée une variante active par défaut pour un produit existant non supprimé.
+    // Crée une variante inactive pour un produit existant non supprimé.
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public Optional<VariantCreatedResponse> create(UUID productId, VariantRequest request) {
-        Optional<Product> productOpt = productRepository.findByProductIdAndDeletedAtIsNull(productId);
+        return create(productId, new VariantCreateRequest(request.sku(), List.of()));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public Optional<VariantCreatedResponse> create(UUID productId, VariantCreateRequest request) {
+        Optional<Product> productOpt = productRepository.lockNonDeletedProduct(productId);
 
         if (productOpt.isEmpty()) {
             return Optional.empty();
         }
 
         if (variantRepository.existsBySku(request.sku())) {
-            throw new IllegalArgumentException("Variant SKU already exists");
+            throw new DuplicateVariantSkuException();
         }
 
         Variant variant = new Variant(productId, request.sku());
+        variant.setActive(false);
         try {
             variantRepository.save(variant);
             variantRepository.flush();
         } catch (DataIntegrityViolationException exception) {
-            throw new IllegalArgumentException("Variant SKU already exists");
+            throw new DuplicateVariantSkuException();
+        }
+
+        validateAndLockAttributes(request.attributes());
+        for (VariantAttributeValueRequest attribute : request.attributes()) {
+            variantAttributeRepository.save(new VariantAttribute(
+                    variant.getVariantId(), attribute.attributeId(), attribute.value().trim()));
         }
 
         return Optional.of(new VariantCreatedResponse(variant.getVariantId()));
@@ -114,7 +132,8 @@ public class VariantService {
                 variant.getVariantId(),
                 variant.getProductId(),
                 variant.getSku(),
-                variant.isActive()
+                variant.isActive(),
+                includeInactive ? variant.getVersion() : null
         ));
     }
 
@@ -137,17 +156,23 @@ public class VariantService {
         }
 
         List<VariantResponse> responses = variants.stream()
-                .map(v -> new VariantResponse(v.getVariantId(), v.getProductId(), v.getSku(), v.isActive()))
+                .map(v -> new VariantResponse(v.getVariantId(), v.getProductId(), v.getSku(), v.isActive(),
+                        includeInactive ? v.getVersion() : null))
                 .toList();
 
         return Optional.of(responses);
     }
 
-    // Modifie le SKU d'une variante.
+    // Modifie atomiquement le SKU et les attributs fournis.
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public boolean update(UUID variantId, VariantRequest request) {
-        Optional<Variant> result = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
+    public boolean update(UUID variantId, VariantUpdateRequest request) {
+        return updateVariant(variantId, request.sku(), request.attributes(), request.expectedVersion());
+    }
+
+    private boolean updateVariant(UUID variantId, String sku, List<VariantAttributeValueRequest> attributes,
+                                  long expectedVersion) {
+        Optional<Variant> result = lockVariantForMutation(variantId);
 
         if (result.isEmpty()) {
             return false;
@@ -155,45 +180,42 @@ public class VariantService {
 
         Variant variant = result.get();
 
-        if (!hasNonDeletedParent(variant)) {
-            return false;
+        verifyVersion(variant, expectedVersion);
+        if (sku != null && !variant.getSku().equals(sku)) {
+            if (variantRepository.existsBySku(sku)) {
+                throw new DuplicateVariantSkuException();
+            }
+            variant.setSku(sku);
         }
-
-        if (!variant.getSku().equals(request.sku()) && variantRepository.existsBySku(request.sku())) {
-            throw new IllegalArgumentException("Variant SKU already exists");
+        if (attributes != null) {
+            replaceAttributes(variantId, attributes);
         }
-
-        variant.setSku(request.sku());
-        try {
-            variantRepository.flush();
-        } catch (DataIntegrityViolationException exception) {
-            throw new IllegalArgumentException("Variant SKU already exists");
-        }
-
+        variant.advanceVersion();
+        variantRepository.flush();
         return true;
     }
 
     // Active ou désactive une variante.
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public boolean setActive(UUID variantId, boolean active) {
-        Optional<Variant> result = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
+    public boolean setActive(UUID variantId, boolean active, long expectedVersion) {
+        Optional<Variant> result = lockVariantForMutation(variantId);
 
         if (result.isEmpty()) {
             return false;
         }
 
         Variant variant = result.get();
-
-        if (!hasNonDeletedParent(variant)) {
-            return false;
-        }
+        verifyVersion(variant, expectedVersion);
 
         if (active) {
             validateAttributesForActivation(variantId);
         }
 
-        variant.setActive(active);
+        if (variant.isActive() != active) {
+            variant.setActive(active);
+            variant.advanceVersion();
+        }
 
         return true;
     }
@@ -201,21 +223,19 @@ public class VariantService {
     // Supprime logiquement une variante.
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public boolean delete(UUID variantId) {
-        Optional<Variant> result = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
+    public boolean delete(UUID variantId, long expectedVersion) {
+        Optional<Variant> result = lockVariantForMutation(variantId);
 
         if (result.isEmpty()) {
             return false;
         }
 
         Variant variant = result.get();
-
-        if (!hasNonDeletedParent(variant)) {
-            return false;
-        }
+        verifyVersion(variant, expectedVersion);
 
         variant.setActive(false);
         variant.setDeletedAt(Instant.now());
+        variant.advanceVersion();
 
         return true;
     }
@@ -224,41 +244,18 @@ public class VariantService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean updateAttributes(UUID variantId, VariantAttributesUpdateRequest request) {
-        Optional<Variant> variantOpt = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
+        return updateVariant(variantId, null, request.attributes(), request.expectedVersion());
+    }
 
-        if (variantOpt.isEmpty()) {
-            return false;
-        }
-
-        if (!hasNonDeletedParent(variantOpt.get())) {
-            return false;
-        }
-
-        Set<UUID> seenAttributeIds = new HashSet<>();
-
-        for (VariantAttributeValueRequest attrReq : request.attributes()) {
-            if (!seenAttributeIds.add(attrReq.attributeId())) {
-                throw new IllegalArgumentException("An attribute cannot appear more than once");
-            }
-
-            Attribute attribute = attributeRepository.findByAttributeIdAndDeletedAtIsNull(attrReq.attributeId())
-                    .orElseThrow(() -> new IllegalArgumentException("Unknown or deleted attribute"));
-
-            if (!attribute.isActive()) {
-                throw new IllegalArgumentException("Attribute is inactive");
-            }
-        }
-
+    private void replaceAttributes(UUID variantId, List<VariantAttributeValueRequest> requested) {
+        Set<UUID> targetAttributeIds = validateAndLockAttributes(requested);
         // Chargement des associations actuelles pour calculer le différentiel.
         Map<UUID, VariantAttribute> existingMap = variantAttributeRepository.findAllByIdVariantId(variantId).stream()
                 .collect(Collectors.toMap(va -> va.getId().getAttributeId(), Function.identity()));
 
-        Set<UUID> targetAttributeIds = new HashSet<>();
-
-        for (VariantAttributeValueRequest attrReq : request.attributes()) {
+        for (VariantAttributeValueRequest attrReq : requested) {
             UUID attrId = attrReq.attributeId();
             String trimmedValue = attrReq.value().trim();
-            targetAttributeIds.add(attrId);
 
             VariantAttribute existing = existingMap.get(attrId);
             if (existing != null) {
@@ -281,20 +278,14 @@ public class VariantService {
             }
         }
 
-        return true;
     }
 
     // Retire une caractéristique spécifique d'une variante.
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public boolean removeAttribute(UUID variantId, UUID attributeId) {
-        Optional<Variant> variantOpt = variantRepository.findByVariantIdAndDeletedAtIsNull(variantId);
-
-        if (variantOpt.isEmpty()) {
-            return false;
-        }
-
-        if (!hasNonDeletedParent(variantOpt.get())) {
+        Optional<Variant> variant = lockVariantForMutation(variantId);
+        if (variant.isEmpty()) {
             return false;
         }
 
@@ -305,6 +296,7 @@ public class VariantService {
         }
 
         variantAttributeRepository.deleteById(id);
+        variant.get().advanceVersion();
 
         return true;
     }
@@ -379,7 +371,7 @@ public class VariantService {
 
     // Consulte toutes les variantes d'un produit avec leurs caractéristiques sans requête N+1.
     @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Optional<List<VariantDetailResponse>> findAllWithAttributesByProductId(
             UUID productId,
             String languageCode,
@@ -460,16 +452,28 @@ public class VariantService {
                     v.getProductId(),
                     v.getSku(),
                     v.isActive(),
-                    attrs
+                    attrs,
+                    includeInactive ? v.getVersion() : null
             ));
         }
 
         return Optional.of(detailResponses);
     }
 
-    // Vérifie que le produit parent existe toujours et n'est pas supprimé logiquement.
-    private boolean hasNonDeletedParent(Variant variant) {
-        return productRepository.findByProductIdAndDeletedAtIsNull(variant.getProductId()).isPresent();
+    // Verrouille le produit avant la variante. La projection ne charge pas d'entité avant l'attente.
+    private Optional<Variant> lockVariantForMutation(UUID variantId) {
+        Optional<UUID> productId = variantRepository.findProductIdOfNonDeletedVariant(variantId);
+        if (productId.isEmpty() || productRepository.lockNonDeletedProduct(productId.get()).isEmpty()) {
+            return Optional.empty();
+        }
+        return variantRepository.lockNonDeletedVariant(variantId)
+                .filter(variant -> variant.getProductId().equals(productId.get()));
+    }
+
+    private void verifyVersion(Variant variant, long expectedVersion) {
+        if (variant.getVersion() != expectedVersion) {
+            throw new VariantConflictException(variant.getVariantId(), expectedVersion);
+        }
     }
 
     // Une variante réactivée ne doit référencer que des caractéristiques actives et non supprimées.
@@ -479,12 +483,7 @@ public class VariantService {
                 .distinct()
                 .toList();
 
-        if (attributeIds.isEmpty()) {
-            return;
-        }
-
-        List<Attribute> attributes =
-                attributeRepository.findAllByAttributeIdInAndDeletedAtIsNull(attributeIds);
+        List<Attribute> attributes = lockAttributes(attributeIds);
 
         if (attributes.size() != attributeIds.size()) {
             throw new IllegalArgumentException(
@@ -497,5 +496,30 @@ public class VariantService {
                     "Cannot activate variant with inactive attributes"
             );
         }
+    }
+
+    // Produit, variante, puis attributs : conserver les verrous jusqu'à l'écriture des associations.
+    private Set<UUID> validateAndLockAttributes(List<VariantAttributeValueRequest> requested) {
+        List<UUID> attributeIds = requested.stream().map(VariantAttributeValueRequest::attributeId).distinct().toList();
+        Map<UUID, Attribute> lockedAttributes = lockAttributes(attributeIds).stream()
+                .collect(Collectors.toMap(Attribute::getAttributeId, Function.identity()));
+        Set<UUID> targetAttributeIds = new HashSet<>();
+        for (VariantAttributeValueRequest entry : requested) {
+            if (!targetAttributeIds.add(entry.attributeId())) {
+                throw new IllegalArgumentException("An attribute cannot appear more than once");
+            }
+            Attribute attribute = lockedAttributes.get(entry.attributeId());
+            if (attribute == null) {
+                throw new IllegalArgumentException("Unknown or deleted attribute");
+            }
+            if (!attribute.isActive()) {
+                throw new IllegalArgumentException("Attribute is inactive");
+            }
+        }
+        return targetAttributeIds;
+    }
+
+    private List<Attribute> lockAttributes(List<UUID> attributeIds) {
+        return attributeIds.isEmpty() ? List.of() : attributeRepository.lockNonDeletedAttributes(attributeIds);
     }
 }

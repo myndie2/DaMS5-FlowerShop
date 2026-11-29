@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -24,6 +25,14 @@ public class Vat {
 
     @Column(nullable = false, length = 2)
     private String country;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
+
+    public long getVersion() {
+        return version;
+    }
 
     // Constructeur utilisé par JPA pour charger les données.
     protected Vat() {

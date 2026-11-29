@@ -3,6 +3,7 @@ package fr.flowershop.productservice.integration.services;
 import org.junit.jupiter.api.Tag;
 import fr.flowershop.productservice.services.ProductImageService;
 import fr.flowershop.productservice.services.CloudinaryImageStorageService;
+import fr.flowershop.productservice.services.VariantMediaCleanup;
 import fr.flowershop.productservice.exceptions.ImageStorageException;
 import fr.flowershop.productservice.models.ProductImage;
 import fr.flowershop.productservice.repositories.ProductImageRepository;
@@ -26,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -36,6 +38,9 @@ class ProductImageDeletionIntegrationTest extends PostgresTestSupport {
 
     @Autowired
     private ProductImageService imageService;
+
+    @Autowired
+    private VariantMediaCleanup cleanup;
 
     @Autowired
     private ProductImageRepository imageRepository;
@@ -76,6 +81,8 @@ class ProductImageDeletionIntegrationTest extends PostgresTestSupport {
 
     @AfterEach
     void cleanUp() {
+        jdbcTemplate.update("DELETE FROM variant_media_cleanup WHERE storage_key LIKE ?",
+                "%/" + variantId + "/%");
         jdbcTemplate.update(
                 "DELETE FROM product_images WHERE variant_id = ?", variantId
         );
@@ -115,16 +122,39 @@ class ProductImageDeletionIntegrationTest extends PostgresTestSupport {
     }
 
     @Test
-    void keepsDatabaseDeletionWhenCloudinaryFails() {
+    void persistsFailureThenRetriesDeletionWithoutReplayingTheSqlMutation() {
         ProductImage image = createImage(0);
 
-        doThrow(new ImageStorageException("Storage unavailable"))
+        doThrow(new ImageStorageException("Storage unavailable")).doNothing()
                 .when(storageService).delete(image.getStorageKey());
 
         assertTrue(imageService.delete(variantId, image.getImageId()));
 
         assertFalse(imageRepository.existsById(image.getImageId()));
         verify(storageService).delete(image.getStorageKey());
+        assertEquals("PENDING", cleanupState(image.getStorageKey()));
+        jdbcTemplate.update("UPDATE variant_media_cleanup SET next_attempt_at = CURRENT_TIMESTAMP WHERE storage_key = ?",
+                image.getStorageKey());
+        cleanup.retryDue();
+        cleanup.retryDue();
+        verify(storageService, times(2)).delete(image.getStorageKey());
+        assertEquals("DONE", cleanupState(image.getStorageKey()));
+        assertFalse(imageRepository.existsById(image.getImageId()));
+    }
+
+    @Test
+    void retainsAStillReferencedImageEvenWhenCleanupIsDue() {
+        ProductImage image = createImage(0);
+        jdbcTemplate.update("INSERT INTO variant_media_cleanup (storage_key, next_attempt_at) VALUES (?, CURRENT_TIMESTAMP)",
+                image.getStorageKey());
+        cleanup.retryDue();
+        assertEquals("RETAINED", cleanupState(image.getStorageKey()));
+        assertTrue(imageRepository.existsById(image.getImageId()));
+        verifyNoInteractions(storageService);
+    }
+
+    private String cleanupState(String key) {
+        return jdbcTemplate.queryForObject("SELECT state FROM variant_media_cleanup WHERE storage_key = ?", String.class, key);
     }
 
     @Test

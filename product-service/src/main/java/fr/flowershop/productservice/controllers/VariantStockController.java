@@ -119,12 +119,13 @@ public class VariantStockController {
     })
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> handleConflict(RuntimeException exception) {
-        return Map.of("error", exception.getMessage());
+        return Map.of("code", exception instanceof VariantStockAlreadyInitializedException
+                ? "ALREADY_INITIALIZED" : "VERSION_CONFLICT", "error", exception.getMessage());
     }
 
     @ExceptionHandler(InvalidStockQuantityException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, String> handleInvalidQuantity(InvalidStockQuantityException exception) {
-        return Map.of("error", exception.getMessage());
+        return Map.of("code", exception.getCode(), "error", exception.getMessage());
     }
 }

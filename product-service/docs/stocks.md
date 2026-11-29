@@ -154,3 +154,12 @@ leurs quantités exactes. Cette consultation ne réserve aucune quantité.
 
 ProductService valide les JWT Keycloak destinés à l’audience `product-service`.
 Un appel sans authentification retourne 401 ; sans le rôle requis, 403.
+## Marge de restitution
+
+Une modification administrative doit laisser la quantité disponible additionnée
+aux quantités de réservations encore `RESERVED` sous ou à la borne
+`2 147 483 647`. La vérification utilise un entier SQL élargi sous le verrou
+de stock et refuse avec `400` une quantité qui empêcherait la restitution.
+Une réservation ancienne dont la restitution dépasse cette borne reste en
+attente de correction. Les autres restitutions valides du même lot d’expiration
+continuent.

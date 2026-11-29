@@ -1,79 +1,84 @@
 import { AuthControls } from "../features/authentication/AuthControls";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { availableLanguages, changeLanguage, useTranslation } from "@flowershop/i18n";
-import { createPromotionAdminClient } from "@flowershop/api-client";
+import { createCatalogueClient, createProductAdminClient, createPromotionAdminClient } from "@flowershop/api-client";
+import { CatalogueDraftProvider } from "../features/catalogue/CatalogueDraftProtection";
 import { PromotionsPage } from "../features/promotions/PromotionsPage";
 import { RequireAuth } from "../features/authentication/RequireAuth";
 import { getApiClient } from "../lib/api";
 import { HomePage } from "../features/dashboard/HomePage";
+
+const ProductsPage = lazy(() => import("../features/products/ProductsPage").then(({ ProductsPage }) => ({ default: ProductsPage })));
+const ReferencePage = lazy(() => import("../features/references/ReferencePage").then(({ ReferencePage }) => ({ default: ReferencePage })));
 
 function AdminLayout() {
   const { t, i18n } = useTranslation();
   return (
     <div className="shell">
       <aside>
-        <Link className="brand" to="/">
-          EDEN
-        </Link>
+        <Link className="brand" to="/">EDEN</Link>
         <nav aria-label={t("backoffice.navigation")}>
-          <NavLink to="/" end>
-            {t("backoffice.dashboard")}
-          </NavLink>
+          <NavLink to="/" end>{t("backoffice.dashboard")}</NavLink>
           <NavLink to="/promotions">{t("promotions.title")}</NavLink>
+          <NavLink to="/products">{t("products.title")}</NavLink>
+          <NavLink to="/references/categories">{t("products.categories")}</NavLink>
+          <NavLink to="/references/attributes">{t("catalogue.attributes")}</NavLink>
+          <NavLink to="/references/vats">{t("references.vats")}</NavLink>
           <NavLink to="/about">{t("backoffice.about")}</NavLink>
         </nav>
         <label>
-          {t("common.language")}{" "}
+          {t("common.language")} {" "}
           <select value={i18n.language} onChange={(event) => void changeLanguage(i18n, event.target.value)}>
-            {availableLanguages.map(({ code, nativeName }) => (
-              <option key={code} value={code} lang={code}>{nativeName}</option>
-            ))}
+            {availableLanguages.map(({ code, nativeName }) => <option key={code} value={code} lang={code}>{nativeName}</option>)}
           </select>
         </label>
         <AuthControls />
       </aside>
-      <main id="main-content">
-        <Outlet />
-      </main>
+      <main id="main-content"><Outlet /></main>
     </div>
   );
 }
+
 function PromotionsRoute() {
   const client = useMemo(() => createPromotionAdminClient(getApiClient()), []);
   return <PromotionsPage client={client} />;
 }
 
+function ProductsRoute() {
+  const { t } = useTranslation();
+  const clients = useMemo(() => {
+    const transport = getApiClient();
+    return { client: createProductAdminClient(transport), catalogue: createCatalogueClient(transport) };
+  }, []);
+  return <Suspense fallback={<p role="status">{t("products.loading")}</p>}><ProductsPage {...clients} /></Suspense>;
+}
+
+function ReferenceRoute({ kind }: { kind: "categories" | "attributes" | "vats" }) {
+  const { t } = useTranslation();
+  const client = useMemo(() => createProductAdminClient(getApiClient()), []);
+  return <Suspense fallback={<p role="status">{t("products.loading")}</p>}><ReferencePage key={kind} client={client} kind={kind} /></Suspense>;
+}
+
 export function App() {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  useEffect(() => {
-    document.documentElement.lang = language;
-  }, [language]);
-  return (
-    <>
-      <a className="skip-link" href="#main-content">
-        {t("backoffice.skip")}
-      </a>
-      <Routes>
-        <Route element={<AdminLayout />}>
-          <Route index element={<HomePage />} />
-          <Route element={<RequireAuth roles={["ADMIN"]} />}>
-            <Route path="promotions" element={<PromotionsRoute />} />
-          </Route>
-          <Route path="about" element={<h1>{t("backoffice.about")}</h1>} />
-          <Route
-            path="*"
-            element={
-              <>
-                <h1>{t("notFound.title")}</h1>
-                <p>{t("notFound.description")}</p>
-                <Link to="/">{t("notFound.back")}</Link>
-              </>
-            }
-          />
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
+  return <CatalogueDraftProvider>
+    <a className="skip-link" href="#main-content">{t("backoffice.skip")}</a>
+    <Routes>
+      <Route element={<AdminLayout />}>
+        <Route index element={<HomePage />} />
+        <Route element={<RequireAuth roles={["ADMIN"]} />}>
+          <Route path="promotions" element={<PromotionsRoute />} />
+          <Route path="products" element={<ProductsRoute />} />
+          <Route path="references/categories" element={<ReferenceRoute kind="categories" />} />
+          <Route path="references/attributes" element={<ReferenceRoute kind="attributes" />} />
+          <Route path="references/vats" element={<ReferenceRoute kind="vats" />} />
         </Route>
-      </Routes>
-    </>
-  );
+        <Route path="about" element={<h1>{t("backoffice.about")}</h1>} />
+        <Route path="*" element={<><h1>{t("notFound.title")}</h1><p>{t("notFound.description")}</p><Link to="/">{t("notFound.back")}</Link></>} />
+      </Route>
+    </Routes>
+  </CatalogueDraftProvider>;
 }

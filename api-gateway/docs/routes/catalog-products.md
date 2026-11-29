@@ -65,6 +65,29 @@ ProductService configurée.
 
 Aucun `PUT /products/{productId}` général n’est déclaré.
 
+## Recherche administrative des produits
+
+`GET /api/v1/catalog/admin/products` est transmis à `GET /admin/products`
+par `StripPrefix=3`, vers la même destination ProductService. Cette lecture
+requiert le rôle ADMIN et un JWT valide d’audience ProductService dans la
+Gateway et dans ProductService. Elle ne modifie pas `GET /products`, qui reste
+limité aux produits actifs et non supprimés, même pour un administrateur.
+
+Paramètres : `search` (nom traduit, 100 caractères maximum), `sku` (égalité,
+2 à 50 caractères alphanumériques, tirets ou underscores, insensible à la casse),
+`categoryId` (UUID), `active` (booléen facultatif), `sort` (`NAME_ASC` ou
+`NAME_DESC`), `page` (index à partir de 0) et `size` (1 à 100, défaut 20).
+Sans `active`, les produits actifs et inactifs sont retournés. Les suppressions
+logiques sont toujours exclues. La recherche par SKU inclut les variantes
+inactives non supprimées pour retrouver un produit en préparation.
+`Accept-Language` sélectionne la traduction recherchée et retournée, comme
+pour les autres lectures de produits. Le tri possède un départage stable par UUID.
+
+Réponse `200` : `ProductPageResponse`, identique à la recherche publique.
+Une recherche sans résultat retourne une page vide ; les erreurs restent des
+erreurs : `400` pour les critères invalides, `401` sans authentification valide,
+`403` sans rôle ADMIN. Aucune migration ni modification des écritures existantes.
+
 ## Exemple complet
 
 ```text

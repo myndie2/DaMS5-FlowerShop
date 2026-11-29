@@ -42,6 +42,7 @@ public class ProductImageService {
     private final ImageValidationService validationService;
     private final CloudinaryImageStorageService storageService;
     private final TransactionTemplate transactionTemplate;
+    private final VariantMediaCleanup mediaCleanup;
     private final String storagePrefix;
 
     public ProductImageService(
@@ -51,6 +52,7 @@ public class ProductImageService {
             ImageValidationService validationService,
             CloudinaryImageStorageService storageService,
             PlatformTransactionManager transactionManager,
+            VariantMediaCleanup mediaCleanup,
             @Value("${flowershop.images.storage-prefix}") String storagePrefix
     ) {
         if (storagePrefix == null || !storagePrefix.matches("[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*")) {
@@ -63,6 +65,7 @@ public class ProductImageService {
         this.validationService = validationService;
         this.storageService = storageService;
         this.storagePrefix = storagePrefix;
+        this.mediaCleanup = mediaCleanup;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.transactionTemplate.setPropagationBehavior(
                 TransactionDefinition.PROPAGATION_REQUIRES_NEW
@@ -108,7 +111,7 @@ public class ProductImageService {
         validateImageIds(imageIds);
 
         Optional<Variant> variant =
-                variantRepository.findByIdForImageUpdate(variantId);
+                variantRepository.lockNonDeletedVariant(variantId);
 
         if (variant.isEmpty()
                 || productRepository.findByProductIdAndDeletedAtIsNull(
@@ -167,13 +170,14 @@ public class ProductImageService {
         UUID imageId = UUID.randomUUID();
         String storageKey = storagePrefix + "/" + variantId + "/" + imageId;
 
+        mediaCleanup.trackUpload(storageKey);
         ImageStorageResponse stored;
 
         try {
             stored = storageService.upload(validated.content(), storageKey);
         } catch (RuntimeException exception) {
             // Une erreur réseau peut survenir après réception du fichier.
-            cleanupIfUnreferenced(storageKey);
+            attemptCleanup(storageKey, true);
             throw exception;
         }
 
@@ -181,7 +185,7 @@ public class ProductImageService {
             Optional<ProductImageResponse> result =
                     transactionTemplate.execute(status -> {
                         Optional<Variant> variant =
-                                variantRepository.findByIdForImageUpdate(variantId);
+                                variantRepository.lockNonDeletedVariant(variantId);
 
                         // Vérifie de nouveau après l'appel au stockage.
                         if (variant.isEmpty()
@@ -209,6 +213,7 @@ public class ProductImageService {
                                 Instant.now()
                         );
 
+                        mediaCleanup.attachUpload(storageKey);
                         imageRepository.saveAndFlush(image);
                         return Optional.of(toResponse(image));
                     });
@@ -218,12 +223,12 @@ public class ProductImageService {
             }
 
             if (result.isEmpty()) {
-                cleanupIfUnreferenced(storageKey);
+                attemptCleanup(storageKey, false);
             }
 
             return result;
         } catch (RuntimeException exception) {
-            cleanupIfUnreferenced(storageKey);
+            attemptCleanup(storageKey, false);
             throw exception;
         }
     }
@@ -238,11 +243,10 @@ public class ProductImageService {
                 .isPresent();
     }
 
-    private void cleanupIfUnreferenced(String storageKey) {
+    private void attemptCleanup(String storageKey, boolean verifyAgain) {
         try {
-            if (!imageRepository.existsByStorageKey(storageKey)) {
-                storageService.delete(storageKey);
-            }
+            mediaCleanup.requestRecheck(storageKey);
+            mediaCleanup.cleanNow(storageKey, verifyAgain);
         } catch (RuntimeException exception) {
             // Si la base est inaccessible, ne pas risquer de supprimer un fichier dont la référence aurait été enregistrée.
             LOGGER.warn(
@@ -258,7 +262,7 @@ public class ProductImageService {
     public boolean delete(UUID variantId, UUID imageId) {
         Optional<String> storageKey = transactionTemplate.execute(status -> {
             Optional<Variant> variant =
-                    variantRepository.findByIdForImageUpdate(variantId);
+                    variantRepository.lockNonDeletedVariant(variantId);
 
             if (variant.isEmpty()
                     || productRepository.findByProductIdAndDeletedAtIsNull(
@@ -286,6 +290,11 @@ public class ProductImageService {
             }
 
             imageRepository.flush();
+            if (key.endsWith("/" + variantId + "/" + imageId)) {
+                mediaCleanup.trackDeletion(key);
+            } else {
+                LOGGER.warn("Image cleanup requires ownership verification: imageId={}", imageId);
+            }
             return Optional.of(key);
         });
 
@@ -297,7 +306,7 @@ public class ProductImageService {
             return false;
         }
 
-        cleanupIfUnreferenced(storageKey.get());
+        attemptCleanup(storageKey.get(), false);
         return true;
     }
 

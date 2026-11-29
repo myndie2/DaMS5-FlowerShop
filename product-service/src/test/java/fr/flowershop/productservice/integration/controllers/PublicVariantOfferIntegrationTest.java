@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,7 +71,8 @@ class PublicVariantOfferIntegrationTest extends PostgresTestSupport {
     void distinguishesMissingPriceFromZeroAndMissingStockFromAvailable() throws Exception {
         UUID product = product();
         UUID free = variant(product, "FREE-A", true);
-        variant(product, "MISSING-B", true);
+        UUID unpriced = variant(product, "MISSING-B", true);
+        jdbc.update("INSERT INTO variant_stocks (variant_id, quantity) VALUES (?, 5)", unpriced);
         jdbc.update("INSERT INTO variant_prices (variant_id, amount_ht, updated_at) VALUES (?, 0, CURRENT_TIMESTAMP)",
                 free);
         jdbc.update("INSERT INTO variant_stocks (variant_id, quantity) VALUES (?, 0)", free);
@@ -80,6 +82,27 @@ class PublicVariantOfferIntegrationTest extends PostgresTestSupport {
                 .andExpect(jsonPath("$[0].available").value(false))
                 .andExpect(jsonPath("$[1].amountTtc").isEmpty())
                 .andExpect(jsonPath("$[1].available").value(false));
+    }
+
+    @Test
+    void onlyAdminCanReadAnInactiveVariantPrice() throws Exception {
+        UUID product = product();
+        UUID variant = variant(product, "PREPARATION", false);
+        jdbc.update("INSERT INTO variant_prices (variant_id, amount_ht, updated_at) VALUES (?, 5, CURRENT_TIMESTAMP)",
+                variant);
+        mvc.perform(get("/variants/{id}/price", variant).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/variants/{id}/price", variant).param("includeInactive", "true")
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.amountTtc").value(6));
+        mvc.perform(get("/products/{id}/variants/prices", product).param("includeInactive", "true")
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].variantId").value(variant.toString()));
+        mvc.perform(get("/variants/{id}/price", variant).param("includeInactive", "true")
+                        .with(user("user").roles("USER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/products/{id}/variants/offers", product))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
     }
 
     @Test

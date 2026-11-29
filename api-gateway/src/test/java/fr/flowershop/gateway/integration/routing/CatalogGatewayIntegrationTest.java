@@ -353,6 +353,7 @@ class CatalogGatewayIntegrationTest {
                 + "\"rate\":20.00,\"country\":\"FR\"}";
 
         return Stream.of(
+                operation("GET", "/admin/products?active=false&search=Rose&page=1&size=20&sort=NAME_DESC", null, 200),
                 operation("PUT", "/variants/" + ID + "/images/order",
                         "{\"imageIds\":[\"" + LANGUAGE_ID + "\",\"" + ID + "\"]}",
                         204),

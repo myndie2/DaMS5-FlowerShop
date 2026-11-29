@@ -119,7 +119,7 @@ class ProductMethodSecurityIntegrationTest extends PostgresTestSupport {
                 () -> attributeService.setActive(unknownId, true));
 
         assertThrows(AccessDeniedException.class,
-                () -> variantService.setActive(unknownId, true));
+                () -> variantService.setActive(unknownId, true, 0L));
 
         assertThrows(AccessDeniedException.class,
                 () -> vatService.create(validVat()));

@@ -1,6 +1,6 @@
 import type { Product, ProductPage, ProductSearchParams } from "./types/product.types";
 import type { Category } from "./types/category.types";
-import type { Variant, VariantAttribute, VariantWithAttributes, VariantOffer } from "./types/variant.types";
+import type { CatalogueAttribute, Variant, VariantAttribute, VariantWithAttributes, VariantOffer } from "./types/variant.types";
 import type { VariantImage } from "./types/image.types";
 import type { CatalogueLanguage } from "./types/language.types";
 
@@ -62,6 +62,12 @@ export function createCatalogueClient(transport: CatalogueTransport) {
     },
     getCategory(id: string, options?: CatalogueReadOptions) {
       return read<Category>(`catalog/categories/${encodeURIComponent(id)}`, options);
+    },
+    listAttributes(options?: CatalogueReadOptions) {
+      return read<CatalogueAttribute[]>("catalog/attributes", options);
+    },
+    getAttribute(id: string, options?: CatalogueReadOptions) {
+      return read<CatalogueAttribute>(`catalog/attributes/${encodeURIComponent(id)}`, options);
     },
     listProductVariants(productId: string, options?: CatalogueReadOptions) {
       return read<Variant[]>(`catalog/products/${encodeURIComponent(productId)}/variants`, options);
