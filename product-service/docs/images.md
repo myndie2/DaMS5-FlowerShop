@@ -236,3 +236,18 @@ La gateway retire le préfixe avant transmission à ProductService.
 La lecture du catalogue actif est publique ; les modifications et la lecture
 avec `includeInactive=true` nécessitent le rôle ADMIN.
 ProductService vérifie également les autorisations.
+
+## Reprise des suppressions distantes
+
+La migration V17 crée `variant_media_cleanup`. Avant un upload, une intention
+durable est enregistrée. Une association SQL réussie la retire dans la
+transaction qui crée l’image. Une suppression SQL inscrit la reprise dans
+sa transaction, puis appelle Cloudinary après commit. La reprise vérifie
+l’absence de référence SQL avant toute suppression distante et travaille
+uniquement sur les clés générées ou rattachées à un identifiant du Catalogue.
+
+Un worker réclame les entrées dues avec un bail. Cloudinary est appelé hors
+transaction SQL. Un état `RETAINED` protège une image encore référencée.
+Une erreur est retentée et devient `BLOCKED` après huit échecs. Pour une
+entrée bloquée, contrôler les journaux et l’appartenance de la ressource avant
+toute intervention, puis vérifier l’absence de référence dans `product_images`.

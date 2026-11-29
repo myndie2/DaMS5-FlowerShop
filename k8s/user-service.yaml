@@ -20,7 +20,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
-      - name: gitlab-com-registry
+        - name: gitlab-com-registry
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -28,92 +28,103 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
       containers:
-      - name: user-service
-        image: registry.gitlab.com/laysa66/flowershop-images/user-service:ci-managed
-        securityContext:
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
-        ports:
-        - name: http
-          containerPort: 8081
-        env:
-        - name: SPRING_DATASOURCE_URL
-          value: jdbc:postgresql://flowershop-user-db:5432/flowershop
-        - name: POSTGRES_USER
-          value: flowershop
-        - name: POSTGRES_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: flowershop-user-db
-              key: password
-        - name: SPRING_JPA_HIBERNATE_DDL_AUTO
-          value: update
-        - name: KEYCLOAK_ISSUER_URI
-          value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
-        - name: KEYCLOAK_JWK_SET_URI
-          value: http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs
-        - name: USER_SERVICE_AUDIENCE
-          value: user-service
-        - name: JAVA_TOOL_OPTIONS
-          value: -XX:MaxRAMPercentage=60
-        - name: SPRING_PROFILES_ACTIVE
-          value: prod
-        - name: CONFIG_SERVER_URL
-          value: http://flowershop-config-server:8888
-        - name: CONFIG_SERVER_USERNAME
-          valueFrom:
-            secretKeyRef:
-              name: flowershop-config-access
-              key: username
-        - name: CONFIG_SERVER_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: flowershop-config-access
-              key: password
-        - name: KAFKA_BOOTSTRAP_SERVERS
-          value: flowershop-kafka:9092
-        - name: MONITORING_ENABLED
-          value: "true"
-        - name: MONITORING_USERNAME
-          valueFrom:
-            secretKeyRef:
-              name: flowershop-monitoring
-              key: username
-        - name: MONITORING_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: flowershop-monitoring
-              key: password
-        resources:
-          requests:
-            cpu: "50m"
-            memory: 256Mi
-          limits:
-            cpu: "350m"
-            memory: 768Mi
-        startupProbe:
-          httpGet:
-            path: /actuator/health/liveness
-            port: http
-          periodSeconds: 10
-          timeoutSeconds: 3
-          failureThreshold: 60
-        readinessProbe:
-          httpGet:
-            path: /actuator/health/readiness
-            port: http
-          periodSeconds: 10
-          timeoutSeconds: 3
-          failureThreshold: 3
-        livenessProbe:
-          httpGet:
-            path: /actuator/health/liveness
-            port: http
-          periodSeconds: 10
-          timeoutSeconds: 3
-          failureThreshold: 3
+        - name: user-service
+          image: registry.gitlab.com/laysa66/flowershop-images/user-service:ci-managed
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: http
+              containerPort: 8081
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://flowershop-user-db:5432/flowershop
+            - name: POSTGRES_USER
+              value: flowershop
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-user-db
+                  key: password
+            - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+              value: update
+            - name: KEYCLOAK_ISSUER_URI
+              value: https://dams5-02.students.polytech.lange.xyz/auth/realms/flowershop
+            - name: KEYCLOAK_JWK_SET_URI
+              value: http://flowershop-keycloak:8080/auth/realms/flowershop/protocol/openid-connect/certs
+            - name: USER_SERVICE_AUDIENCE
+              value: user-service
+            - name: KEYCLOAK_SERVER_URL
+              value: http://flowershop-keycloak:8080/auth
+            - name: KEYCLOAK_REALM
+              value: flowershop
+            - name: KEYCLOAK_ADMIN_CLIENT_ID
+              value: user-service-admin
+            - name: KEYCLOAK_ADMIN_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-user-service-keycloak
+                  key: client-secret
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=60
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: CONFIG_SERVER_URL
+              value: http://flowershop-config-server:8888
+            - name: CONFIG_SERVER_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: username
+            - name: CONFIG_SERVER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-config-access
+                  key: password
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: flowershop-kafka:9092
+            - name: MONITORING_ENABLED
+              value: "true"
+            - name: MONITORING_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: username
+            - name: MONITORING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flowershop-monitoring
+                  key: password
+          resources:
+            requests:
+              cpu: "50m"
+              memory: 256Mi
+            limits:
+              cpu: "350m"
+              memory: 768Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
 ---
 apiVersion: v1
 kind: Service
@@ -126,6 +137,6 @@ spec:
   selector:
     app: flowershop-user-service
   ports:
-  - name: http
-    port: 8081
-    targetPort: http
+    - name: http
+      port: 8081
+      targetPort: http

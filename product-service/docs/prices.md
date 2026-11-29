@@ -31,7 +31,7 @@ invalide, la lecture échoue explicitement.
 | POST | `/variants/{variantId}/price` | Initialise un prix HT (`201`) |
 | GET | `/variants/{variantId}/price` | Consulte un prix HT et TTC (`200`) |
 | PUT | `/variants/{variantId}/price` | Modifie un prix HT (`200`) |
-| GET | `/products/{productId}/variants/prices` | Liste les prix publics initialisés (`200`) |
+| GET | `/products/{productId}/variants/prices` | Liste les prix initialisés (`200`) |
 
 Exemple de création :
 
@@ -74,7 +74,7 @@ initialisation ou une version obsolète retourne `409`.
 
 ## Visibilité et concurrence
 
-Les consultations publiques ne retournent que les prix de variantes actives,
+Sans `includeInactive=true`, ces consultations ne retournent que les prix de variantes actives,
 non supprimées, rattachées à un produit actif et non supprimé. La liste utilise
 une recherche groupée des prix pour éviter une requête N+1.
 
@@ -100,3 +100,12 @@ Un appel sans authentification retourne 401 ; sans le rôle ou le scope requis,
 403. Le scope est destiné aux services consommateurs comme CartService et ne
 donne aucun droit d’écriture.
 Les règles métier de visibilité des variantes et produits restent applicables.
+
+L’option `includeInactive=true` exige ADMIN. Elle permet de préparer et de
+vérifier un prix pour une variante inactive ou rattachée à un produit inactif.
+
+Dans l’offre publique, la visibilité exige une variante et un produit actifs
+non supprimés. Un prix valide rend la variante commercialement prête. Le stock
+positif représente la quantité réservable. Le champ public `available` exige les
+deux. Un prix TTC égal à zéro est un prix valide, ce qui le distingue d’un prix
+absent.

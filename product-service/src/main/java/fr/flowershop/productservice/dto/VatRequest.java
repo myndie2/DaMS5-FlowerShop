@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.math.BigDecimal;
 
@@ -18,8 +19,9 @@ public record VatRequest(
 
         @NotNull
         @DecimalMin("0.00")
-        @DecimalMax("999.99")
+        @DecimalMax("100.00")
         @Digits(integer = 3, fraction = 2)
+        @JsonDeserialize(using = StrictBigDecimalDeserializer.class)
         BigDecimal rate,
 
         @NotBlank

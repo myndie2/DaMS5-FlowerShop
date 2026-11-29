@@ -1,0 +1,45 @@
+.indicators {
+  display: grid;
+  gap: 16px;
+}
+.indicators-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+}
+.indicators-panel fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.indicators-field {
+  display: grid;
+  gap: 4px;
+}
+.indicators-field input { min-width: 0; }
+.indicators input,
+.indicators button {
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.indicators button:not(:disabled) { cursor: pointer; }
+.indicators button[type="submit"] {
+  background: var(--primary);
+  color: var(--surface);
+}
+.indicators :focus-visible { outline: 2px solid var(--accent); }
+.indicators [role="alert"] { color: var(--text); border-left: 3px solid var(--accent); padding-left: 12px; }
+.indicators-table { overflow-x: auto; }
+.indicators-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.indicators-table caption { text-align: left; font-weight: 650; }
+.indicators-table th,
+.indicators-table td { padding: 12px 8px; border-bottom: 1px solid var(--border); }

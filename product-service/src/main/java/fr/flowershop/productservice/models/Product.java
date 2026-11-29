@@ -27,6 +27,9 @@ public class Product {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(nullable = false)
+    private long version;
+
     // Constructeur utilisé par JPA.
     protected Product() {
     }
@@ -62,5 +65,13 @@ public class Product {
 
     public void setDeletedAt(Instant deletedAt) {
         this.deletedAt = deletedAt;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    public void advanceVersion() {
+        version = Math.incrementExact(version);
     }
 }

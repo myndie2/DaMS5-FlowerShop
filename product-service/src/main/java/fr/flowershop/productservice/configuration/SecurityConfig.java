@@ -66,6 +66,8 @@ public class SecurityConfig {
                         // Les autres endpoints techniques ne sont pas publics.
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
 
+                        .requestMatchers(HttpMethod.GET, "/admin/products").hasRole("ADMIN")
+
                         // Données de gestion : prix HT, quantités et versions.
                         .requestMatchers(
                                 HttpMethod.GET,

@@ -35,6 +35,7 @@ export interface ProductPage {
 }
 
 export interface Product {
+  version?: number;
   productId: string;
   vatId: string;
   categoryIds: string[];

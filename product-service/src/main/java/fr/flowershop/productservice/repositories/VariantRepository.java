@@ -21,22 +21,23 @@ public interface VariantRepository extends JpaRepository<Variant, UUID> {
 
     boolean existsBySku(String sku);
 
-    boolean existsBySkuAndVariantIdNot(String sku, UUID variantId);
-
     boolean existsByProductIdAndActiveTrueAndDeletedAtIsNull(UUID productId);
 
     List<Variant> findAllByProductIdInAndDeletedAtIsNull(List<UUID> productIds);
 
     List<Variant> findAllByProductIdInAndActiveTrueAndDeletedAtIsNull(List<UUID> productIds);
 
-    // Verrouille la variante jusqu'à la fin de la transaction pour éviter des modifications concurrentes de ses images.
+    @Query("select v.productId from Variant v where v.variantId = :variantId and v.deletedAt is null")
+    Optional<UUID> findProductIdOfNonDeletedVariant(@Param("variantId") UUID variantId);
+
+    // Verrou partagé par les mutations de variantes et les écritures d'images.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT variant FROM Variant variant
             WHERE variant.variantId = :variantId
               AND variant.deletedAt IS NULL
             """)
-    Optional<Variant> findByIdForImageUpdate(
+    Optional<Variant> lockNonDeletedVariant(
             @Param("variantId") UUID variantId
     );
 }

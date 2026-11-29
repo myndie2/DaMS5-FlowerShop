@@ -108,14 +108,16 @@ public class VariantStockService {
             throw new VariantStockConflictException(variantId, expectedVersion);
         }
 
+        // Serialize the capacity check with reservations and restitutions on the stock row.
+        if (variantStockRepository.lockAtVersion(variantId, expectedVersion) == 0) {
+            throw new VariantStockConflictException(variantId, expectedVersion,
+                    new ObjectOptimisticLockingFailureException(VariantStock.class, variantId));
+        }
+        long restorable = variantStockRepository.findRestorableQuantity(variantId);
+        if (restorable > Integer.MAX_VALUE - (long) quantity) {
+            throw new InvalidStockQuantityException(quantity, restorable);
+        }
         if (stock.getQuantity() == quantity) {
-            int matchedRows = variantStockRepository.verifyVersionForUnchangedQuantity(
-                    variantId,
-                    expectedVersion
-            );
-            if (matchedRows == 0) {
-                throw new VariantStockConflictException(variantId, expectedVersion);
-            }
             return toResult(stock, context);
         }
 

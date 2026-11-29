@@ -472,3 +472,14 @@ uniquement en mémoire.
 Ces résultats ont été vérifiés localement.
 Sans jeton, `/languages` retourne 200 et `/vats` retourne 401.
 Les autorisations d’écriture sont couvertes par les tests automatisés.
+## Révision administrative d’un produit
+
+`GET /products/{productId}?includeInactive=true` expose la révision `version`
+de la fiche ADMIN. Le Backoffice la transmet avec le paramètre
+`expectedVersion` aux mutations des traductions, de la TVA, des catégories,
+du statut et de la suppression. Une révision obsolète retourne `409`.
+La comparaison et l’incrément sont effectués sous le verrou de la ligne produit.
+
+Le paramètre reste facultatif pour les anciens clients. Les réponses publiques
+conservent leur structure. V16 initialise à zéro la révision des produits
+déjà présents.
