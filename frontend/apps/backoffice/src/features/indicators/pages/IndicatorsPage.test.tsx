@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider, createI18n } from "@flowershop/i18n";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../../../app/App";
 
@@ -86,12 +86,18 @@ afterEach(() => {
 
 async function show(path = "/indicateurs") {
   const i18n = await createI18n("fr");
+  const router = createMemoryRouter(
+      [{ path: "*", element: <App /> }],
+      {
+        basename: "/backoffice/",
+        initialEntries: [`/backoffice${path}`],
+      },
+  );
+
   render(
-    <I18nextProvider i18n={i18n}>
-      <MemoryRouter basename="/backoffice/" initialEntries={[`/backoffice${path}`]}>
-        <App />
-      </MemoryRouter>
-    </I18nextProvider>,
+      <I18nextProvider i18n={i18n}>
+        <RouterProvider router={router} />
+      </I18nextProvider>,
   );
 }
 

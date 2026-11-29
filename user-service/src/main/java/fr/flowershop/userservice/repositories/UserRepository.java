@@ -12,4 +12,5 @@ import fr.flowershop.userservice.models.User;
 public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByKeycloakId(String keycloakId);
     boolean existsByKeycloakId(String keycloakId);
+    boolean existsByEmail(String email);
 }

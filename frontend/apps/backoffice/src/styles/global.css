@@ -85,7 +85,7 @@ p {
     border-bottom: 1px solid var(--border);
   }
   .brand { margin-bottom: 12px; }
-  nav { display: flex; }
+  nav { display: flex; flex-wrap: wrap; }
   main { padding: 24px; }
 }
 

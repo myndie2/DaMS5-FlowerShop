@@ -44,6 +44,67 @@ catégories, variantes et images. Ce paramètre est omis par défaut. La valeur
 `true` nécessite ADMIN et un bearer transmis explicitement par l'application.
 Le client n'accorde aucune autorisation.
 
+## Client administratif stocks et prix — #100
+
+`createVariantInventoryAdminClient(transport)` réutilise le même transport.
+Dans le Backoffice, fournir `getApiClient()`, qui gère déjà le JWT et son
+renouvellement. Le backend contrôle le rôle ADMIN ; la fabrique n'accorde
+aucune permission et ne gère aucune session.
+
+```ts
+import { createVariantInventoryAdminClient } from "@flowershop/api-client";
+
+// getApiClient est le fournisseur authentifié existant du Backoffice.
+const inventory = createVariantInventoryAdminClient(getApiClient());
+const stock = await inventory.getVariantStock(variantId);
+await inventory.updateVariantStock(variantId, {
+  quantity: 8,
+  expectedVersion: stock.version,
+});
+```
+
+Les chemins suivants sont relatifs à la base Gateway `/api/v1/`.
+Chaque méthode accepte en dernier argument les options `headers` et `signal`.
+
+| Méthode | HTTP | Chemin | Résultat |
+|---|---|---|---|
+| listProductStocks(productId, options?) | GET | catalog/products/{id}/variants/stocks | ProductVariantStockResponse[] |
+| getVariantStock(variantId, options?) | GET | catalog/variants/{id}/stock | VariantStockResponse |
+| initializeVariantStock(variantId, input, options?) | POST | catalog/variants/{id}/stock | VariantStockResponse |
+| updateVariantStock(variantId, input, options?) | PUT | catalog/variants/{id}/stock | VariantStockResponse |
+| listProductPrices(productId, options?) | GET | catalog/products/{id}/variants/prices | VariantPriceResponse[] |
+| getVariantPrice(variantId, options?) | GET | catalog/variants/{id}/price | VariantPriceResponse |
+| initializeVariantPrice(variantId, input, options?) | POST | catalog/variants/{id}/price | VariantPriceResponse |
+| updateVariantPrice(variantId, input, options?) | PUT | catalog/variants/{id}/price | VariantPriceResponse |
+
+Les types de requête sont `VariantStockCreateRequest` (`quantity`),
+`VariantStockUpdateRequest` (`quantity`, `expectedVersion`),
+`VariantPriceCreateRequest` (`amountHt`) et `VariantPriceUpdateRequest`
+(`amountHt`, `expectedVersion`). Les corps sont du JSON avec des nombres,
+y compris les montants. Le client ne calcule ni le TTC ni les versions et
+ne modifie pas les objets reçus de l'appelant. La validation métier reste serveur.
+
+Un stock unitaire réussi est initialisé. La réponse groupée ajoute `sku`,
+`active` et `initialized` ; `quantity`, `updatedAt` et `version` sont null
+pour un stock non initialisé. Elle peut aussi contenir des variantes inactives :
+aucun filtrage n'est effectué par le client. La liste des prix ne contient que
+les variantes actives dont le prix existe. Une liste vide reçue avec succès
+reste distincte d'une erreur de chargement.
+
+Stock et prix possèdent des versions indépendantes. Réutiliser la version de la
+ressource concernée dans son PUT ; un no-op peut conserver version et date.
+Les dates restent les chaînes ISO 8601 reçues du serveur. Comme pour les autres
+DTO JSON, les montants et versions sont des `number` TypeScript ; l'écran doit
+vérifier qu'une version est un entier sûr avant de préparer une modification.
+
+Les refus HTTP propagent `ApiError.status`, notamment 400, 401, 403, 404 et 409.
+Un 404 n'identifie pas à lui seul la cause (ressource, initialisation ou TVA).
+Le client ne remplace pas une erreur par une liste vide et n'effectue aucun
+retry, notamment après conflit ou perte de connexion pendant une écriture.
+L'annulation est transmise au transport ; elle ne prouve pas qu'une écriture
+n'a pas été appliquée côté serveur. Un 204 inattendu est signalé comme dans le
+client catalogue public, sans changer la gestion générique des réponses 204.
+
 ## Recherche et types
 
 `ProductSearchParams` accepte `search`, `categoryId`, `sku`, `attribute`,

@@ -5,3 +5,7 @@ export type { Category } from "./types/category.types";
 export type { Variant, VariantAttribute, VariantWithAttributes, VariantOffer } from "./types/variant.types";
 export type { VariantImage } from "./types/image.types";
 export type { CatalogueLanguage } from "./types/language.types";
+export { createVariantInventoryAdminClient } from "./admin";
+export type { VariantInventoryAdminClient } from "./admin";
+export type { VariantStockResponse, ProductVariantStockResponse, VariantStockCreateRequest, VariantStockUpdateRequest } from "./types/stock.types";
+export type { VariantPriceResponse, VariantPriceCreateRequest, VariantPriceUpdateRequest } from "./types/price.types";
