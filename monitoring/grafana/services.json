@@ -4329,7 +4329,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum by (family) (increase(kpi_collection_duration_seconds_count{namespace=\"$namespace\",service=\"flowershop-kpi-service\",application=\"kpi-service\"}[1h]))",
+                        "expr": "sum by (family) (increase(kpi_collection_duration_seconds_count{namespace=\"$namespace\",service=\"$service\",application=\"kpi-service\"}[1h]))",
                         "legendFormat": "{{family}}",
                         "range": true,
                         "instant": false
@@ -4448,7 +4448,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum by (family) (increase(kpi_collection_failures_total{namespace=\"$namespace\",service=\"flowershop-kpi-service\",application=\"kpi-service\"}[1h]))",
+                        "expr": "sum by (family) (increase(kpi_collection_failures_total{namespace=\"$namespace\",service=\"$service\",application=\"kpi-service\"}[1h]))",
                         "legendFormat": "{{family}}",
                         "range": true,
                         "instant": false
@@ -4567,7 +4567,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum by (family) (increase(kpi_collection_duration_seconds_sum{namespace=\"$namespace\",service=\"flowershop-kpi-service\",application=\"kpi-service\"}[1h])) / (sum by (family) (increase(kpi_collection_duration_seconds_count{namespace=\"$namespace\",service=\"flowershop-kpi-service\",application=\"kpi-service\"}[1h])) > 0)",
+                        "expr": "sum by (family) (increase(kpi_collection_duration_seconds_sum{namespace=\"$namespace\",service=\"$service\",application=\"kpi-service\"}[1h])) / (sum by (family) (increase(kpi_collection_duration_seconds_count{namespace=\"$namespace\",service=\"$service\",application=\"kpi-service\"}[1h])) > 0)",
                         "legendFormat": "{{family}}",
                         "range": true,
                         "instant": false
@@ -4686,7 +4686,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "time() - max by (family) (kpi_collection_last_success_timestamp_seconds{namespace=\"$namespace\",service=\"flowershop-kpi-service\",application=\"kpi-service\"} > 0)",
+                        "expr": "time() - max by (family) (kpi_collection_last_success_timestamp_seconds{namespace=\"$namespace\",service=\"$service\",application=\"kpi-service\"} > 0)",
                         "legendFormat": "{{family}}",
                         "range": true,
                         "instant": false
@@ -4970,7 +4970,7 @@
                   "spec": {
                     "name": "service",
                     "label": "Service à examiner",
-                    "query": "Config Server : flowershop-config-server, API Gateway : flowershop-api-gateway-monitoring, LogService : flowershop-log-service, UserService : flowershop-user-service, ProductService : flowershop-product-service, PromotionService : flowershop-promotion-service, CartService : flowershop-cart-service, OrderService : flowershop-order-service",
+                    "query": "Config Server : flowershop-config-server, API Gateway : flowershop-api-gateway-monitoring, LogService : flowershop-log-service, UserService : flowershop-user-service, ProductService : flowershop-product-service, PromotionService : flowershop-promotion-service, CartService : flowershop-cart-service, OrderService : flowershop-order-service, KPIService : flowershop-kpi-service",
                     "current": {
                       "text": "LogService",
                       "value": "flowershop-log-service"
@@ -5014,6 +5014,11 @@
                       {
                         "text": "OrderService",
                         "value": "flowershop-order-service",
+                        "selected": false
+                      },
+                      {
+                        "text": "KPIService",
+                        "value": "flowershop-kpi-service",
                         "selected": false
                       }
                     ],
@@ -5399,6 +5404,73 @@
                           }
                         }
                       }
+                    },
+                    {
+                      "kind": "RowsLayoutRow",
+                      "spec": {
+                        "title": "Collectes KPI — ${service:text}",
+                        "collapse": true,
+                        "hideHeader": false,
+                        "layout": {
+                          "kind": "GridLayout",
+                          "spec": {
+                            "items": [
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 0,
+                                  "y": 0,
+                                  "width": 12,
+                                  "height": 8,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-37"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 12,
+                                  "y": 0,
+                                  "width": 12,
+                                  "height": 8,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-38"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 0,
+                                  "y": 8,
+                                  "width": 12,
+                                  "height": 8,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-39"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 12,
+                                  "y": 8,
+                                  "width": 12,
+                                  "height": 8,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-40"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
                     }
                   ]
                 }
@@ -5542,71 +5614,6 @@
                               }
                             ]
                           }
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          {
-            "kind": "TabsLayoutTab",
-            "spec": {
-              "title": "Collectes KPI",
-              "layout": {
-                "kind": "GridLayout",
-                "spec": {
-                  "items": [
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 0,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-37"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 12,
-                        "y": 0,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-38"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 8,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-39"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 12,
-                        "y": 8,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-40"
                         }
                       }
                     }

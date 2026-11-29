@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -46,8 +47,10 @@ public class VariantPriceController {
     }
 
     @GetMapping("/variants/{variantId}/price")
-    public VariantPriceResponse findByVariantId(@PathVariable UUID variantId) {
-        return toResponse(variantPriceService.findResultByVariantId(variantId));
+    public VariantPriceResponse findByVariantId(@PathVariable UUID variantId,
+            @RequestParam(defaultValue = "false") boolean includeInactive) {
+        return toResponse(includeInactive ? variantPriceService.findAdministrativePrice(variantId)
+                : variantPriceService.findResultByVariantId(variantId));
     }
 
     @PutMapping("/variants/{variantId}/price")
@@ -63,8 +66,10 @@ public class VariantPriceController {
     }
 
     @GetMapping("/products/{productId}/variants/prices")
-    public List<VariantPriceResponse> findAllByProductId(@PathVariable UUID productId) {
-        return variantPriceService.findAllByProductId(productId).stream()
+    public List<VariantPriceResponse> findAllByProductId(@PathVariable UUID productId,
+            @RequestParam(defaultValue = "false") boolean includeInactive) {
+        return (includeInactive ? variantPriceService.findAdministrativeProductPrices(productId)
+                : variantPriceService.findAllByProductId(productId)).stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -99,7 +104,8 @@ public class VariantPriceController {
     })
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> handleConflict(RuntimeException exception) {
-        return Map.of("error", exception.getMessage());
+        return Map.of("code", exception instanceof VariantPriceAlreadyInitializedException
+                ? "ALREADY_INITIALIZED" : "VERSION_CONFLICT", "error", exception.getMessage());
     }
 
     @ExceptionHandler(InvalidVariantPriceAmountException.class)

@@ -1,14 +1,17 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { ApiError, createAnonymousCartClient, createCatalogueClient, type Cart } from "@flowershop/api-client";
+import { ApiError, createCatalogueClient, type Cart } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
 import { colors, radii, spacing } from "@flowershop/design-tokens";
 import { Page } from "../../components/Page";
 import { getApiClient } from "../../lib/api";
+import { useMobileAuth } from "../auth/MobileAuth";
+import { authenticatedCart, mergeAnonymousCart } from "./client";
+import { Checkout } from "./Checkout";
 
 type CartOperation = (
-  client: ReturnType<typeof createAnonymousCartClient>,
+  client: ReturnType<typeof authenticatedCart>,
   signal: AbortSignal,
 ) => Promise<Cart>;
 
@@ -47,12 +50,17 @@ function CartButton({ label, onPress, disabled = false, primary = false, accessi
 
 export function CartScreen() {
   const { t, i18n } = useTranslation();
+  const session = useMobileAuth();
+  const mergeDone = useRef(false);
   const language = i18n.resolvedLanguage ?? i18n.language;
   function formatPrice(amount: number, currency: string) {
     return new Intl.NumberFormat(language, { style: "currency", currency }).format(amount);
   }
   const [cart, setCart] = useState<Cart>();
   const [busy, setBusy] = useState(true);
+  const [checkoutActive, setCheckoutActive] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const handlePaid = useCallback((value: Cart) => { setCart(value); setCheckoutActive(false); setCompleted(true); }, []);
   const [error, setError] = useState<ReturnType<typeof errorKey>>();
   const [code, setCode] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
@@ -65,7 +73,7 @@ export function CartScreen() {
     setBusy(true);
     setError(undefined);
     try {
-      const next = await operation(createAnonymousCartClient(getApiClient()), controller.signal);
+      const next = await operation(authenticatedCart(session.getAccessToken), controller.signal);
       if (controller.signal.aborted) return false;
       setCart(next);
       return true;
@@ -78,9 +86,12 @@ export function CartScreen() {
         setBusy(false);
       }
     }
-  }, []);
+  }, [session.getAccessToken]);
 
-  const load = useCallback(() => run((client, signal) => client.load(signal), "load"), [run]);
+  const load = useCallback(() => run(async (client, signal) => {
+    if (!mergeDone.current) { await mergeAnonymousCart(session.getAccessToken, signal); mergeDone.current = true; }
+    return client.load(signal);
+  }, "load"), [run, session.getAccessToken]);
 
   useFocusEffect(useCallback(() => {
     void load();
@@ -123,6 +134,7 @@ export function CartScreen() {
   return (
     <Page>
       <Text accessibilityRole="header" style={styles.title}>{t("cart.title")}</Text>
+      {completed && <View style={styles.card}><Text style={styles.heading}>Merci pour votre commande !</Text><Text style={styles.muted}>Votre paiement est confirmé et votre panier a été vidé.</Text></View>}
       {busy && <ActivityIndicator accessibilityLabel={t("cart.loading")} color={colors.primary} />}
       {error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
       {!cart && !busy && <CartButton label={t("cart.retry")} onPress={() => { void load(); }} />}
@@ -140,14 +152,14 @@ export function CartScreen() {
                 <Text style={styles.heading}>{name}</Text>
                 <Text style={styles.muted}>{t("cart.variantPrice", { variant: item.variantId.slice(0, 8), price: formatPrice(item.unitPrice, item.currency) })}</Text>
                 <View style={styles.row}>
-                  <CartButton label="−" accessibilityLabel={t("cart.decrease", { name })} disabled={busy || item.quantity === 1}
+                  <CartButton label="−" accessibilityLabel={t("cart.decrease", { name })} disabled={busy || checkoutActive || item.quantity === 1}
                     onPress={() => { void run((client, signal) => client.updateQuantity(item.variantId, item.quantity - 1, signal)); }} />
                   <Text accessibilityLabel={t("cart.quantity", { count: item.quantity })} style={styles.amount}>{item.quantity}</Text>
-                  <CartButton label="+" accessibilityLabel={t("cart.increase", { name })} disabled={busy || item.quantity === 99}
+                  <CartButton label="+" accessibilityLabel={t("cart.increase", { name })} disabled={busy || checkoutActive || item.quantity === 99}
                     onPress={() => { void run((client, signal) => client.updateQuantity(item.variantId, item.quantity + 1, signal)); }} />
                   <Text style={styles.linePrice}>{formatPrice(item.subtotal, item.currency)}</Text>
                 </View>
-                <CartButton label={t("cart.remove")} accessibilityLabel={t("cart.removeItem", { name })} disabled={busy}
+                <CartButton label={t("cart.remove")} accessibilityLabel={t("cart.removeItem", { name })} disabled={busy || checkoutActive}
                   onPress={() => { void run((client, signal) => client.removeItem(item.variantId, signal)); }} />
               </View>
             );
@@ -157,7 +169,7 @@ export function CartScreen() {
             {cart.promotionCode ? (
               <View style={styles.row}>
                 <Text style={styles.amount}>{cart.promotionCode}</Text>
-                <CartButton label={t("cart.removeCode")} disabled={busy}
+                <CartButton label={t("cart.removeCode")} disabled={busy || checkoutActive}
                   onPress={() => { void run((client, signal) => client.removePromotion(signal)); }} />
               </View>
             ) : (
@@ -166,7 +178,7 @@ export function CartScreen() {
                   accessibilityLabel={t("cart.code")}
                   autoCapitalize="characters"
                   autoCorrect={false}
-                  editable={!busy}
+                  editable={!busy && !checkoutActive}
                   maxLength={50}
                   onChangeText={setCode}
                   placeholder={t("cart.codePlaceholder")}
@@ -174,7 +186,7 @@ export function CartScreen() {
                   style={styles.input}
                   value={code}
                 />
-                <CartButton label={t("cart.apply")} primary disabled={busy || !code.trim()}
+                <CartButton label={t("cart.apply")} primary disabled={busy || checkoutActive || !code.trim()}
                   onPress={() => { void applyPromotion(); }} />
               </View>
             )}
@@ -192,6 +204,7 @@ export function CartScreen() {
               <Text style={styles.heading}>{t("cart.total")}</Text>
               <Text style={styles.heading}>{formatPrice(cart.total, cart.currency)}</Text>
             </View>
+            <Checkout cart={cart} getAccessToken={session.getAccessToken} onActive={setCheckoutActive} onPaid={handlePaid} />
           </View>
         </>
       )}

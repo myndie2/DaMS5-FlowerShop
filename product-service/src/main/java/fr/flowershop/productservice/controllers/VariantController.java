@@ -1,15 +1,20 @@
 package fr.flowershop.productservice.controllers;
 
+import fr.flowershop.productservice.exceptions.DuplicateVariantSkuException;
 import fr.flowershop.productservice.dto.VariantAttributeResponse;
 import fr.flowershop.productservice.dto.VariantAttributesUpdateRequest;
 import fr.flowershop.productservice.dto.VariantCreatedResponse;
+import fr.flowershop.productservice.dto.VariantCreateRequest;
 import fr.flowershop.productservice.dto.VariantDetailResponse;
-import fr.flowershop.productservice.dto.VariantRequest;
 import fr.flowershop.productservice.dto.VariantResponse;
+import fr.flowershop.productservice.dto.VariantUpdateRequest;
+import fr.flowershop.productservice.exceptions.VariantConflictException;
 import fr.flowershop.productservice.models.Language;
 import fr.flowershop.productservice.services.LanguageService;
 import fr.flowershop.productservice.services.VariantService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.PositiveOrZero;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -55,7 +60,7 @@ public class VariantController {
     @ResponseStatus(HttpStatus.CREATED)
     public VariantCreatedResponse create(
             @PathVariable UUID productId,
-            @Valid @RequestBody VariantRequest request
+            @Valid @RequestBody VariantCreateRequest request
     ) {
         VariantCreatedResponse response = variantService.create(productId, request)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -92,12 +97,12 @@ public class VariantController {
                 ));
     }
 
-    // Modifie le SKU d'une variante.
+    // Modifie atomiquement le SKU et, si fournis, les attributs.
     @PutMapping("/variants/{variantId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(
             @PathVariable UUID variantId,
-            @Valid @RequestBody VariantRequest request
+            @Valid @RequestBody VariantUpdateRequest request
     ) {
         if (!variantService.update(variantId, request)) {
             throw new ResponseStatusException(
@@ -112,9 +117,10 @@ public class VariantController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setActive(
             @PathVariable UUID variantId,
-            @RequestParam boolean active
+            @RequestParam boolean active,
+            @RequestParam @PositiveOrZero long expectedVersion
     ) {
-        if (!variantService.setActive(variantId, active)) {
+        if (!variantService.setActive(variantId, active, expectedVersion)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Variant not found"
@@ -125,8 +131,8 @@ public class VariantController {
     // Supprime logiquement une variante.
     @DeleteMapping("/variants/{variantId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID variantId) {
-        if (!variantService.delete(variantId)) {
+    public void delete(@PathVariable UUID variantId, @RequestParam @PositiveOrZero long expectedVersion) {
+        if (!variantService.delete(variantId, expectedVersion)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Variant not found"
@@ -223,16 +229,27 @@ public class VariantController {
             IllegalArgumentException exception
     ) {
         LOGGER.warn("Variant request rejected: {}", exception.getMessage());
-        return Map.of("error", exception.getMessage());
+        return Map.of("code", exception instanceof DuplicateVariantSkuException ? "SKU_ALREADY_USED" : "VALIDATION_FAILED",
+                "error", exception.getMessage());
     }
 
-    // Transforme les violations d'intégrité de données (ex. concurrence sur SKU unique) en 400 Bad Request.
+    @ExceptionHandler(VariantConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, String> handleVersionConflict(VariantConflictException exception) {
+        return Map.of("code", "VERSION_CONFLICT", "error", exception.getMessage());
+    }
+
+    // Transforme les violations d'intégrité de données en 400 Bad Request.
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, String> handleDataIntegrityViolation(
             DataIntegrityViolationException exception
     ) {
         LOGGER.warn("Variant request data integrity violation: {}", exception.getMessage());
-        return Map.of("error", "Variant SKU already exists");
+        if (exception.getCause() instanceof ConstraintViolationException violation
+                && "uk_variants_sku".equals(violation.getConstraintName())) {
+            return Map.of("code", "SKU_ALREADY_USED", "error", "Variant SKU already exists");
+        }
+        return Map.of("code", "VALIDATION_FAILED", "error", "Variant data violates a constraint");
     }
 }

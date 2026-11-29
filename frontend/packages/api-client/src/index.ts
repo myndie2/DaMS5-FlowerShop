@@ -2,10 +2,12 @@ export * from "./catalogue";
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number) {
+  readonly code?: string;
+  constructor(status: number, code?: string) {
     super(`La requête a échoué (HTTP ${status}).`);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -69,7 +71,13 @@ export function createApiClient({
         credentials: getAccessToken ? "omit" : (init.credentials ?? "omit"),
         ...(getAccessToken ? { redirect: "error" as const } : {}),
       });
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) {
+        const payload: unknown = response.headers.get("Content-Type")?.includes("json")
+          ? await response.json().catch(() => undefined) : undefined;
+        const code = payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string"
+          ? payload.code : undefined;
+        throw new ApiError(response.status, code);
+      }
       if (response.status === 204) return undefined;
       return (await response.json()) as T;
     },

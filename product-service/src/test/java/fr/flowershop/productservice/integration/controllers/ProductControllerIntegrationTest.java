@@ -98,6 +98,99 @@ class ProductControllerIntegrationTest extends PostgresTestSupport {
 
     private UUID vatId;
 
+    @Test
+    void administrativeSearchFindsInactiveProductsAndInactiveSkusWithoutChangingPublicVisibility() throws Exception {
+        UUID inactiveId = createTestProduct();
+        UUID activeId = createActiveProductNamed("Rose");
+        Variant variant = new Variant(inactiveId, "HIDDEN-SKU");
+        variant.setActive(false);
+        variantRepository.saveAndFlush(variant);
+
+        mockMvc.perform(get("/admin/products").param("sort", "NAME_ASC").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].productId").value(inactiveId.toString()))
+                .andExpect(jsonPath("$.products[0].active").value(false))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        mockMvc.perform(get("/admin/products").param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].productId").value(activeId.toString()));
+        mockMvc.perform(get("/admin/products").param("sku", "hidden-sku").param("active", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].productId").value(inactiveId.toString()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.products[0].productId").value(activeId.toString()));
+    }
+
+    @Test
+    void administrativeSearchFiltersCategoriesNamesStatusAndExcludesDeletedProducts() throws Exception {
+        UUID firstId = createTestProduct();
+        UUID otherCategory = createTestProduct();
+        UUID activeMatch = createTestProduct();
+        UUID otherName = createTestProduct();
+        UUID deletedId = createTestProduct();
+        Category category = categoryRepository.saveAndFlush(new Category(UUID.randomUUID()));
+        var link = new ProductCategoriesUpdateRequest(List.of(category.getCategoryId()));
+        productService.updateCategories(firstId, link);
+        productService.updateCategories(activeMatch, link);
+        productService.updateCategories(otherName, link);
+        productService.updateCategories(deletedId, link);
+        productService.updateTranslation(otherName,
+                new ProductTranslationRequest(ENGLISH_ID, "Bouquet", null));
+        productService.setActive(activeMatch, true);
+        variantRepository.saveAndFlush(new Variant(firstId, "ADMIN-SKU-ACTIVE"));
+        Variant inactiveVariant = new Variant(otherCategory, "ADMIN-SKU-INACTIVE");
+        inactiveVariant.setActive(false);
+        variantRepository.saveAndFlush(inactiveVariant);
+        variantRepository.saveAndFlush(new Variant(deletedId, "ADMIN-SKU-DELETED"));
+        productService.delete(deletedId);
+
+        mockMvc.perform(get("/admin/products").param("categoryId", category.getCategoryId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3));
+        mockMvc.perform(get("/admin/products").param("sku", "admin-sku-active"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.products[0].productId").value(firstId.toString()));
+        mockMvc.perform(get("/admin/products").param("sku", "admin-sku-inactive"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.products[0].productId").value(otherCategory.toString()));
+        mockMvc.perform(get("/admin/products").param("sku", "admin-sku-deleted"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.products").isEmpty());
+
+        mockMvc.perform(get("/admin/products").header("Accept-Language", "en")
+                        .param("search", "candle").param("categoryId", category.getCategoryId().toString())
+                        .param("active", "false").param("sort", "NAME_DESC"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.products[0].productId").value(firstId.toString()))
+                .andExpect(jsonPath("$.products[0].name").value("Candle"));
+        mockMvc.perform(get("/admin/products").param("active", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.products[0].productId").value(activeMatch.toString()));
+        mockMvc.perform(get("/admin/products"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(4));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"page=-1", "size=101", "sort=PRICE_ASC", "active=invalid", "sku=!"})
+    void rejectsInvalidAdministrativeSearch(String parameter) throws Exception {
+        String[] parts = parameter.split("=", 2);
+        mockMvc.perform(get("/admin/products").param(parts[0], parts[1]))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void administrativeSearchRejectsAnonymousAndUser() throws Exception {
+        mockMvc.perform(get("/admin/products")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/admin/products")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("reader").roles("USER")))
+                .andExpect(status().isForbidden());
+    }
+
     // Prépare la TVA nécessaire aux produits du test.
     @BeforeEach
     void prepareVat() {
@@ -748,6 +841,43 @@ class ProductControllerIntegrationTest extends PostgresTestSupport {
 
         mockMvc.perform(get("/products")
                         .param("categoryId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void publicCategorySearchExcludesInactiveAndDeletedCategories() throws Exception {
+        Category activeCategory = categoryRepository.saveAndFlush(new Category(UUID.randomUUID()));
+        Category inactiveCategory = categoryRepository.saveAndFlush(new Category(UUID.randomUUID()));
+        Category deletedCategory = categoryRepository.saveAndFlush(new Category(UUID.randomUUID()));
+
+        UUID activeCategoryProduct = createActiveProductNamed("Active category flower");
+        UUID inactiveCategoryProduct = createActiveProductNamed("Inactive category flower");
+        UUID deletedCategoryProduct = createActiveProductNamed("Deleted category flower");
+        productService.updateCategories(activeCategoryProduct,
+                new ProductCategoriesUpdateRequest(List.of(activeCategory.getCategoryId())));
+        productService.updateCategories(inactiveCategoryProduct,
+                new ProductCategoriesUpdateRequest(List.of(inactiveCategory.getCategoryId())));
+        productService.updateCategories(deletedCategoryProduct,
+                new ProductCategoriesUpdateRequest(List.of(deletedCategory.getCategoryId())));
+
+        inactiveCategory.setActive(false);
+        categoryRepository.saveAndFlush(inactiveCategory);
+        deletedCategory.setActive(false);
+        deletedCategory.setDeletedAt(Instant.now());
+        categoryRepository.saveAndFlush(deletedCategory);
+
+        mockMvc.perform(get("/products").param("categoryId", activeCategory.getCategoryId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products.length()").value(1))
+                .andExpect(jsonPath("$.products[0].productId").value(activeCategoryProduct.toString()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mockMvc.perform(get("/products").param("categoryId", inactiveCategory.getCategoryId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/products").param("categoryId", deletedCategory.getCategoryId().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.products").isEmpty())
                 .andExpect(jsonPath("$.totalElements").value(0));

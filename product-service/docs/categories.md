@@ -185,3 +185,10 @@ Un appel protégé sans authentification retourne 401 ; sans le rôle requis, 40
 La suppression reste logique : les traductions sont conservées.
 Les produits non supprimés sont détachés de la catégorie ; les associations
 des produits déjà supprimés sont conservées.
+## Associations et concurrence
+
+Une mutation d’associations verrouille d’abord le produit existant, puis les
+catégories concernées dans l’ordre SQL de leurs UUID, avant de modifier les
+lignes d’association. La suppression d’une catégorie verrouille d’abord sa
+ligne et détache ses associations sans prendre un verrou d’écriture sur
+les produits. Une désactivation partage le verrou de catégorie.

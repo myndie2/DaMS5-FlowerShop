@@ -4,6 +4,7 @@ import fr.flowershop.productservice.dto.ProductAttributeFilter;
 import fr.flowershop.productservice.dto.ProductSearchCriteria;
 import fr.flowershop.productservice.dto.ProductSort;
 import fr.flowershop.productservice.models.Attribute;
+import fr.flowershop.productservice.models.Category;
 import fr.flowershop.productservice.models.Product;
 import fr.flowershop.productservice.models.ProductCategory;
 import fr.flowershop.productservice.models.ProductTranslation;
@@ -31,6 +32,43 @@ import java.math.BigDecimal;
 public final class ProductSpecifications {
 
     private ProductSpecifications() {
+    }
+
+    // Administrative lookup also finds inactive products and inactive variant SKUs.
+    public static Specification<Product> administrative(
+            ProductSearchCriteria criteria, UUID languageId, Boolean active
+    ) {
+        return (product, query, builder) -> {
+            Root<ProductTranslation> translation = query.from(ProductTranslation.class);
+            List<Predicate> conditions = new ArrayList<>();
+            conditions.add(builder.isNull(product.get("deletedAt")));
+            conditions.add(builder.equal(translation.get("id").get("productId"), product.get("productId")));
+            conditions.add(builder.equal(translation.get("id").get("languageId"), languageId));
+            if (active != null) {
+                conditions.add(builder.equal(product.get("active"), active));
+            }
+            if (criteria.search() != null && !criteria.search().isBlank()) {
+                conditions.add(builder.greaterThan(builder.locate(builder.lower(translation.get("name")),
+                        builder.lower(builder.literal(criteria.search().strip()))), 0));
+            }
+            if (criteria.categoryId() != null) {
+                conditions.add(hasCategory(product, query, builder, criteria.categoryId(), false));
+            }
+            if (criteria.sku() != null) {
+                Subquery<Integer> skuQuery = query.subquery(Integer.class);
+                Root<Variant> variant = skuQuery.from(Variant.class);
+                skuQuery.select(builder.literal(1)).where(
+                        builder.equal(variant.get("productId"), product.get("productId")),
+                        builder.isNull(variant.get("deletedAt")),
+                        builder.equal(variant.get("sku"), criteria.sku().strip().toUpperCase(Locale.ROOT))
+                );
+                conditions.add(builder.exists(skuQuery));
+            }
+            if (!Long.class.equals(query.getResultType())) {
+                applyOrdering(query, builder, product, translation, criteria);
+            }
+            return builder.and(conditions.toArray(new Predicate[0]));
+        };
     }
 
     // Construit les conditions du catalogue public.
@@ -72,7 +110,8 @@ public final class ProductSpecifications {
                         product,
                         query,
                         builder,
-                        criteria.categoryId()
+                        criteria.categoryId(),
+                        true
                 ));
             }
 
@@ -109,23 +148,24 @@ public final class ProductSpecifications {
             Root<Product> product,
             CriteriaQuery<?> query,
             CriteriaBuilder builder,
-            UUID categoryId
+            UUID categoryId,
+            boolean publicOnly
     ) {
         Subquery<Integer> categoryQuery = query.subquery(Integer.class);
         Root<ProductCategory> association =
                 categoryQuery.from(ProductCategory.class);
 
-        categoryQuery.select(builder.literal(1));
-        categoryQuery.where(
-                builder.equal(
-                        association.get("id").get("productId"),
-                        product.get("productId")
-                ),
-                builder.equal(
-                        association.get("id").get("categoryId"),
-                        categoryId
-                )
-        );
+        List<Predicate> conditions = new ArrayList<>(List.of(
+                builder.equal(association.get("id").get("productId"), product.get("productId")),
+                builder.equal(association.get("id").get("categoryId"), categoryId)
+        ));
+        if (publicOnly) {
+            Root<Category> category = categoryQuery.from(Category.class);
+            conditions.add(builder.equal(category.get("categoryId"), association.get("id").get("categoryId")));
+            conditions.add(builder.isTrue(category.get("active")));
+            conditions.add(builder.isNull(category.get("deletedAt")));
+        }
+        categoryQuery.select(builder.literal(1)).where(conditions.toArray(Predicate[]::new));
 
         return builder.exists(categoryQuery);
     }

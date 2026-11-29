@@ -1,5 +1,7 @@
 package fr.flowershop.productservice.integration.services;
 
+import jakarta.persistence.EntityManager;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Tag;
 import fr.flowershop.productservice.services.VatService;
 import fr.flowershop.productservice.services.VariantService;
@@ -17,6 +19,7 @@ import fr.flowershop.productservice.dto.VariantAttributesUpdateRequest;
 import fr.flowershop.productservice.dto.VariantCreatedResponse;
 import fr.flowershop.productservice.dto.VariantDetailResponse;
 import fr.flowershop.productservice.dto.VariantRequest;
+import fr.flowershop.productservice.dto.VariantUpdateRequest;
 import fr.flowershop.productservice.dto.VariantResponse;
 import fr.flowershop.productservice.dto.VatRequest;
 import fr.flowershop.productservice.models.Variant;
@@ -68,6 +71,9 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Autowired
     private VatService vatService;
 
+    @Autowired
+    private EntityManager entityManager;
+
     private UUID productId;
     private UUID colorAttributeId;
     private UUID sizeAttributeId;
@@ -107,15 +113,16 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     }
 
     @Test
-    void createsVariantSuccessfully() {
+    void createsInactiveVariantSuccessfully() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-RED-50")).orElseThrow();
         assertNotNull(created.variantId());
 
-        Optional<VariantResponse> found = variantService.findById(created.variantId(), false);
+        assertTrue(variantService.findById(created.variantId(), false).isEmpty());
+        Optional<VariantResponse> found = variantService.findById(created.variantId(), true);
         assertTrue(found.isPresent());
         assertEquals("ROSE-RED-50", found.get().sku());
         assertEquals(productId, found.get().productId());
-        assertTrue(found.get().active());
+        assertFalse(found.get().active());
     }
 
     @Test
@@ -142,7 +149,7 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void hidesInactiveVariantUnlessIncluded() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-INACTIVE")).orElseThrow();
-        variantService.setActive(created.variantId(), false);
+        setVariantActive(created.variantId(), false);
 
         assertFalse(variantService.findById(created.variantId(), false).isPresent());
         assertTrue(variantService.findById(created.variantId(), true).isPresent());
@@ -159,6 +166,7 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void hidesVariantsOfInactiveProductUnlessIncluded() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-PROD-INACTIVE")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
         productService.setActive(productId, false);
 
         assertFalse(variantService.findById(created.variantId(), false).isPresent());
@@ -171,8 +179,9 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void updatesSkuSuccessfully() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-OLD")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        assertTrue(variantService.update(created.variantId(), new VariantRequest("SKU-NEW")));
+        assertTrue(variantService.update(created.variantId(), new VariantUpdateRequest("SKU-NEW", null, version(created.variantId()))));
 
         VariantResponse updated = variantService.findById(created.variantId(), false).orElseThrow();
         assertEquals("SKU-NEW", updated.sku());
@@ -184,15 +193,16 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
         VariantCreatedResponse second = variantService.create(productId, new VariantRequest("SKU-SECOND")).orElseThrow();
 
         assertThrows(IllegalArgumentException.class, () ->
-                variantService.update(second.variantId(), new VariantRequest("SKU-FIRST"))
+                variantService.update(second.variantId(), new VariantUpdateRequest("SKU-FIRST", null, version(second.variantId())))
         );
     }
 
     @Test
     void deletesVariantLogically() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("SKU-TO-DELETE")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        assertTrue(variantService.delete(created.variantId()));
+        assertTrue(deleteStoredVariant(created.variantId()));
         assertFalse(variantService.findById(created.variantId(), true).isPresent());
 
         Variant stored = variantRepository.findById(created.variantId()).orElseThrow();
@@ -203,10 +213,11 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void deletesAllNonDeletedVariantsWhenProductIsDeleted() {
         VariantCreatedResponse v1 = variantService.create(productId, new VariantRequest("V-ACTIVE-1")).orElseThrow();
+        assertTrue(setVariantActive(v1.variantId(), true));
         VariantCreatedResponse v2 = variantService.create(productId, new VariantRequest("V-INACTIVE")).orElseThrow();
         VariantCreatedResponse v3 = variantService.create(productId, new VariantRequest("V-ALREADY-DELETED")).orElseThrow();
 
-        variantService.setActive(v2.variantId(), false);
+        setVariantActive(v2.variantId(), false);
 
         // v3 est déjà supprimée
         Instant oldDeletedAt = Instant.now().minusSeconds(3600);
@@ -239,7 +250,7 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
 
         productService.delete(productId);
 
-        assertFalse(variantService.setActive(created.variantId(), true));
+        assertFalse(setVariantActive(created.variantId(), true));
 
         Variant stored = variantRepository.findById(created.variantId()).orElseThrow();
         assertFalse(stored.isActive());
@@ -255,7 +266,7 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
 
         productService.delete(productId);
 
-        assertFalse(variantService.update(created.variantId(), new VariantRequest("V-AFTER-DELETE")));
+        assertFalse(variantService.update(created.variantId(), new VariantUpdateRequest("V-AFTER-DELETE", null, version(created.variantId()))));
 
         Variant stored = variantRepository.findById(created.variantId()).orElseThrow();
         assertEquals("V-BEFORE-DELETE", stored.getSku());
@@ -265,8 +276,9 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void managesVariantAttributesSuccessfully() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-ATTR")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
+        VariantAttributesUpdateRequest request = attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge"),
                 new VariantAttributeValueRequest(sizeAttributeId, "50 cm")
         ));
@@ -290,15 +302,16 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void updatesAttributesDifferentially() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("DIFF-TEST")).orElseThrow();
+        assertTrue(setVariantActive(created.variantId(), true));
 
         // Initial : COLOR="Rouge", SIZE="50 cm"
-        variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge"),
                 new VariantAttributeValueRequest(sizeAttributeId, "50 cm")
         )));
 
         // Différentiel : COLOR="Rouge" (inchangé), SIZE="60 cm" (valeur modifiée)
-        assertTrue(variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge"),
                 new VariantAttributeValueRequest(sizeAttributeId, "60 cm")
         ))));
@@ -310,7 +323,7 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
         assertEquals("60 cm", attrs.get(1).value());
 
         // Suppression d'un attribut par omission dans la requête
-        assertTrue(variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         ))));
 
@@ -323,11 +336,11 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void hidesAttributesOfInactiveVariantUnlessIncluded() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("INACT-ATTR-VIS")).orElseThrow();
-        variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         )));
 
-        variantService.setActive(created.variantId(), false);
+        setVariantActive(created.variantId(), false);
 
         assertFalse(variantService.findAttributesByVariantId(created.variantId(), "fr", false).isPresent());
         assertTrue(variantService.findAttributesByVariantId(created.variantId(), "fr", true).isPresent());
@@ -336,7 +349,8 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void hidesAttributesOfInactiveProductUnlessIncluded() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("PROD-INACT-ATTR")).orElseThrow();
-        variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(setVariantActive(created.variantId(), true));
+        variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         )));
 
@@ -350,7 +364,7 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     void rejectsDuplicateAttributeInUpdateRequest() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-DUP-ATTR")).orElseThrow();
 
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
+        VariantAttributesUpdateRequest request = attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge"),
                 new VariantAttributeValueRequest(colorAttributeId, "Bleu")
         ));
@@ -365,7 +379,7 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
         attributeService.setActive(colorAttributeId, false);
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-INACT-ATTR")).orElseThrow();
 
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
+        VariantAttributesUpdateRequest request = attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         ));
 
@@ -377,7 +391,8 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void rejectsDeactivatingAttributeUsedByActiveVariants() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-USE-ATTR")).orElseThrow();
-        variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(setVariantActive(created.variantId(), true));
+        variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         )));
 
@@ -396,12 +411,12 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
                 productId,
                 new VariantRequest("REACT-VALID")
         ).orElseThrow();
-        variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         )));
-        variantService.setActive(created.variantId(), false);
+        setVariantActive(created.variantId(), false);
 
-        assertTrue(variantService.setActive(created.variantId(), true));
+        assertTrue(setVariantActive(created.variantId(), true));
         assertTrue(variantRepository.findById(created.variantId()).orElseThrow().isActive());
     }
 
@@ -411,14 +426,14 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
                 productId,
                 new VariantRequest("REACT-INACTIVE")
         ).orElseThrow();
-        variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         )));
-        variantService.setActive(created.variantId(), false);
+        setVariantActive(created.variantId(), false);
         attributeService.setActive(colorAttributeId, false);
 
         assertThrows(IllegalArgumentException.class, () ->
-                variantService.setActive(created.variantId(), true)
+                setVariantActive(created.variantId(), true)
         );
         assertFalse(variantRepository.findById(created.variantId()).orElseThrow().isActive());
     }
@@ -429,14 +444,14 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
                 productId,
                 new VariantRequest("REACT-DELETED")
         ).orElseThrow();
-        variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge")
         )));
-        variantService.setActive(created.variantId(), false);
+        setVariantActive(created.variantId(), false);
         attributeService.delete(colorAttributeId);
 
         assertThrows(IllegalArgumentException.class, () ->
-                variantService.setActive(created.variantId(), true)
+                setVariantActive(created.variantId(), true)
         );
         assertFalse(variantRepository.findById(created.variantId()).orElseThrow().isActive());
     }
@@ -444,7 +459,8 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void removesSpecificAttributeFromVariant() {
         VariantCreatedResponse created = variantService.create(productId, new VariantRequest("ROSE-REMOVE-ATTR")).orElseThrow();
-        variantService.updateAttributes(created.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(setVariantActive(created.variantId(), true));
+        variantService.updateAttributes(created.variantId(), attributes(created.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge"),
                 new VariantAttributeValueRequest(sizeAttributeId, "50 cm")
         )));
@@ -460,23 +476,51 @@ class VariantServiceIntegrationTest extends PostgresTestSupport {
     @Test
     void findsAllVariantsWithAttributesWithoutNPlusOne() {
         VariantCreatedResponse v1 = variantService.create(productId, new VariantRequest("ROSE-RED-50")).orElseThrow();
-        variantService.updateAttributes(v1.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(setVariantActive(v1.variantId(), true));
+        variantService.updateAttributes(v1.variantId(), attributes(v1.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Rouge"),
                 new VariantAttributeValueRequest(sizeAttributeId, "50 cm")
         )));
 
         VariantCreatedResponse v2 = variantService.create(productId, new VariantRequest("ROSE-WHITE-40")).orElseThrow();
-        variantService.updateAttributes(v2.variantId(), new VariantAttributesUpdateRequest(List.of(
+        assertTrue(setVariantActive(v2.variantId(), true));
+        variantService.updateAttributes(v2.variantId(), attributes(v2.variantId(), List.of(
                 new VariantAttributeValueRequest(colorAttributeId, "Blanc")
         )));
 
-        List<VariantDetailResponse> matrix =
-                variantService.findAllWithAttributesByProductId(productId, "fr", false).orElseThrow();
+        entityManager.flush();
+        entityManager.clear();
+        var statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        boolean previous = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        long before = statistics.getPrepareStatementCount();
+        List<VariantDetailResponse> matrix;
+        try {
+            matrix = variantService.findAllWithAttributesByProductId(productId, "fr", false).orElseThrow();
+            assertEquals(6, statistics.getPrepareStatementCount() - before);
+        } finally {
+            statistics.setStatisticsEnabled(previous);
+        }
 
         assertEquals(2, matrix.size());
         assertEquals("ROSE-RED-50", matrix.get(0).sku());
         assertEquals(2, matrix.get(0).attributes().size());
         assertEquals("ROSE-WHITE-40", matrix.get(1).sku());
         assertEquals(1, matrix.get(1).attributes().size());
+    }
+
+    private long version(UUID variantId) {
+        return variantService.findById(variantId, true).map(value -> value.version()).orElse(0L);
+    }
+
+    private VariantAttributesUpdateRequest attributes(UUID variantId, List<VariantAttributeValueRequest> values) {
+        return new VariantAttributesUpdateRequest(values, version(variantId));
+    }
+    private boolean deleteStoredVariant(UUID variantId) {
+        return variantService.delete(variantId, version(variantId));
+    }
+
+    private boolean setVariantActive(UUID variantId, boolean active) {
+        return variantService.setActive(variantId, active, version(variantId));
     }
 }

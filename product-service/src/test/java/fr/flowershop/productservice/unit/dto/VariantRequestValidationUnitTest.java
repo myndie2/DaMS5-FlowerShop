@@ -119,7 +119,7 @@ class VariantRequestValidationUnitTest {
         VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
                 new VariantAttributeValueRequest(UUID.randomUUID(), "Rouge"),
                 new VariantAttributeValueRequest(UUID.randomUUID(), "M")
-        ));
+        ), 0L);
         Set<ConstraintViolation<VariantAttributesUpdateRequest>> violations = validator.validate(request);
         assertTrue(violations.isEmpty());
     }
@@ -127,14 +127,14 @@ class VariantRequestValidationUnitTest {
     @Test
     void acceptsEmptyAttributesListInUpdateRequest() {
         VariantAttributesUpdateRequest request =
-                new VariantAttributesUpdateRequest(Collections.emptyList());
+                new VariantAttributesUpdateRequest(Collections.emptyList(), 0L);
         Set<ConstraintViolation<VariantAttributesUpdateRequest>> violations = validator.validate(request);
         assertTrue(violations.isEmpty());
     }
 
     @Test
     void rejectsNullAttributesListInUpdateRequest() {
-        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(null);
+        VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(null, 0L);
         Set<ConstraintViolation<VariantAttributesUpdateRequest>> violations = validator.validate(request);
         assertFalse(violations.isEmpty());
     }
@@ -143,7 +143,7 @@ class VariantRequestValidationUnitTest {
     void rejectsNullElementInAttributesList() {
         VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(
                 Collections.singletonList(null)
-        );
+        , 0L);
         Set<ConstraintViolation<VariantAttributesUpdateRequest>> violations = validator.validate(request);
         assertFalse(violations.isEmpty());
     }
@@ -152,7 +152,7 @@ class VariantRequestValidationUnitTest {
     void cascadesValidationToInvalidAttributeValueRequest() {
         VariantAttributesUpdateRequest request = new VariantAttributesUpdateRequest(List.of(
                 new VariantAttributeValueRequest(UUID.randomUUID(), "  ")
-        ));
+        ), 0L);
         Set<ConstraintViolation<VariantAttributesUpdateRequest>> violations = validator.validate(request);
         assertFalse(violations.isEmpty());
     }

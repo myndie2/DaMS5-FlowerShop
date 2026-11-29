@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { I18nextProvider, LANGUAGE_STORAGE_KEY } from "@flowershop/i18n";
 import { createBackofficeLanguageSession } from "../lib/i18n";
 import { App } from "./App";
@@ -12,11 +12,10 @@ afterEach(() => {
 
 async function renderApp(path = "/") {
   const i18n = await createBackofficeLanguageSession().ready;
+  const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] });
   return render(
     <I18nextProvider i18n={i18n}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </I18nextProvider>,
   );
 }

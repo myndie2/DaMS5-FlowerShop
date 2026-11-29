@@ -88,6 +88,29 @@ class ProductServiceIntegrationTest extends PostgresTestSupport {
 
     private UUID vatId;
 
+    @Test
+    void administrativeServiceFindsInactiveProductsWithRealTranslations() {
+        ProductCreatedResponse created = productService.create(new ProductRequest(vatId, List.of(), validTranslations()));
+        ProductSearchCriteria criteria = new ProductSearchCriteria(
+                null, null, null, List.of(), ProductSort.NAME_ASC, 0, 20, null, null, false
+        );
+        var result = productService.searchAdministrative("fr", criteria, false);
+        assertEquals(1, result.totalElements());
+        assertEquals(created.productId(), result.products().getFirst().productId());
+        assertFalse(result.products().getFirst().active());
+        assertEquals(0, productService.search("fr", criteria).totalElements());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void administrativeServiceCannotBeCalledByUser() {
+        ProductSearchCriteria criteria = new ProductSearchCriteria(
+                null, null, null, List.of(), ProductSort.NAME_ASC, 0, 20, null, null, false
+        );
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> productService.searchAdministrative("fr", criteria, null));
+    }
+
     // Prépare une TVA existante pour chaque test.
     @BeforeEach
     void prepareVat() {
