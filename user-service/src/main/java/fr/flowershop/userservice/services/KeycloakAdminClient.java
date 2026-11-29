@@ -80,7 +80,16 @@ public class KeycloakAdminClient {
         }
 
         String userId = extractUserIdFromLocation(response.getHeaders().getLocation());
-        assignDefaultRealmRole(accessToken, userId);
+        try {
+            assignDefaultRealmRole(accessToken, userId);
+        } catch (Exception ex) {
+            deleteUser(userId);
+            if (ex instanceof ResponseStatusException rse) {
+                throw rse;
+            }
+            log.error("Erreur Keycloak lors de l'attribution du rôle {} à l'utilisateur {}", defaultRole, userId, ex);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Impossible d'attribuer le rôle par défaut sur Keycloak.");
+        }
         return userId;
     }
 
