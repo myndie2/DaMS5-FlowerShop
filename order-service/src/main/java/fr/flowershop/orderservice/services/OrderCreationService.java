@@ -75,6 +75,7 @@ public class OrderCreationService {
                 ? new AddressSnapshot("Polytech Montpellier", "Bâtiment 31, place Eugène Bataillon",
                         "34095", "Montpellier Cedex 5", "FR")
                 : addresses.loadOwned(request.deliveryAddressId(), caller);
+        long shippingCents = DeliveryPricing.shippingCents(request.deliveryMode(), address);
         List<OrderLineSnapshot> lines = new ArrayList<>();
         Set<UUID> variants = new HashSet<>();
         for (CartLine item : cart.items()) {
@@ -111,7 +112,7 @@ public class OrderCreationService {
         Order order;
         try {
             order = new Order(caller.subject(), request.cartId(), request.cartVersion(), key, address,
-                    lines, request.deliveryMode() == DeliveryMode.STORE_PICKUP ? 0 : settings.shippingCents(), now,
+                    lines, shippingCents, now,
                     now.plus(settings.paymentWindow()).truncatedTo(ChronoUnit.MICROS), fingerprint, request.deliveryMode());
         } catch (IllegalArgumentException | ArithmeticException exception) {
             throw CheckoutException.conflict("INVALID_TOTAL", "Le montant de cette commande n’est pas payable.");
