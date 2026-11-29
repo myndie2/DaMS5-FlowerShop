@@ -19,6 +19,11 @@ export interface OrderSummary extends OrderView {
   createdAt: string;
 }
 
+export interface OrderDeliveryTransition {
+  to: string;
+  occurredAt: string;
+}
+
 export interface OrderPage {
   content: OrderSummary[];
   page: number;
@@ -32,6 +37,10 @@ export function createOrdersClient(api: ReturnType<typeof createApiClient>) {
       api.request<OrderView>(`order/orders/${encodeURIComponent(orderId)}`, { signal }),
     list: (page: number, signal: AbortSignal) =>
       api.request<OrderPage>(`order/orders?page=${page}`, { signal }),
+    deliveryHistory: (orderId: string, signal: AbortSignal) =>
+      api.request<OrderDeliveryTransition[]>(
+        `order/orders/${encodeURIComponent(orderId)}/delivery/history`, { signal },
+      ),
     create: (body: CreateOrderRequest, idempotencyKey: string, signal: AbortSignal) =>
       api.request<OrderView>("order/orders", {
         method: "POST", signal,

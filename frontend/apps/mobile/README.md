@@ -14,9 +14,32 @@ La connexion mobile et la fusion du panier anonyme seront raccordées au flux d�
 
 ## Notifications
 
-L’onglet **Notifications** indique que les notifications personnelles de
-commande, de paiement et de livraison nécessitent une connexion. Dans cette
-première étape, ouvrir l’onglet dans Expo sans compte et vérifier le message.
-Le contenu lié au compte sera raccordé à la connexion mobile lorsque celle-ci
-sera disponible. L’onglet n’effectue aucun appel aux API de commandes pour
-une session anonyme.
+L’onglet **Notifications** affiche le suivi des commandes, paiements et
+livraisons du compte connecté. Il réutilise la session Keycloak mobile et
+les lectures authentifiées de la Gateway :
+
+- `GET /api/v1/order/orders` pour la liste paginée et l’état actuel.
+  Le statut `PAID` affiche **Paiement confirmé**. La date affichée reste la
+  date de création de la commande.
+- `GET /api/v1/order/orders/{orderId}/delivery/history` pour les transitions
+  datées de livraison ou de retrait, chargées à la demande sur une commande
+  payée. Une réponse 404 s’affiche comme un suivi indisponible.
+
+Sans connexion, l’onglet propose la connexion et n’appelle aucune API de
+commandes. La déconnexion efface le suivi de l’écran. Les informations sont
+relues à l’ouverture de l’onglet. Ce suivi reflète l’état des commandes et
+leur historique de livraison, sans boîte de réception, état lu/non lu ni
+notifications push.
+
+Tester dans un development build Expo avec le client Keycloak
+`flowershop-mobile` et le callback `flowershop://auth/callback` décrits dans
+[le contrat d’authentification](../../../user-service/docs/authentication-contract.md). La Gateway et OrderService attendent
+l’audience `order-service` dans le jeton du client mobile, avec le rôle
+`USER` pour consulter ses propres commandes. Vérifier cette audience dans le
+realm de l’environnement testé si la connexion fonctionne mais que les
+appels Commandes renvoient 401. Le realm versionné déclare le mapper pour
+les nouvelles installations. Sur un realm existant, demander à son équipe
+d’ajouter l’audience au client `flowershop-mobile` si elle manque.
+Avec un compte client, vérifier une commande payée et son suivi, puis
+se déconnecter et vérifier que les informations du compte disparaissent.
+Vérifier également l’état sans commande et la relance après une erreur réseau.
