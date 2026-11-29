@@ -43,6 +43,8 @@ export function Checkout({ cart, disabled, onActive, onPaid }: { cart: Cart; dis
   const [addresses, setAddresses] = useState<DeliveryAddress[]>();
   const [addressId, setAddressId] = useState(() => sessionStorage.getItem(`${storageKey}:address`) || "");
   const [addressError, setAddressError] = useState("");
+  const selectedAddress = addresses?.find((address) => address.id === addressId);
+  const deliverySupported = selectedAddress && selectedAddress.country === "FR" && selectedAddress.city.trim().toLocaleLowerCase("fr-FR") === "montpellier" && /^34(000|070|080|090)$/.test(selectedAddress.postalCode.trim());
   const [addingAddress, setAddingAddress] = useState(false);
   const [selectionLocked, setSelectionLocked] = useState(() => Boolean(sessionStorage.getItem(`${storageKey}:create`)));
   const [savingAddress, setSavingAddress] = useState(false);
@@ -103,20 +105,22 @@ export function Checkout({ cart, disabled, onActive, onPaid }: { cart: Cart; dis
     catch { setError("Impossible de préparer le paiement. Réessayez avec cette commande."); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <section className="checkout"><div className="checkout-heading"><span>01</span><div><h3>Finaliser ma commande</h3><p>Comment souhaitez-vous recevoir vos fleurs ?</p></div></div>
+  return <section className="checkout"><div className="checkout-heading"><div><h3>Finaliser ma commande</h3><p>Comment souhaitez-vous recevoir vos fleurs ?</p></div></div>
     {!order && <fieldset className="delivery-options" disabled={disabled || busy || selectionLocked}><legend>Mode de réception</legend>
       <label className={deliveryMode === "STORE_PICKUP" ? "delivery-choice selected" : "delivery-choice"}><input type="radio" name="deliveryMode" checked={deliveryMode === "STORE_PICKUP"} onChange={() => setDeliveryMode("STORE_PICKUP")} /><span><strong>Retrait en magasin</strong><small>Polytech Montpellier · Gratuit</small></span><span aria-hidden="true">✿</span></label>
-      <label className={deliveryMode === "HOME_DELIVERY" ? "delivery-choice selected" : "delivery-choice"}><input type="radio" name="deliveryMode" checked={deliveryMode === "HOME_DELIVERY"} onChange={() => setDeliveryMode("HOME_DELIVERY")} /><span><strong>Livraison à domicile</strong><small>Frais calculés à la commande</small></span><span aria-hidden="true">↗</span></label>
+      <label className={deliveryMode === "HOME_DELIVERY" ? "delivery-choice selected" : "delivery-choice"}><input type="radio" name="deliveryMode" checked={deliveryMode === "HOME_DELIVERY"} onChange={() => setDeliveryMode("HOME_DELIVERY")} /><span><strong>Livraison à domicile</strong><small>Montpellier · 3,00 €</small></span><span aria-hidden="true">↗</span></label>
     </fieldset>}
     {!order && deliveryMode === "HOME_DELIVERY" && <div className="delivery-address"><label htmlFor="delivery-address">Adresse de livraison</label>
       {addresses && addresses.length > 0 && <select disabled={selectionLocked} id="delivery-address" value={addressId} onChange={(e) => setAddressId(e.target.value)}><option value="">Choisir une adresse</option>{addresses.map((a) => <option key={a.id} value={a.id}>{a.address}, {a.postalCode} {a.city}</option>)}</select>}
       {addresses && addresses.length === 0 && <p>Vous n’avez pas encore d’adresse enregistrée.</p>}
+      {selectedAddress && !deliverySupported && <p role="alert">La livraison est disponible uniquement à Montpellier (34000, 34070, 34080 ou 34090). Choisissez une autre adresse ou le retrait gratuit.</p>}
+      {deliverySupported && <p>Livraison à Montpellier : 3,00 € ajoutés au total de votre commande.</p>}
       {addresses && !addingAddress && !selectionLocked && <button type="button" className="address-add" onClick={() => setAddingAddress(true)}>+ Ajouter une adresse</button>}
       {addingAddress && <form className="address-form" onSubmit={(e) => void saveAddress(e)}><label>Adresse<input name="address" required autoComplete="address-line1" /></label><label>Complément <span>(facultatif)</span><input name="addressLine2" autoComplete="address-line2" /></label><div><label>Code postal<input name="postalCode" required minLength={4} maxLength={10} autoComplete="postal-code" /></label><label>Ville<input name="city" required autoComplete="address-level2" /></label></div><p>France</p><button type="submit" disabled={savingAddress}>{savingAddress ? "Enregistrement…" : "Enregistrer l’adresse"}</button></form>}
       {addressError && <p role="alert">{addressError}</p>}</div>}
     {order && <p className="checkout-caption">Le montant et le mode de réception sont confirmés par votre commande.</p>}
     {!stripe && <p role="alert">Le paiement de test n’est pas encore configuré.</p>}
-    {!order && <button className="button" disabled={disabled || busy || !stripe || (deliveryMode === "HOME_DELIVERY" && !addressId)} onClick={() => void create()}>{busy ? "Création…" : "Créer la commande"}</button>}
+    {!order && <button className="button" disabled={disabled || busy || !stripe || (deliveryMode === "HOME_DELIVERY" && !deliverySupported)} onClick={() => void create()}>{busy ? "Création…" : "Créer la commande"}</button>}
     {order && <>{order.status === "PAID" ? <div className="checkout-success" role="status"><span aria-hidden="true">✓</span><div><h3>Merci pour votre commande !</h3><p>Votre paiement est confirmé. Nous avons bien reçu votre commande.</p><Link to="?view=orders">Voir mes commandes →</Link></div></div> : <><p>Commande : {order.status === "PENDING_STOCK" ? "réservation du stock en cours" : order.status === "PENDING_PAYMENT" ? "en attente de paiement" : order.status}</p><p>Total de la commande : {new Intl.NumberFormat("fr-FR", { style: "currency", currency: order.currency }).format(order.totalCents / 100)}</p></>}
       {order.status === "PENDING_PAYMENT" && !paymentSecret && !submitted && <button className="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Préparation…" : "Passer au paiement"}</button>}
       {order.status === "PENDING_PAYMENT" && paymentSecret && !submitted && stripe && <Elements stripe={stripe} options={{ clientSecret: paymentSecret }}><PaymentForm onSubmitted={() => { setPaymentSecret(""); setSubmitted(true); }} /></Elements>}
