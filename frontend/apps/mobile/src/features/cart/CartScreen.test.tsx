@@ -5,6 +5,15 @@ import { useEffect, type PropsWithChildren } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { CartScreen } from "./CartScreen";
 
+const getAccessToken = vi.hoisted(() => async () => "test-token");
+vi.mock("../auth/MobileAuth", () => ({ useMobileAuth: () => ({ getAccessToken }) }));
+vi.mock("./client", async () => {
+  const { createAnonymousCartClient } = await import("@flowershop/api-client");
+  const { getApiClient } = await import("../../lib/api");
+  return { authenticatedCart: () => createAnonymousCartClient(getApiClient()), mergeAnonymousCart: async () => undefined };
+});
+vi.mock("./Checkout", () => ({ Checkout: () => null }));
+
 const fetcher = vi.hoisted(() => vi.fn<typeof fetch>());
 
 vi.mock("../../lib/api", () => ({

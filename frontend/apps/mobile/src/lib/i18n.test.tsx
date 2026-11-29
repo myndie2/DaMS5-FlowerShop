@@ -20,6 +20,15 @@ const storage = vi.hoisted(() => {
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: storage.read, setItem: storage.write },
 }));
+vi.mock("../features/auth/MobileAuth", () => ({
+  MobileAuthProvider: ({ children }: PropsWithChildren) => <>{children}</>,
+  useMobileAuth: () => ({ authenticated: false, logout: vi.fn() }),
+}));
+vi.mock("@stripe/stripe-react-native", () => ({
+  StripeProvider: ({ children }: PropsWithChildren) => <>{children}</>,
+  useStripe: () => ({ handleURLCallback: vi.fn() }),
+}));
+vi.mock("expo-linking", () => ({ getInitialURL: async () => null, addEventListener: () => ({ remove: () => undefined }) }));
 vi.mock("expo-status-bar", () => ({ StatusBar: () => null }));
 vi.mock("expo-router", () => ({
   Stack: Object.assign(() => <div>Navigation prête</div>, { Screen: () => null }),
