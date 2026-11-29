@@ -13,7 +13,11 @@ afterEach(() => {
 async function renderApp(path = "/") {
   const i18n = await createBackofficeLanguageSession().ready;
   const router = createMemoryRouter([{ path: "*", element: <App /> }], { initialEntries: [path] });
-  return render(<I18nextProvider i18n={i18n}><RouterProvider router={router} /></I18nextProvider>);
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <RouterProvider router={router} />
+    </I18nextProvider>,
+  );
 }
 
 it("navigue entre le tableau de bord et la présentation", async () => {

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useBeforeUnload, useBlocker } from "react-router-dom";
+import { useBeforeUnload } from "react-router-dom";
+import { useNavigationProtection } from "../navigation/NavigationProtection";
 import { useTranslation } from "@flowershop/i18n";
 
 type RegisterDraft = (id: string, dirty: boolean) => void;
@@ -22,7 +23,7 @@ export function CatalogueDraftProvider({ children }: { children: ReactNode }) {
     if (dirty) next.add(id); else next.delete(id);
     return next;
   }), []);
-  const blocker = useBlocker(drafts.size > 0);
+  const { blocker, active } = useNavigationProtection("catalogue", drafts.size > 0);
   const proceeding = useRef(false);
   const proceed = useCallback(() => {
     if (blocker.state !== "blocked" || proceeding.current) return;
@@ -31,8 +32,8 @@ export function CatalogueDraftProvider({ children }: { children: ReactNode }) {
   }, [blocker]);
   useEffect(() => {
     if (blocker.state === "unblocked") proceeding.current = false;
-    else if (blocker.state === "blocked" && drafts.size === 0) proceed();
-  }, [blocker.state, drafts.size, proceed]);
+    else if (active && blocker.state === "blocked" && drafts.size === 0) proceed();
+  }, [active, blocker.state, drafts.size, proceed]);
   useBeforeUnload(useCallback((event: BeforeUnloadEvent) => {
     if (drafts.size === 0) return;
     event.preventDefault();
@@ -40,7 +41,7 @@ export function CatalogueDraftProvider({ children }: { children: ReactNode }) {
   }, [drafts.size]));
   return <DraftContext.Provider value={register}>
     {children}
-    {blocker.state === "blocked" && <CatalogueAbandonDialog stay={() => blocker.reset()} abandon={() => setDrafts(new Set())} />}
+    {active && blocker.state === "blocked" && <CatalogueAbandonDialog stay={() => blocker.reset()} abandon={() => setDrafts(new Set())} />}
   </DraftContext.Provider>;
 }
 

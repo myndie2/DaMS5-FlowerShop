@@ -21,7 +21,9 @@ void Promise.all([backofficeLanguage.ready, auth.initialize()]).then(([i18n]) =>
   const router = createBrowserRouter([{ path: "*", element: <App /> }], { basename: import.meta.env.BASE_URL });
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <I18nextProvider i18n={i18n}><RouterProvider router={router} /></I18nextProvider>
+      <I18nextProvider i18n={i18n}>
+        <RouterProvider router={router} />
+      </I18nextProvider>
     </StrictMode>,
   );
 });

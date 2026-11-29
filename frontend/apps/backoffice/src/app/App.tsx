@@ -2,8 +2,12 @@ import { AuthControls } from "../features/authentication/AuthControls";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import { availableLanguages, changeLanguage, useTranslation } from "@flowershop/i18n";
-import { createCatalogueClient, createProductAdminClient, createPromotionAdminClient } from "@flowershop/api-client";
+import { createCatalogueClient, createProductAdminClient, createPromotionAdminClient, createVariantInventoryAdminClient } from "@flowershop/api-client";
 import { CatalogueDraftProvider } from "../features/catalogue/CatalogueDraftProtection";
+import { NavigationProtectionProvider } from "../features/navigation/NavigationProtection";
+import { useAuth } from "../features/authentication/useAuth";
+import { InventoryProtectionProvider } from "../features/inventory/InventoryProtection";
+import { InventoryPage } from "../features/inventory/InventoryPage";
 import { PromotionsPage } from "../features/promotions/PromotionsPage";
 import { RequireAuth } from "../features/authentication/RequireAuth";
 import { getApiClient } from "../lib/api";
@@ -25,6 +29,7 @@ function AdminLayout() {
           <NavLink to="/references/categories">{t("products.categories")}</NavLink>
           <NavLink to="/references/attributes">{t("catalogue.attributes")}</NavLink>
           <NavLink to="/references/vats">{t("references.vats")}</NavLink>
+          <NavLink to="/inventory">{t("inventory.title")}</NavLink>
           <NavLink to="/about">{t("backoffice.about")}</NavLink>
         </nav>
         <label>
@@ -60,25 +65,35 @@ function ReferenceRoute({ kind }: { kind: "categories" | "attributes" | "vats" }
   return <Suspense fallback={<p role="status">{t("products.loading")}</p>}><ReferencePage key={kind} client={client} kind={kind} /></Suspense>;
 }
 
+function InventoryRoute() {
+  const clients = useMemo(() => {
+    const transport = getApiClient();
+    return { catalogue: createCatalogueClient(transport), inventory: createVariantInventoryAdminClient(transport) };
+  }, []);
+  return <InventoryPage {...clients} />;
+}
+
 export function App() {
+  const session = useAuth();
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   useEffect(() => { document.documentElement.lang = language; }, [language]);
-  return <CatalogueDraftProvider>
-    <a className="skip-link" href="#main-content">{t("backoffice.skip")}</a>
-    <Routes>
-      <Route element={<AdminLayout />}>
-        <Route index element={<HomePage />} />
-        <Route element={<RequireAuth roles={["ADMIN"]} />}>
-          <Route path="promotions" element={<PromotionsRoute />} />
-          <Route path="products" element={<ProductsRoute />} />
-          <Route path="references/categories" element={<ReferenceRoute kind="categories" />} />
-          <Route path="references/attributes" element={<ReferenceRoute kind="attributes" />} />
-          <Route path="references/vats" element={<ReferenceRoute kind="vats" />} />
+  return <NavigationProtectionProvider><CatalogueDraftProvider><InventoryProtectionProvider authorized={session.isAuthenticated && session.hasRole("ADMIN")}>
+      <a className="skip-link" href="#main-content">{t("backoffice.skip")}</a>
+      <Routes>
+        <Route element={<AdminLayout />}>
+          <Route index element={<HomePage />} />
+          <Route element={<RequireAuth roles={["ADMIN"]} />}>
+            <Route path="promotions" element={<PromotionsRoute />} />
+            <Route path="products" element={<ProductsRoute />} />
+            <Route path="references/categories" element={<ReferenceRoute kind="categories" />} />
+            <Route path="references/attributes" element={<ReferenceRoute kind="attributes" />} />
+            <Route path="references/vats" element={<ReferenceRoute kind="vats" />} />
+            <Route path="inventory" element={<InventoryRoute />} />
+          </Route>
+          <Route path="about" element={<h1>{t("backoffice.about")}</h1>} />
+          <Route path="*" element={<><h1>{t("notFound.title")}</h1><p>{t("notFound.description")}</p><Link to="/">{t("notFound.back")}</Link></>} />
         </Route>
-        <Route path="about" element={<h1>{t("backoffice.about")}</h1>} />
-        <Route path="*" element={<><h1>{t("notFound.title")}</h1><p>{t("notFound.description")}</p><Link to="/">{t("notFound.back")}</Link></>} />
-      </Route>
-    </Routes>
-  </CatalogueDraftProvider>;
+      </Routes>
+  </InventoryProtectionProvider></CatalogueDraftProvider></NavigationProtectionProvider>;
 }
