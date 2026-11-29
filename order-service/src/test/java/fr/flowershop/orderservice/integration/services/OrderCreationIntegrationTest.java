@@ -136,11 +136,21 @@ class OrderCreationIntegrationTest extends PostgresTestSupport {
     void homeDeliveryUsesOwnedAddressAndConfiguredShipping() {
         var request = new CreateOrderRequest(cartId, 7L, addressId, null, DeliveryMode.HOME_DELIVERY);
         var created = service.create(request, "home", alice());
-        assertEquals(500, created.order().shippingCents());
+        assertEquals(300, created.order().shippingCents());
         assertEquals(DeliveryMode.HOME_DELIVERY, created.order().deliveryMode());
         assertEquals("1 rue Test", orders.findById(created.order().id()).orElseThrow().getAddress().getAddressLine());
         assertEquals(400, assertThrows(CheckoutException.class, () -> service.create(
                 new CreateOrderRequest(cartId, 7L, null, null, DeliveryMode.HOME_DELIVERY), "other", alice())).getStatus().value());
+    }
+
+    @Test
+    void outsideDeliveryAreaCannotCreateOrder() {
+        when(addresses.loadOwned(eq(addressId), any())).thenReturn(
+                new AddressSnapshot("Alice", "1 rue Test", "75000", "Paris", "FR"));
+        var request = new CreateOrderRequest(cartId, 7L, addressId, null, DeliveryMode.HOME_DELIVERY);
+        var error = assertThrows(CheckoutException.class, () -> service.create(request, "paris", alice()));
+        assertEquals("DELIVERY_AREA_UNAVAILABLE", error.getCode());
+        assertEquals(0, orders.count());
     }
 
     @Test
@@ -156,7 +166,7 @@ class OrderCreationIntegrationTest extends PostgresTestSupport {
                         .authorities(new SimpleGrantedAuthority("ROLE_USER")))
                         .header("Idempotency-Key", "buy-1").contentType(MediaType.APPLICATION_JSON).content(body("")))
                 .andExpect(status().isCreated()).andExpect(header().exists("Location"))
-                .andExpect(jsonPath("$.totalCents").value(4498))
+                .andExpect(jsonPath("$.totalCents").value(4298))
                 .andExpect(jsonPath("$.items[0].unitPriceCents").value(1999))
                 .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
                 .andExpect(jsonPath("$.customerSubject").doesNotExist());
@@ -197,7 +207,7 @@ class OrderCreationIntegrationTest extends PostgresTestSupport {
         var result = service.create(request(null), "key", alice());
         when(catalog.revalidate(any(), any())).thenReturn(line(productId, variantId, 2, 9999));
         when(addresses.loadOwned(any(), any())).thenReturn(new AddressSnapshot("Changed", "Changed", "75000", "Paris", "FR"));
-        assertEquals(4498, service.get(result.order().id(), "alice").totalCents());
+        assertEquals(4298, service.get(result.order().id(), "alice").totalCents());
         assertEquals("Montpellier", orders.findById(result.order().id()).orElseThrow().getAddress().getCity());
         mvc.perform(get("/orders/" + result.order().id()).with(jwt().jwt(token -> token.subject("bob"))
                         .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
@@ -244,7 +254,7 @@ class OrderCreationIntegrationTest extends PostgresTestSupport {
                 .thenReturn(line(secondProduct, secondVariant, 1, 3000));
         when(promotions.discounts(eq("ROSES"), anyList(), any())).thenReturn(List.of(1000L, 0L));
         OrderView result = service.create(request(" roses "), "promo", alice()).order();
-        assertEquals(6498, result.totalCents());
+        assertEquals(6298, result.totalCents());
         assertEquals(1000, result.items().get(0).discountCents());
         assertEquals(0, result.items().get(1).discountCents());
     }
