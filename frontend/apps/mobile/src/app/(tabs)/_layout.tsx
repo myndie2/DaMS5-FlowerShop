@@ -27,6 +27,10 @@ export default function TabsLayout() {
       />
       <Tabs.Screen name="orders" options={{ title: "Commandes", tabBarIcon: () => <Text style={{ fontSize: 21 }}>📦</Text>, href: authenticated ? undefined : null }} />
       <Tabs.Screen
+        name="notifications"
+        options={{ title: t("notifications.title"), tabBarIcon: () => null }}
+      />
+      <Tabs.Screen
         name="account"
         options={{ title: t("mobile.account"), tabBarIcon: () => <Text style={{ fontSize: 21 }}>👤</Text>, href: authenticated ? undefined : null }}
       />
