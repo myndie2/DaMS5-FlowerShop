@@ -34,7 +34,7 @@ public class OrderConsultationService {
     }
 
     public OrderDetailView ownOrder(UUID id, String subject) {
-        return detail(orders.findByIdAndCustomerSubject(id, subject).orElseThrow(OrderConsultationService::notFound));
+        return detail(orders.findByIdAndCustomerSubject(id, subject).orElseThrow(OrderConsultationService::notFound), true);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -44,12 +44,13 @@ public class OrderConsultationService {
 
     @PreAuthorize("hasRole('ADMIN')")
     public OrderDetailView anyOrder(UUID id) {
-        return detail(orders.findWithItemsById(id).orElseThrow(OrderConsultationService::notFound));
+        return detail(orders.findWithItemsById(id).orElseThrow(OrderConsultationService::notFound), false);
     }
 
-    private OrderDetailView detail(Order order) {
+    private OrderDetailView detail(Order order, boolean includeDeliveryAddress) {
         return OrderDetailView.from(order, payments.findByOrderIdOrderByCreatedAtAscIdAsc(order.getId()),
-                refunds.findByOrderIdOrderByCreatedAtAscIdAsc(order.getId()), deliveries.findByOrderId(order.getId()).orElse(null));
+                refunds.findByOrderIdOrderByCreatedAtAscIdAsc(order.getId()), deliveries.findByOrderId(order.getId()).orElse(null),
+                includeDeliveryAddress);
     }
 
     private Specification<Order> filters(OrderQuery query) {

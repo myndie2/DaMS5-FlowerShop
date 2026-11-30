@@ -85,7 +85,7 @@ export function createApiClient({
 }
 
 export { createAnonymousCartClient, type Cart, type CartItem } from "./cart";
-export { createOrdersClient, type OrderPage, type OrderSummary } from "./orders";
+export { createOrdersClient, type OrderPage, type OrderSummary, type OrderDetail } from "./orders";
 export { createPromotionAdminClient, type Promotion, type PromotionInput } from "./promotions";
 export { createUserClient } from "./users/client";
 export type {
