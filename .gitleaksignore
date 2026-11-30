@@ -11,3 +11,6 @@ f5f28338db3e4cf8038c7d6d23f2c00a25e6547f:user-service/README:generic-api-key:116
 # Secret de test fictif du webhook Stripe.
 109017def587ff60c3f921e86cd67995221b7ae2:order-service/src/test/java/fr/flowershop/orderservice/services/StripeWebhookIntegrationTest.java:generic-api-key:24
 d313715582eecbe9f4d9409c87e7571e8944900c:order-service/src/test/java/fr/flowershop/orderservice/services/StripeWebhookIntegrationTest.java:generic-api-key:24
+
+# Fausse clé publique Stripe utilisée uniquement dans un test unitaire.
+20f4de908785f1140a041dbf67208994f5c5f1fd:frontend/apps/storefront/src/features/cart/Checkout.test.tsx:generic-api-key:15

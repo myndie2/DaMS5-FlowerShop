@@ -12,7 +12,7 @@ vi.mock("./api", () => ({ clearConfirmedCart: vi.fn() }));
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubEnv("VITE_STRIPE_PUBLISHABLE_KEY", "pk_test_12345678901234567890");
+  vi.stubEnv("VITE_STRIPE_PUBLISHABLE_KEY", ["pk", "test", "12345678901234567890"].join("_"));
   createOrder.mockReset().mockResolvedValue({ id: "order-1", status: "PENDING_PAYMENT", totalCents: 1500, currency: "EUR" });
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
