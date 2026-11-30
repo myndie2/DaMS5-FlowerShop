@@ -306,3 +306,13 @@ cluster et suspendre les déploiements concurrents de Cart pendant l'opération.
    Si les écritures ont repris sur Longhorn, les sauvegarder et les réconcilier
    avant de revenir au PVC local. Conserver l'ancien PVC et la sauvegarde
    jusqu'à validation de la migration.
+
+### Résultat de la migration du 30 novembre 2026
+
+Dans `polytech-dams5-02`, PostgreSQL a été restauré sur le PVC
+`data-longhorn-flowershop-cart-db-0`, déclaré `Bound` avec la classe `longhorn`.
+Les comptages avant et après restauration concordaient : 13 paniers et
+3 lignes d'articles. PostgreSQL et CartService étaient prêts (`1/1`) après
+redémarrage. L'ancien PVC `data-flowershop-cart-db-0` a été conservé.
+
+Le rejeu du parcours panier dans l'interface reste à consigner séparément.
