@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { CatalogueClient, Category, ProductAdminClient, ProductAdminSearchParams } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueLabel } from "../../lib/catalogue-label";
 import { ProductForm } from "./ProductForm";
 import { ProductDetail } from "./ProductDetail";
 import { productError, useProductsRead } from "./useProducts";
@@ -17,13 +18,13 @@ function ProductList({ client, params, categories, select, page }: {
   if (result.status === "loading") return <p role="status">{t("products.loading")}</p>;
   if (result.status === "error") return <div role="alert"><p>{t(productError(result.error))}</p><button type="button" onClick={reload}>{t("products.retry")}</button></div>;
   return <>
-    {result.data.products.length === 0 ? <p>{t("products.empty")}</p> : <div className="products-table" role="region" aria-label={t("products.title")} tabIndex={0}><table>
+    {result.data.products.length === 0 ? <p>{t("products.empty")}</p> : <div className="products-panel products-table" role="region" aria-label={t("products.title")} tabIndex={0}><table>
       <caption>{t("products.title")}</caption><thead><tr><th scope="col">{t("products.name")}</th><th scope="col">{t("products.status")}</th><th scope="col">{t("products.categories")}</th></tr></thead>
-      <tbody>{result.data.products.map((product) => <tr key={product.productId}><th scope="row"><button type="button" onClick={() => select(product.productId)}>{product.name}</button></th>
+      <tbody>{result.data.products.map((product) => <tr key={product.productId}><th scope="row"><button type="button" onClick={() => select(product.productId)}>{formatCatalogueLabel(product.name)}</button></th>
         <td>{t(product.active ? "products.active" : "products.inactive")}</td>
-        <td>{categories.filter((category) => product.categoryIds.includes(category.categoryId)).map((category) => category.name).join(", ") || "—"}</td></tr>)}</tbody>
+        <td>{categories.filter((category) => product.categoryIds.includes(category.categoryId)).map((category) => formatCatalogueLabel(category.name)).join(", ") || "—"}</td></tr>)}</tbody>
     </table></div>}
-    <nav aria-label={t("catalogue.pagination")}><button type="button" disabled={result.data.page === 0} onClick={() => page(result.data.page - 1)}>{t("catalogue.previous")}</button>{" "}
+    <nav className="management-actions" aria-label={t("catalogue.pagination")}><button type="button" disabled={result.data.page === 0} onClick={() => page(result.data.page - 1)}>{t("catalogue.previous")}</button>{" "}
       <span>{t("catalogue.page", { page: result.data.page + 1, pages: Math.max(1, result.data.totalPages) })}</span>{" "}
       <button type="button" disabled={result.data.page + 1 >= result.data.totalPages} onClick={() => page(result.data.page + 1)}>{t("catalogue.next")}</button>
     </nav>
@@ -85,7 +86,7 @@ export function ProductsPage({ client, catalogue }: { client: ProductAdminClient
           <form className="products-filters" onSubmit={filter}>
             <label>{t("products.search")}<input name="search" type="search" maxLength={100} defaultValue={params.search} /></label>
             <label>{t("products.sku")}<input name="sku" type="search" maxLength={50} defaultValue={params.sku} /></label>
-            <label>{t("products.categories")}<select name="categoryId" defaultValue={params.categoryId ?? ""}><option value="">{t("products.all")}</option>{categoryRows.map((category) => <option key={category.categoryId} value={category.categoryId}>{category.name}</option>)}</select></label>
+            <label>{t("products.categories")}<select name="categoryId" defaultValue={params.categoryId ?? ""}><option value="">{t("products.all")}</option>{categoryRows.map((category) => <option key={category.categoryId} value={category.categoryId}>{formatCatalogueLabel(category.name)}</option>)}</select></label>
             <label>{t("products.status")}<select name="active" defaultValue={params.active === undefined ? "" : String(params.active)}><option value="">{t("products.all")}</option><option value="true">{t("products.active")}</option><option value="false">{t("products.inactive")}</option></select></label>
             <label>{t("catalogue.sort")}<select name="sort" defaultValue={params.sort}><option value="NAME_ASC">{t("catalogue.nameAsc")}</option><option value="NAME_DESC">{t("catalogue.nameDesc")}</option></select></label>
             <button type="submit">{t("catalogue.apply")}</button>

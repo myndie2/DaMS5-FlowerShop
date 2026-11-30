@@ -1,6 +1,7 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { type CatalogueLanguage, type ProductAdminClient, type Vat } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueLabel } from "../../lib/catalogue-label";
 import "../products/products.css";
 import { CatalogueAbandonDialog, useCatalogueDraft } from "../catalogue/CatalogueDraftProtection";
 import { WriteFeedback } from "../products/ProductForm";
@@ -34,28 +35,52 @@ export function ReferencePage({ client, kind }: { client: ProductAdminClient; ki
   const visible = result.status === "success" ? result.data.filter(({ name, code, vat }) =>
     [name, code, vat?.country, vat?.rate].join(" ").toLocaleLowerCase(language)
       .includes(search.trim().toLocaleLowerCase(language))) : [];
+  const title = t(titles[kind]);
+  const rateFormat = new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 2 });
   function saved() { setEditor(undefined); reload(); }
 
   return <section className="products">
-    <h1>{t(titles[kind])}</h1>
+    <h1>{title}</h1>
     <label>{t("references.search")}<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-    <button type="button" disabled={!!editor} onClick={() => setEditor({ mode: "edit" })}>{t("references.create")}</button>
+    <div className="management-actions">
+      <button type="button" disabled={!!editor} onClick={() => setEditor({ mode: "edit" })}>{t("references.create")}</button>
+      <button type="button" disabled={result.status === "loading"} onClick={reload}>{t("products.retry")}</button>
+    </div>
     {kind === "attributes" && <p>{t("references.attributeDependencies")}</p>}
     {result.status === "loading" && <p role="status">{t("products.loading")}</p>}
     {result.status === "error" && <p role="alert">{t(productError(result.error))}</p>}
-    <button type="button" disabled={result.status === "loading"} onClick={reload}>{t("products.retry")}</button>
     {result.status === "success" && (visible.length === 0 ? <p>{t("references.empty")}</p> :
-      <ul>{visible.map((entry) => <li key={entry.id}>
-        {entry.name}{entry.code && ` · ${entry.code}`}
-        {entry.vat && ` · ${entry.vat.country} · ${new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 2 }).format(entry.vat.rate / 100)}`}
-        {entry.active !== undefined && ` · ${t(entry.active ? "products.active" : "products.inactive")}`}{" "}
-        <button type="button" disabled={!!editor} onClick={() => setEditor({ mode: "edit", entry })}>{t("references.edit")}</button>{" "}
-        {kind !== "vats" && <>
-          <button type="button" disabled={!!editor} onClick={() => setEditor({ mode: "status", entry })}>
-            {t(entry.active ? "products.deactivate" : "products.activate")}
-          </button>{" "}<button type="button" disabled={!!editor} onClick={() => setEditor({ mode: "delete", entry })}>{t("products.delete")}</button>
-        </>}
-      </li>)}</ul>)}
+      <div className="products-panel products-table" role="region" aria-label={title} tabIndex={0}>
+        <table>
+          <caption>{title}</caption>
+          <thead><tr>
+            <th scope="col">{t("products.name")}</th>
+            {kind === "attributes" && <th scope="col">{t("references.code")}</th>}
+            {kind === "vats" ? <>
+              <th scope="col">{t("references.country")}</th>
+              <th scope="col">{t("references.rate")}</th>
+            </> : <th scope="col">{t("products.status")}</th>}
+            <th scope="col">{t("products.variantActions")}</th>
+          </tr></thead>
+          <tbody>{visible.map((entry) => <tr key={entry.id}>
+            <th scope="row">{formatCatalogueLabel(entry.name)}</th>
+            {kind === "attributes" && <td>{entry.code}</td>}
+            {kind === "vats" ? <>
+              <td>{entry.vat?.country}</td>
+              <td>{entry.vat && rateFormat.format(entry.vat.rate / 100)}</td>
+            </> : <td>{entry.active === undefined ? "—" : t(entry.active ? "products.active" : "products.inactive")}</td>}
+            <td><div className="management-actions">
+              <button type="button" disabled={!!editor} onClick={() => setEditor({ mode: "edit", entry })}>{t("references.edit")}</button>
+              {kind !== "vats" && <>
+                <button type="button" disabled={!!editor} onClick={() => setEditor({ mode: "status", entry })}>
+                  {t(entry.active ? "products.deactivate" : "products.activate")}
+                </button>
+                <button type="button" disabled={!!editor} onClick={() => setEditor({ mode: "delete", entry })}>{t("products.delete")}</button>
+              </>}
+            </div></td>
+          </tr>)}</tbody>
+        </table>
+      </div>)}
     {editor?.mode === "edit" && (kind === "vats"
       ? <VatForm client={client} vat={editor.entry?.vat} saved={saved} cancel={() => setEditor(undefined)} />
       : <TranslatedReferenceEditor client={client} kind={kind} entry={editor.entry} saved={saved} refresh={reload} cancel={() => setEditor(undefined)} />)}
@@ -67,9 +92,11 @@ export function ReferencePage({ client, kind }: { client: ProductAdminClient; ki
         if (!signal.aborted) saved();
       });
     }}>
-      <p>{t(editor.mode === "delete" ? "references.confirmDelete" : "references.confirmStatus", { name: editor.entry.name })}</p>
-      <button type="submit" disabled={operation.pending || operation.uncertain}>{t("products.confirm")}</button>
-      <button type="button" disabled={operation.pending || operation.uncertain} onClick={() => { setEditor(undefined); reload(); }}>{t("products.cancel")}</button>
+      <p>{t(editor.mode === "delete" ? "references.confirmDelete" : "references.confirmStatus", { name: formatCatalogueLabel(editor.entry.name) })}</p>
+      <div className="management-actions">
+        <button type="submit" disabled={operation.pending || operation.uncertain}>{t("products.confirm")}</button>
+        <button type="button" disabled={operation.pending || operation.uncertain} onClick={() => { setEditor(undefined); reload(); }}>{t("products.cancel")}</button>
+      </div>
       <WriteFeedback operation={operation} verify={async (signal) => {
         await load(signal);
         if (!signal.aborted) saved();
@@ -126,7 +153,7 @@ function TranslatedReferenceForm({ client, kind, entry, saved, refresh, cancel, 
         await client.updateCategoryTranslation(entry.id, translation, { signal });
         if (!signal.aborted) {
           setSavedNames((previous) => previous.map((name, index) => index === languageIndex ? translation.name : name));
-          setSavedLanguage(languages[languageIndex]?.code.toUpperCase());
+          setSavedLanguage(languages[languageIndex]?.name);
           refresh();
         }
         return;
@@ -137,17 +164,17 @@ function TranslatedReferenceForm({ client, kind, entry, saved, refresh, cancel, 
 
   return <form aria-label={t(entry ? "references.edit" : "references.create")} onSubmit={submit}>
     {discard && <CatalogueAbandonDialog stay={() => setDiscard(false)} abandon={cancel} />}
-    <fieldset disabled={operation.pending || operation.uncertain}>
+    <fieldset className="reference-fields" disabled={operation.pending || operation.uncertain}>
       {kind === "attributes" && <label>{t("references.code")}<input required pattern="[A-Z0-9_]{2,50}" value={code}
         onChange={(e) => setCode(e.target.value)} /></label>}
       {singleLanguage && <label>{t("common.language")}<select value={languageIndex} onChange={(e) => setLanguageIndex(Number(e.target.value))}>
-        {languages.map((language, index) => <option key={language.languageId} value={index}>{language.code.toUpperCase()}</option>)}
+        {languages.map((language, index) => <option key={language.languageId} value={index}>{language.name}</option>)}
       </select></label>}
       {languages.map((language, index) => (!singleLanguage || index === languageIndex) && <label key={language.languageId}>
-        {t("products.name")} ({language.code.toUpperCase()})
+        {t("products.name")} ({language.name})
         <input value={values[index]} required maxLength={100} onChange={(e) => setValues(values.map((x, i) => i === index ? e.target.value : x))} />
       </label>)}
-      {singleLanguage && <p>{t("references.saveLanguageHint", { language: languages[languageIndex]?.code.toUpperCase() })}</p>}
+      {singleLanguage && <p>{t("references.saveLanguageHint", { language: languages[languageIndex]?.name })}</p>}
       {savedLanguage && <p role="status">{t("references.languageSaved", { language: savedLanguage })}</p>}
       <button type="submit">{t("references.save")}</button>
     </fieldset>
@@ -179,7 +206,7 @@ function VatForm({ client, vat, saved, cancel }: { client: ProductAdminClient; v
     });
   }}>
     {discard && <CatalogueAbandonDialog stay={() => setDiscard(false)} abandon={cancel} />}
-    <fieldset disabled={operation.pending || operation.uncertain}>
+    <fieldset className="reference-fields" disabled={operation.pending || operation.uncertain}>
       <label>{t("products.name")}<input required maxLength={100} value={label} onChange={(e) => {
         setLabel(e.target.value); setConfirmation(false);
       }} /></label>
@@ -190,7 +217,7 @@ function VatForm({ client, vat, saved, cancel }: { client: ProductAdminClient; v
         setRate(e.target.value); setConfirmation(false);
       }} /></label>
       {confirmation && <p role="status">{t("references.confirmVat")}</p>}
-      {server && <p>{t("references.serverVat", { label: server.label, country: server.country, rate: server.rate, version: server.version })}</p>}
+      {server && <p>{t("references.serverVat", { label: formatCatalogueLabel(server.label), country: server.country, rate: server.rate, version: server.version })}</p>}
       {!safeVersion && <p role="alert">{t("products.unsafeVersion")}</p>}
       <button type="submit" disabled={invalid || !safeVersion || operation.conflict}>{t(confirmation ? "products.confirm" : "references.save")}</button>
     </fieldset>

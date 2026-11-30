@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ApiError, type CatalogueClient, type ProductSearchItem, type ProductSearchParams, type VariantInventoryAdminClient, type VariantStockResponse, type VariantPriceResponse, type VariantWithAttributes, type ProductVariantStockResponse } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueAttributes, formatCatalogueLabel } from "../../lib/catalogue-label";
 import "./inventory.css";
 import { editionKey, InventoryMemoryBoundary, useInventoryMemory, useInventorySnapshot } from "./InventoryMemory";
 import { InventoryEditor } from "./InventoryEditor";
@@ -62,7 +63,7 @@ function InventoryManagement({ catalogue, inventory }: Clients) {
       <label>{t("inventory.sku")}<input name="sku" type="search" defaultValue={params.sku} /></label>
       <label>{t("catalogue.category")}<select name="categoryId" defaultValue={params.categoryId ?? ""} disabled={categories.state.status !== "success"}>
         <option value="">{t("catalogue.allCategories")}</option>
-        {categories.state.status === "success" && categories.state.data.filter((row) => row.active).map((row) => <option key={row.categoryId} value={row.categoryId}>{row.name}</option>)}
+        {categories.state.status === "success" && categories.state.data.filter((row) => row.active).map((row) => <option key={row.categoryId} value={row.categoryId}>{formatCatalogueLabel(row.name)}</option>)}
       </select></label>
       <label>{t("catalogue.sort")}<select name="sort" defaultValue={params.sort}><option value="NAME_ASC">{t("catalogue.nameAsc")}</option><option value="NAME_DESC">{t("catalogue.nameDesc")}</option></select></label>
       <button type="submit">{t("catalogue.apply")}</button>
@@ -90,7 +91,7 @@ function Products({ catalogue, params, selected, select, changePage, locked }: {
   const products = data.products.filter((row) => row.active);
   return <section className="inventory-panel" aria-label={t("inventory.products")}>
     {products.length === 0 ? <p>{t("catalogue.empty")}</p> : <ul className="inventory-products">{products.map((row) => <li key={row.productId}>
-      <button type="button" disabled={locked} aria-pressed={selected === row.productId} onClick={() => select(row)}>{row.name}</button>
+      <button type="button" disabled={locked} aria-pressed={selected === row.productId} onClick={() => select(row)}>{formatCatalogueLabel(row.name)}</button>
     </li>)}</ul>}
     <nav aria-label={t("catalogue.pagination")} className="inventory-pagination">
       <button type="button" disabled={locked || data.page <= 0} onClick={() => changePage(data.page - 1)}>{t("catalogue.previous")}</button>
@@ -120,6 +121,7 @@ function VariantInventory({ catalogue, inventory, product, onEditingChange }: Cl
   const savedRows = [...new Map([...retained.values()].filter((entry) => entry.variant.productId === id)
     .map((entry) => [entry.variant.variantId, entry.variant])).values()];
   const variants = useRead(loadVariants, retainVariants, savedRows.length ? { rows: savedRows, currentIds: [] } : undefined);
+  const [editorTarget, setEditorTarget] = useState<HTMLDivElement | null>(null);
   const [stockChanges, setStockChanges] = useState(new Map<string, VariantStockResponse>());
   const [priceChanges, setPriceChanges] = useState(new Map<string, VariantPriceResponse>());
   const currentVariantIds = variants.state.data?.currentIds.join(",") ?? "";
@@ -140,7 +142,7 @@ function VariantInventory({ catalogue, inventory, product, onEditingChange }: Cl
   const pending = t("inventory.loading");
   const failed = t("inventory.failed");
   return <section className="inventory-panel" aria-label={t("inventory.variants")}>
-    <h2>{product.name}</h2>
+    <h2>{formatCatalogueLabel(product.name)}</h2>
     {variants.state.status === "loading" && <p role="status">{t("catalogue.loadingVariants")}</p>}
     {variants.state.status === "error" && <ReadError resource={t("inventory.variants")} error={variants.state.error} retry={variants.retry} />}
     {stocks.state.status === "error" && <ReadError resource={t("inventory.stock")} error={stocks.state.error} retry={stocks.retry} />}
@@ -148,7 +150,7 @@ function VariantInventory({ catalogue, inventory, product, onEditingChange }: Cl
     {variants.state.data && (variants.state.data.rows.filter((row) => row.active).length === 0 ? <p>{t("catalogue.noVariants")}</p> :
       <div className="inventory-table" role="region" aria-label={t("inventory.variants")} tabIndex={0}><table>
         <caption>{t("inventory.variants")}</caption>
-        <thead><tr>{(["inventory.sku", "catalogue.attributes", "inventory.stock", "inventory.stockStatus", "inventory.ht", "inventory.ttc", "inventory.currency", "inventory.priceStatus"] as const).map((key) => <th scope="col" key={key}>{t(key)}</th>)}</tr></thead>
+        <thead><tr>{(["inventory.sku", "catalogue.attributes", "inventory.stock", "inventory.stockStatus", "inventory.ht", "inventory.ttc", "inventory.currency", "inventory.priceStatus", "products.variantActions"] as const).map((key) => <th scope="col" key={key}>{t(key)}</th>)}</tr></thead>
         <tbody>{variants.state.data.rows.filter((row) => row.active).map((variant) => {
           const availability = variants.state.status !== "success" ? "unverified"
             : variants.state.data?.currentIds.includes(variant.variantId) ? "available" : "missing";
@@ -162,10 +164,14 @@ function VariantInventory({ catalogue, inventory, product, onEditingChange }: Cl
             : t(price ? "inventory.initialized" : "inventory.uninitialized");
           return <tr key={variant.variantId}>
             <th scope="row">{variant.sku}{availability !== "available" && <p role="status">{t(availability === "missing" ? "inventory.variantMissing" : "inventory.variantUnverified")}</p>}</th>
-            <td>{variant.attributes.length ? variant.attributes.map((attribute) => `${attribute.name}: ${attribute.value}`).join(" · ") : t("inventory.noAttributes")}</td>
-            <td>{stock?.initialized && stock.quantity !== null ? stock.quantity : "—"}</td><td role={stocks.state.status === "loading" ? "status" : undefined}>{stockStatus}
+            <td>{variant.attributes.length ? formatCatalogueAttributes(variant.attributes) : t("inventory.noAttributes")}</td>
+            <td>{stock?.initialized && stock.quantity !== null ? stock.quantity : "—"}</td>
+            <td role={stocks.state.status === "loading" ? "status" : undefined}>{stockStatus}</td>
+            <td>{price ? amount(price.amountHt, price.currency) : "—"}</td><td>{price ? amount(price.amountTtc, price.currency) : "—"}</td>
+            <td>{price?.currency ?? "—"}</td><td role={prices.state.status === "loading" ? "status" : undefined}>{priceStatus}</td>
+            <td><div className="management-actions inventory-row-actions">
               {(((stocks.state.status === "success" || stockChanges.has(variant.variantId)) && stock && (!stock.initialized || stockValue)) || retained.has(editionKey(variant.variantId, "stock"))) &&
-                <InventoryEditor<VariantStockResponse> kind="stock" variant={variant} availability={availability} verificationContext={verificationContext} onEditingChange={onEditingChange} sku={variant.sku} current={stockValue} valueOf={(data) => data.quantity}
+                <InventoryEditor<VariantStockResponse> kind="stock" variant={variant} availability={availability} verificationContext={verificationContext} onEditingChange={onEditingChange} sku={variant.sku} current={stockValue} valueOf={(data) => data.quantity} editorTarget={editorTarget}
                   read={async (signal) => {
                     await catalogue.getVariant(variant.variantId, { signal });
                     return inventory.getVariantStock(variant.variantId, { signal });
@@ -174,11 +180,8 @@ function VariantInventory({ catalogue, inventory, product, onEditingChange }: Cl
                     ? inventory.initializeVariantStock(variant.variantId, { quantity }, { signal })
                     : inventory.updateVariantStock(variant.variantId, { quantity, expectedVersion }, { signal })}
                   onChange={(response) => setStockChanges((previous) => new Map(previous).set(response.variantId, response))} />}
-            </td>
-            <td>{price ? amount(price.amountHt, price.currency) : "—"}</td><td>{price ? amount(price.amountTtc, price.currency) : "—"}</td>
-            <td>{price?.currency ?? "—"}</td><td role={prices.state.status === "loading" ? "status" : undefined}>{priceStatus}
               {(prices.state.status === "success" || priceChanges.has(variant.variantId) || retained.has(editionKey(variant.variantId, "price"))) &&
-                <InventoryEditor<VariantPriceResponse> kind="price" variant={variant} availability={availability} verificationContext={verificationContext} onEditingChange={onEditingChange} sku={variant.sku} current={price} valueOf={(data) => data.amountHt}
+                <InventoryEditor<VariantPriceResponse> kind="price" variant={variant} availability={availability} verificationContext={verificationContext} onEditingChange={onEditingChange} sku={variant.sku} current={price} valueOf={(data) => data.amountHt} editorTarget={editorTarget}
                   read={async (signal) => {
                     await catalogue.getVariant(variant.variantId, { signal });
                     return inventory.getVariantPrice(variant.variantId, { signal });
@@ -187,9 +190,10 @@ function VariantInventory({ catalogue, inventory, product, onEditingChange }: Cl
                     ? inventory.initializeVariantPrice(variant.variantId, { amountHt }, { signal })
                     : inventory.updateVariantPrice(variant.variantId, { amountHt, expectedVersion }, { signal })}
                   onChange={(response) => setPriceChanges((previous) => new Map(previous).set(response.variantId, response))} />}
-            </td>
+            </div></td>
           </tr>;
         })}</tbody>
       </table></div>)}
+    <div className="inventory-editors" ref={setEditorTarget} />
   </section>;
 }
