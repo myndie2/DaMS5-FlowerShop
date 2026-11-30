@@ -5,6 +5,7 @@ export interface CreateOrderRequest {
   cartVersion: number;
   deliveryMode: "HOME_DELIVERY" | "STORE_PICKUP";
   deliveryAddressId?: string;
+  deliveryAddress?: { recipient: string; addressLine: string; postalCode: string; city: string; countryCode: string };
   promotionCode?: string;
 }
 

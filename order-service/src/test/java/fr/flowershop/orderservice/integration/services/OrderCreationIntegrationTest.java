@@ -154,6 +154,36 @@ class OrderCreationIntegrationTest extends PostgresTestSupport {
     }
 
     @Test
+    void manualAddressCreatesOrderWithoutUserProfileAndIsPartOfIdempotency() throws Exception {
+        String body = "{\"cartId\":\"" + cartId + "\",\"cartVersion\":7,\"deliveryMode\":\"HOME_DELIVERY\","
+                + "\"deliveryAddress\":{\"recipient\":\"Alice\",\"addressLine\":\"1 rue des Fleurs\","
+                + "\"postalCode\":\"34000\",\"city\":\"Montpellier\",\"countryCode\":\"FR\"}}";
+        mvc.perform(post("/orders").with(jwt().jwt(token -> token.subject("alice"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .header("Idempotency-Key", "manual-http").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.shippingCents").value(300))
+                .andExpect(jsonPath("$.totalCents").value(4298));
+        verifyNoInteractions(addresses);
+        assertEquals("1 rue des Fleurs", orders.findAll().get(0).getAddress().getAddressLine());
+        String changed = body.replace("1 rue des Fleurs", "2 rue des Fleurs");
+        mvc.perform(post("/orders").with(jwt().jwt(token -> token.subject("alice"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .header("Idempotency-Key", "manual-http").contentType(MediaType.APPLICATION_JSON).content(changed))
+                .andExpect(status().isConflict());
+        assertEquals(1, orders.count());
+    }
+
+    @Test
+    void manualAddressOutsideMontpellierIsRejected() {
+        var address = new CreateOrderRequest.ManualAddress("Alice", "1 rue Test", "75000", "Paris", "FR");
+        var request = new CreateOrderRequest(cartId, 7L, null, null, DeliveryMode.HOME_DELIVERY, address);
+        assertEquals("DELIVERY_AREA_UNAVAILABLE", assertThrows(CheckoutException.class,
+                () -> service.create(request, "manual-paris", alice())).getCode());
+        assertEquals(0, orders.count());
+        verifyNoInteractions(addresses);
+    }
+
+    @Test
     void idempotencyKeyIncludesDeliveryMode() {
         service.create(new CreateOrderRequest(cartId, 7L, addressId, null, DeliveryMode.HOME_DELIVERY), "key", alice());
         var changed = new CreateOrderRequest(cartId, 7L, addressId, null, DeliveryMode.STORE_PICKUP);
