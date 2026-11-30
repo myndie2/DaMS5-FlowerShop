@@ -5,6 +5,7 @@ export interface CreateOrderRequest {
   cartVersion: number;
   deliveryMode: "HOME_DELIVERY" | "STORE_PICKUP";
   deliveryAddressId?: string;
+  deliveryAddress?: { recipient: string; addressLine: string; postalCode: string; city: string; countryCode: string };
   promotionCode?: string;
 }
 
@@ -13,6 +14,21 @@ export interface OrderView {
   status: string;
   currency: string;
   totalCents: number;
+}
+
+export interface OrderAddress { recipient: string; addressLine: string; postalCode: string; city: string; countryCode: string }
+export interface OrderItem { productId: string; variantId: string; sku: string; label: string; quantity: number; unitPriceCents: number; discountCents: number; totalCents: number; vatRate: number }
+export interface OrderDetail extends OrderView {
+  itemsTotalCents: number;
+  shippingCents: number;
+  items: OrderItem[];
+  createdAt: string;
+  deliveryMode: "HOME_DELIVERY" | "STORE_PICKUP" | null;
+  pickupAddress: OrderAddress | null;
+  deliveryAddress: OrderAddress | null;
+  payments: Array<{ status: string; amountCents: number; currency: string; createdAt: string }>;
+  refunds: Array<{ status: string; amountCents: number; createdAt: string }>;
+  delivery: { status: string; carrier: string | null; trackingNumber: string | null } | null;
 }
 
 export interface OrderSummary extends OrderView {
@@ -34,7 +50,7 @@ export interface OrderPage {
 export function createOrdersClient(api: ReturnType<typeof createApiClient>) {
   return {
     get: (orderId: string, signal: AbortSignal) =>
-      api.request<OrderView>(`order/orders/${encodeURIComponent(orderId)}`, { signal }),
+      api.request<OrderDetail>(`order/orders/${encodeURIComponent(orderId)}`, { signal }),
     list: (page: number, signal: AbortSignal) =>
       api.request<OrderPage>(`order/orders?page=${page}`, { signal }),
     deliveryHistory: (orderId: string, signal: AbortSignal) =>

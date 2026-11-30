@@ -8,6 +8,16 @@
     "dashboard": "Tableau de bord",
     "about": "À propos"
   },
+  "dashboardHome": {
+    "workspace": "Espace administration",
+    "intro": "Bienvenue dans votre espace de gestion. Retrouvez ici les accès essentiels pour prendre soin de votre boutique.",
+    "store": "Retourner à la boutique",
+    "quickAccess": "Accès rapides",
+    "products": "Consultez et gérez les produits du catalogue.",
+    "inventory": "Suivez les stocks et ajustez les prix.",
+    "promotions": "Gérez les offres et les promotions.",
+    "indicators": "Consultez les données et les indicateurs de la boutique."
+  },
   "indicators": {
     "title": "Indicateurs",
     "orders": "Commandes",

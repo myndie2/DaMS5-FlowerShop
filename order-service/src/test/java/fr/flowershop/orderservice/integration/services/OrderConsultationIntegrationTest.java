@@ -168,9 +168,10 @@ class OrderConsultationIntegrationTest extends PostgresTestSupport {
                 .andExpect(jsonPath("$.payments[0].status").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.refunds[0].status").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.delivery.status").value("SHIPPED"))
+                .andExpect(jsonPath("$.deliveryAddress.addressLine").value("Adresse privée"))
                 .andReturn().getResponse().getContentAsString();
         for (String secret : List.of("pi_private", "re_private", "clientSecret", "client_secret", "stripeIntentId",
-                "stripeRefundId", "attemptKey", "requestKey", "requestedBy", "staff-private", "Adresse privée", "Motif privé")) {
+                "stripeRefundId", "attemptKey", "requestKey", "requestedBy", "staff-private", "Motif privé")) {
             assertFalse(body.contains(secret), secret);
         }
     }
@@ -199,7 +200,8 @@ class OrderConsultationIntegrationTest extends PostgresTestSupport {
         mvc.perform(get("/admin/orders").header("Authorization", admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2));
         mvc.perform(get("/admin/orders/" + alice.getId()).header("Authorization", admin()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(alice.getId().toString()));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(alice.getId().toString()))
+                .andExpect(jsonPath("$.deliveryAddress").doesNotExist());
         mvc.perform(get("/orders").header("Authorization", admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get("/admin/orders/" + UUID.randomUUID()).header("Authorization", admin())).andExpect(status().isNotFound());

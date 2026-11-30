@@ -59,8 +59,11 @@ public class OrderCreationService {
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,100}")) {
             throw new CheckoutException(HttpStatus.BAD_REQUEST, "INVALID_IDEMPOTENCY_KEY", "Clé d’idempotence invalide.");
         }
-        if (request.deliveryMode() != DeliveryMode.STORE_PICKUP && request.deliveryAddressId() == null) {
+        if (request.deliveryMode() != DeliveryMode.STORE_PICKUP && request.deliveryAddressId() == null && request.deliveryAddress() == null) {
             throw new CheckoutException(HttpStatus.BAD_REQUEST, "ADDRESS_REQUIRED", "Adresse de livraison requise.");
+        }
+        if (request.deliveryAddressId() != null && request.deliveryAddress() != null) {
+            throw new CheckoutException(HttpStatus.BAD_REQUEST, "ADDRESS_CONFLICT", "Choisissez une seule adresse de livraison.");
         }
         String fingerprint = fingerprint(request);
         Optional<Order> existing = orders.findByCustomerSubjectAndIdempotencyKey(caller.subject(), key);
@@ -74,7 +77,9 @@ public class OrderCreationService {
         AddressSnapshot address = request.deliveryMode() == DeliveryMode.STORE_PICKUP
                 ? new AddressSnapshot("Polytech Montpellier", "Bâtiment 31, place Eugène Bataillon",
                         "34095", "Montpellier Cedex 5", "FR")
+                : request.deliveryAddress() != null ? manualAddress(request.deliveryAddress())
                 : addresses.loadOwned(request.deliveryAddressId(), caller);
+        long shippingCents = DeliveryPricing.shippingCents(request.deliveryMode(), address);
         List<OrderLineSnapshot> lines = new ArrayList<>();
         Set<UUID> variants = new HashSet<>();
         for (CartLine item : cart.items()) {
@@ -111,7 +116,7 @@ public class OrderCreationService {
         Order order;
         try {
             order = new Order(caller.subject(), request.cartId(), request.cartVersion(), key, address,
-                    lines, request.deliveryMode() == DeliveryMode.STORE_PICKUP ? 0 : settings.shippingCents(), now,
+                    lines, shippingCents, now,
                     now.plus(settings.paymentWindow()).truncatedTo(ChronoUnit.MICROS), fingerprint, request.deliveryMode());
         } catch (IllegalArgumentException | ArithmeticException exception) {
             throw CheckoutException.conflict("INVALID_TOTAL", "Le montant de cette commande n’est pas payable.");
@@ -165,10 +170,29 @@ public class OrderCreationService {
         }
     }
 
+    private static AddressSnapshot manualAddress(CreateOrderRequest.ManualAddress address) {
+        try {
+            return new AddressSnapshot(address.recipient(), address.addressLine(), address.postalCode(),
+                    address.city(), address.countryCode());
+        } catch (IllegalArgumentException | NullPointerException invalid) {
+            throw new CheckoutException(HttpStatus.BAD_REQUEST, "INVALID_ADDRESS", "Adresse de livraison invalide.");
+        }
+    }
+
+    private static String fingerprintPart(String value) {
+        return value == null ? "-1:" : value.length() + ":" + value;
+    }
+
     private String fingerprint(CreateOrderRequest request) {
         String canonical = request.cartId() + "\n" + request.cartVersion() + "\n" + request.deliveryAddressId()
                 + "\n" + Objects.toString(request.promotionCode(), "");
         if (request.deliveryMode() != null) { canonical += "\n" + request.deliveryMode().name(); }
+        if (request.deliveryAddress() != null) {
+            var address = request.deliveryAddress();
+            canonical += "\nmanual:" + fingerprintPart(address.recipient()) + fingerprintPart(address.addressLine())
+                    + fingerprintPart(address.postalCode()) + fingerprintPart(address.city())
+                    + fingerprintPart(address.countryCode());
+        }
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8)));
