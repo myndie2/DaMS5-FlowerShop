@@ -1,6 +1,8 @@
 package fr.flowershop.kpiservice.integration.configuration;
 
 import fr.flowershop.kpiservice.configuration.KpiSecurityConfiguration;
+import fr.flowershop.kpiservice.dto.DailyAverageBasket;
+import fr.flowershop.kpiservice.dto.DailyAverageBasketResult;
 import fr.flowershop.kpiservice.controllers.OrderKpiAdminController;
 import fr.flowershop.kpiservice.services.DailyAverageBasketSnapshotService;
 import fr.flowershop.kpiservice.services.DailyOrderKpiService;
@@ -22,6 +24,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 @WebMvcTest(OrderKpiAdminController.class)
 @Import(KpiSecurityConfiguration.class)
@@ -74,6 +78,25 @@ class KpiSecurityIntegrationTest {
                         .param("to", DAY.toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer admin-token"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void averageBasketRequiresAdminAndReturnsSnapshot() throws Exception {
+        String path = "/admin/orders/average-basket";
+        mvc.perform(get(path).param("date", DAY.toString())).andExpect(status().isUnauthorized());
+        when(jwtDecoder.decode("user-token")).thenReturn(token("user-token", "USER"));
+        mvc.perform(get(path).param("date", DAY.toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(averageBasketService);
+        when(jwtDecoder.decode("admin-token")).thenReturn(token("admin-token", "ADMIN"));
+        when(averageBasketService.findByDate(DAY)).thenReturn(new DailyAverageBasketResult(
+                DAY, null, List.of(new DailyAverageBasket(DAY, "EUR", 2, 8000, 4000))));
+        mvc.perform(get(path).param("date", DAY.toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer admin-token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.baskets[0].averageBasketCents").value(4000));
     }
 
     private static Jwt token(String value, String role) {
