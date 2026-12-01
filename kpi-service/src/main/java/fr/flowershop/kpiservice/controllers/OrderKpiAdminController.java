@@ -48,4 +48,12 @@ public class OrderKpiAdminController {
                 .cacheControl(CacheControl.noStore())
                 .body(service.findByDateRange(from, to));
     }
+    @GetMapping("/average-basket")
+    public ResponseEntity<DailyAverageBasketResult> findAverageBasket(
+            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(averageBasketService.findByDate(date));
+    }
+
 }
