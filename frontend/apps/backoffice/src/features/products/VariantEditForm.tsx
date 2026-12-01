@@ -1,6 +1,7 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { ApiError, type CatalogueClient, type ProductAdminClient, type VariantWithAttributes } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueLabel } from "../../lib/catalogue-label";
 import { WriteFeedback } from "./ProductForm";
 import { useProductsRead, useProductWrite } from "./useProducts";
 
@@ -83,7 +84,7 @@ export function VariantEditForm({ variant, catalogue, client, readVariant, cance
       <fieldset>
         <legend>{t("catalogue.attributes")}</legend>
         {draft.attributes.map((attribute) => {
-          const label = available.find(({ attributeId }) => attributeId === attribute.attributeId)?.name ?? attribute.name;
+          const label = formatCatalogueLabel(available.find(({ attributeId }) => attributeId === attribute.attributeId)?.name ?? attribute.name);
           return <div key={attribute.attributeId}>
             <label>{label} ({attribute.code})
               <input required maxLength={255} value={attribute.value} onChange={(event) => setDraft({
@@ -107,7 +108,7 @@ export function VariantEditForm({ variant, catalogue, client, readVariant, cance
             <select value={selected?.attributeId ?? ""} onChange={(event) => setChoice(event.target.value)}>
               <option value="">—</option>
               {candidates.map(({ attributeId, name, code }) =>
-                <option key={attributeId} value={attributeId}>{name} ({code})</option>)}
+                <option key={attributeId} value={attributeId}>{formatCatalogueLabel(name)} ({code})</option>)}
             </select>
           </label>
           <button type="button" disabled={!selected} onClick={() => {

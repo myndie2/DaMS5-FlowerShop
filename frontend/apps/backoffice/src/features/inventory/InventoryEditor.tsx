@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { InventoryAbandonDialog } from "./InventoryProtection";
 import { editionKey, useInventoryMemory, useInventorySnapshot, type InventoryError } from "./InventoryMemory";
 import { ApiError, type VariantWithAttributes } from "@flowershop/api-client";
@@ -40,6 +41,7 @@ type Props<T> = {
   sku: string;
   availability: "available" | "missing" | "unverified";
   verificationContext: object;
+  editorTarget: HTMLElement | null;
   current?: T;
   valueOf: (data: T) => number;
   write: (value: number, expectedVersion: number | undefined, signal: AbortSignal) => Promise<T>;
@@ -47,7 +49,7 @@ type Props<T> = {
   onChange: (data: T) => void;
 };
 
-export function InventoryEditor<T extends { version: number }>({ kind, variant, sku, current, valueOf, write, read, onChange, onEditingChange, availability, verificationContext }: Props<T>) {
+export function InventoryEditor<T extends { version: number }>({ kind, variant, sku, current, valueOf, write, read, onChange, onEditingChange, availability, verificationContext, editorTarget }: Props<T>) {
   const { t } = useTranslation();
   const memory = useInventoryMemory();
   const state = useInventorySnapshot();
@@ -59,8 +61,17 @@ export function InventoryEditor<T extends { version: number }>({ kind, variant, 
   const [success, setSuccess] = useState(false);
   const [exitIntent, setExitIntent] = useState<"none" | "confirm">("none");
   const [verifiedContext, setVerifiedContext] = useState<object>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const restoreFocus = useRef(false);
   const currentVerification = useRef(verificationContext);
   useLayoutEffect(() => { currentVerification.current = verificationContext; }, [verificationContext]);
+  useLayoutEffect(() => {
+    if (!editing && restoreFocus.current) {
+      restoreFocus.current = false;
+      trigger.current?.focus();
+    }
+  }, [editing]);
   const available = availability === "available" || verifiedContext === verificationContext;
   const locked = useRef(false);
   const mounted = useRef(false);
@@ -117,7 +128,7 @@ export function InventoryEditor<T extends { version: number }>({ kind, variant, 
         onChange(result);
       } else {
         onChange(result);
-        memory.change(key, () => undefined);
+        close();
         setSuccess(true);
       }
     } catch (failure) {
@@ -139,6 +150,10 @@ export function InventoryEditor<T extends { version: number }>({ kind, variant, 
     setVerifiedContext(undefined);
     setSuccess(false);
   }
+  function close() {
+    restoreFocus.current = form.current?.contains(document.activeElement) ?? false;
+    memory.change(key, () => undefined);
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void execute(false);
@@ -147,14 +162,14 @@ export function InventoryEditor<T extends { version: number }>({ kind, variant, 
     : (entry?.snapshot ? "inventory.editPrice" : "inventory.initPrice");
   const action = kind === "stock" ? (current ? "inventory.editStock" : "inventory.initStock")
     : (current ? "inventory.editPrice" : "inventory.initPrice");
-  return <div className="inventory-editor">
-    {exitIntent === "confirm" && <InventoryAbandonDialog stay={() => setExitIntent("none")} abandon={() => {
-      setExitIntent("none"); memory.change(key, () => undefined);
-    }} />}
-    {!editing && <button type="button" disabled={!state.writable || !available} aria-label={`${t(action)} — ${sku}`} onClick={open}>{t(action)}</button>}
-    {success && <p role="status">{t("inventory.saved")}</p>}
-    {entry && <form aria-label={`${t(title)} — ${sku}`} onSubmit={submit} noValidate>
-      <h3>{t(title)}</h3>
+  return <>
+    {!editing && <button ref={trigger} type="button" disabled={!state.writable || !available} aria-label={`${t(action)} — ${sku}`} title={t(action)} onClick={open}>{t(kind === "stock" ? "inventory.stock" : "inventory.price")}</button>}
+    {editorTarget && success && createPortal(<p className="inventory-edit-success" role="status"><strong>{sku}</strong><span>{t("inventory.saved")}</span></p>, editorTarget)}
+    {editorTarget && entry && createPortal(<form ref={form} className="inventory-editor" aria-label={`${t(title)} — ${sku}`} onSubmit={submit} noValidate>
+      {exitIntent === "confirm" && <InventoryAbandonDialog stay={() => setExitIntent("none")} abandon={() => {
+        setExitIntent("none"); close();
+      }} />}
+      <h3>{t(title)} — {sku}</h3>
       {entry.snapshot && <p>{t("inventory.serverValue", { value: entry.snapshot.value, version: entry.snapshot.version })}</p>}
       {entry.phase === "recovery" && <p role="status">{t("inventory.recoveryRequired")}</p>}
       <label>{t(kind === "stock" ? "inventory.quantityInput" : "inventory.amountInput")}
@@ -168,8 +183,8 @@ export function InventoryEditor<T extends { version: number }>({ kind, variant, 
       <div className="inventory-editor-actions">
         <button type="submit" disabled={!state.writable || busy || requiresReload || !available}>{t(entry.reviewed ? "inventory.confirmSave" : "inventory.save")}</button>
         {(requiresReload || !available) && <button type="button" disabled={busy || !state.writable} onClick={() => void execute(true)}>{t("inventory.reload")}</button>}
-        <button type="button" disabled={busy} onClick={() => requiresReload ? setExitIntent("confirm") : memory.change(key, () => undefined)}>{t("inventory.cancel")}</button>
+        <button type="button" disabled={busy} onClick={() => requiresReload ? setExitIntent("confirm") : close()}>{t("inventory.cancel")}</button>
       </div>
-    </form>}
-  </div>;
+    </form>, editorTarget)}
+  </>;
 }

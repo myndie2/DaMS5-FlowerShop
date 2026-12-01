@@ -1,6 +1,7 @@
 import { useCallback, useId, useState } from "react";
 import { ApiError, type CatalogueClient, type ProductAdminClient } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueAttributes } from "../../lib/catalogue-label";
 import { VariantCreateForm } from "./VariantCreateForm";
 import { isEditableVariant, VariantEditForm, type EditableVariant } from "./VariantEditForm";
 import { VariantLifecycleForm, type VariantLifecycleAction } from "./VariantLifecycleForm";
@@ -38,7 +39,7 @@ export function ProductVariantsSection({ catalogue, client, productId, productAc
   }
 
   return (
-    <section className="products-panel" aria-labelledby={headingId} aria-busy={result.status === "loading"}>
+    <section className="products-panel products-variants" aria-labelledby={headingId} aria-busy={result.status === "loading"}>
       <h3 id={headingId}>{t("products.variantsTitle")}</h3>
       {creating ? (
         <VariantCreateForm catalogue={catalogue} client={client} productId={productId}
@@ -99,17 +100,8 @@ export function ProductVariantsSection({ catalogue, client, productId, productAc
                 <tr key={variant.variantId}>
                   <th scope="row">{variant.sku}</th>
                   <td>{t(variant.active ? "products.active" : "products.inactive")}</td>
-                  <td>{variant.attributes.length === 0 ? t("products.variantAttributesEmpty") : (
-                    <dl>
-                      {variant.attributes.map((attribute) => (
-                        <div key={attribute.attributeId}>
-                          <dt>{attribute.name}</dt>
-                          <dd>{attribute.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}</td>
-                  <td><button type="button" disabled={busy || !isEditableVariant(variant)} onClick={() => {
+                  <td>{variant.attributes.length ? formatCatalogueAttributes(variant.attributes) : t("products.variantAttributesEmpty")}</td>
+                  <td><div className="management-actions"><button type="button" disabled={busy || !isEditableVariant(variant)} onClick={() => {
                     if (isEditableVariant(variant)) {
                       clearFeedback();
                       setEditing(variant);
@@ -137,7 +129,7 @@ export function ProductVariantsSection({ catalogue, client, productId, productAc
                         {t(kind === "price" ? "references.preparePrice" : "references.prepareStock", { sku: variant.sku })}
                       </button>)}
                     </>}
-                  </td>
+                  </div></td>
                 </tr>
               ))}
             </tbody>

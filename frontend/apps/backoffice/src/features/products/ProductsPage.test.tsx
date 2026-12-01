@@ -6,14 +6,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ProductsPage } from "./ProductsPage";
 
 afterEach(cleanup);
-const languages = ["fr", "en", "es", "it"].map((code) => ({ languageId: code, code, name: code.toUpperCase() }));
-const categories = [{ categoryId: "cat", name: "Bouquets", active: true, languageId: "fr" }, { categoryId: "cat2", name: "Plantes", active: false, languageId: "fr" }];
-const vats = [{ vatId: "vat", label: "Standard", rate: 20, country: "FR" }, { vatId: "vat2", label: "Réduite", rate: 5.5, country: "FR" }];
+const languages = Object.entries({ fr: "Français", en: "English", es: "Español", it: "Italiano" }).map(([code, name]) => ({ languageId: code, code, name }));
+const categories = [{ categoryId: "cat", name: "[DEMO87] Bouquets", active: true, languageId: "fr" }, { categoryId: "cat2", name: "Plantes", active: false, languageId: "fr" }];
+const vats = [{ vatId: "vat", label: "[DEMO87] Standard", rate: 20, country: "FR" }, { vatId: "vat2", label: "Réduite", rate: 5.5, country: "FR" }];
 type Entry = Product & { sku: string; translations: Record<string, { name: string; description: string | null }>; deleted?: boolean };
 
 async function show(options: { language?: string; path?: string; intercept?: (url: URL, init?: RequestInit) => Response | Promise<Response> | undefined } = {}) {
   const records: Entry[] = [
-    { productId: "rose", vatId: "vat", categoryIds: ["cat"], active: true, languageId: "fr", name: "Rose", description: "Fleurs", sku: "ROSE-S", translations: Object.fromEntries(languages.map(({ code }) => [code, { name: `Rose ${code}`, description: "Fleurs" }])) },
+    { productId: "rose", vatId: "vat", categoryIds: ["cat"], active: true, languageId: "fr", name: "[DEMO87] Rose", description: "Fleurs", sku: "ROSE-S", translations: Object.fromEntries(languages.map(({ code }) => [code, { name: `Rose ${code}`, description: "Fleurs" }])) },
     { productId: "tulip", vatId: "vat", categoryIds: [], active: true, languageId: "fr", name: "Tulipe", description: null, sku: "TULIPE", translations: {} },
     { productId: "peony", vatId: "vat", categoryIds: [], active: false, languageId: "fr", name: "Pivoine inactive", description: null, sku: "PIVOIN-INACTIVE", translations: {} },
   ];
@@ -63,15 +63,15 @@ async function show(options: { language?: string; path?: string; intercept?: (ur
   return { fetcher, records, i18n };
 }
 
-async function openRose() { fireEvent.click(await screen.findByRole("button", { name: "Rose" })); await screen.findByRole("form", { name: "Traduction fr" }); }
+async function openRose() { fireEvent.click(await screen.findByRole("button", { name: "Rose" })); await screen.findByRole("form", { name: "Traduction Français" }); }
 async function fillCreation() {
   const create = await screen.findByRole("button", { name: "Créer un produit" });
   await waitFor(() => expect(create.matches(":disabled")).toBe(false));
   fireEvent.click(create);
   fireEvent.change(screen.getByRole("combobox", { name: "TVA" }), { target: { value: "vat" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "Bouquets" }));
-  for (const { code } of languages) {
-    const group = within(screen.getByRole("group", { name: `${code.toUpperCase()} (${code})` }));
+  for (const { code, name } of languages) {
+    const group = within(screen.getByRole("group", { name }));
     fireEvent.change(group.getByRole("textbox", { name: "Nom" }), { target: { value: `Nouveau ${code}` } });
     fireEvent.change(group.getByRole("textbox", { name: "Description" }), { target: { value: `Description ${code}` } });
   }
@@ -81,6 +81,8 @@ it("affiche le catalogue public, filtre les résultats et pagine", async () => {
   const { fetcher } = await show();
   expect(await screen.findByRole("button", { name: "Rose" })).toBeTruthy();
   expect(screen.getByRole("cell", { name: "Actif" })).toBeTruthy();
+  expect(await screen.findByRole("cell", { name: "Bouquets" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Bouquets" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Page suivante/ }));
   await screen.findByRole("button", { name: "Tulipe" });
   fireEvent.click(screen.getByRole("button", { name: /Page suivante/ }));
@@ -96,15 +98,36 @@ it("affiche le catalogue public, filtre les résultats et pagine", async () => {
   expect(urls.some((url) => url.pathname.endsWith("/catalog/admin/products") && url.searchParams.get("sku") === "ROSE-S" && url.searchParams.get("search") === "Rose" && url.searchParams.get("categoryId") === "cat" && url.searchParams.get("page") === "0" && url.searchParams.get("sort") === "NAME_DESC")).toBe(true);
 });
 
+it("affiche le nom et la langue de la traduction sans modifier la valeur reçue ni les données envoyées", async () => {
+  const rawName = "[DEMO87]  Rose [DEMO87]";
+  const { fetcher } = await show({ intercept: (url, init) => {
+    if (url.pathname.endsWith("/languages")) return Response.json(languages.map((language) =>
+      language.code === "en" ? { ...language, languageId: "english-id" } : language));
+    if (url.pathname.endsWith("/products/rose") && new Headers(init?.headers).get("Accept-Language") === "en") {
+      return Response.json({ productId: "rose", vatId: "vat", categoryIds: ["cat"], active: true,
+        languageId: "english-id", name: rawName, description: "Flowers", version: 1 });
+    }
+  } });
+  await openRose();
+  const english = within(await screen.findByRole("form", { name: "Traduction English" }));
+  expect(english.getByRole("group", { name: "English" })).toBeTruthy();
+  expect(english.getByText("Nom enregistré : Rose [DEMO87]")).toBeTruthy();
+  expect(english.getByRole<HTMLInputElement>("textbox", { name: "Nom" }).value).toBe(rawName);
+  fireEvent.click(english.getByRole("button", { name: "Enregistrer cette traduction" }));
+  await english.findByText("Enregistrement effectué.");
+  const write = fetcher.mock.calls.find(([, init]) => init?.method === "PUT")!;
+  expect(JSON.parse(String(write[1]?.body))).toEqual({ languageId: "english-id", name: rawName, description: "Flowers" });
+});
+
 it("crée les quatre traductions et ouvre immédiatement la fiche du produit", async () => {
   const { fetcher, records } = await show();
   await fillCreation();
   fireEvent.click(screen.getByRole("button", { name: "Créer un produit" }));
-  await screen.findByRole("form", { name: "Traduction fr" });
+  await screen.findByRole("form", { name: "Traduction Français" });
   expect(records.find((record) => record.productId === "created")?.active).toBe(false);
   const write = fetcher.mock.calls.find(([, init]) => init?.method === "POST")!;
   expect(JSON.parse(String(write[1]?.body))).toEqual({ vatId: "vat", categoryIds: ["cat"], translations: languages.map(({ languageId }) => ({ languageId, name: `Nouveau ${languageId}`, description: `Description ${languageId}` })) });
-  const form = within(await screen.findByRole("form", { name: "Traduction it" }));
+  const form = within(await screen.findByRole("form", { name: "Traduction Italiano" }));
   expect((form.getByRole("textbox", { name: "Nom" }) as HTMLInputElement).value).toBe("Nouveau it");
   fireEvent.click(screen.getByRole("button", { name: "Retour à la liste" }));
   fireEvent.change(screen.getByRole("searchbox", { name: "Rechercher par nom" }), { target: { value: "Nouveau" } });
@@ -119,7 +142,7 @@ it("ouvre le détail d’un produit inactif et permet sa réactivation", async (
   fireEvent.change(await screen.findByRole("combobox", { name: "Statut" }), { target: { value: "false" } });
   fireEvent.click(screen.getByRole("button", { name: "Appliquer les filtres" }));
   fireEvent.click(await screen.findByRole("button", { name: "Pivoine inactive" }));
-  await screen.findByRole("form", { name: "Traduction fr" });
+  await screen.findByRole("form", { name: "Traduction Français" });
   fireEvent.click(screen.getByRole("button", { name: "Activer" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirmer" }));
   await screen.findByRole("button", { name: "Désactiver" });
@@ -134,12 +157,14 @@ it("ouvre le détail d’un produit inactif et permet sa réactivation", async (
 
 it("modifie une traduction, les catégories et la TVA via les corps exacts", async () => {
   const { fetcher, records } = await show(); await openRose();
-  const french = within(screen.getByRole("form", { name: "Traduction fr" }));
+  const french = within(screen.getByRole("form", { name: "Traduction Français" }));
   fireEvent.change(french.getByRole("textbox", { name: "Nom" }), { target: { value: "Rose modifiée" } });
   fireEvent.change(french.getByRole("textbox", { name: "Description" }), { target: { value: "Nouvelle description" } });
   fireEvent.click(french.getByRole("button", { name: "Enregistrer cette traduction" }));
   await french.findByText("Enregistrement effectué.");
   const vat = within(screen.getByRole("form", { name: "TVA" }));
+  expect(vat.getByRole("option", { name: "Standard — FR — 20%" })).toBeTruthy();
+  expect(vat.getByText("TVA enregistrée : Standard")).toBeTruthy();
   fireEvent.change(vat.getByRole("combobox"), { target: { value: "vat2" } });
   fireEvent.click(vat.getByRole("button", { name: "Enregistrer la TVA" }));
   await vat.findByText("Enregistrement effectué.");
@@ -175,7 +200,7 @@ it("demande confirmation avant activation, désactivation et suppression logique
 it.each([400, 401, 403, 404, 409, 429, 500])("conserve les saisies après HTTP %s et ne répète pas l’écriture", async (status) => {
   const { fetcher } = await show({ intercept: (_url, init) => init?.method === "PUT" ? new Response(null, { status }) : undefined });
   await openRose();
-  const form = within(screen.getByRole("form", { name: "Traduction fr" }));
+  const form = within(screen.getByRole("form", { name: "Traduction Français" }));
   fireEvent.change(form.getByRole("textbox", { name: "Nom" }), { target: { value: "Brouillon conservé" } });
   fireEvent.click(form.getByRole("button", { name: "Enregistrer cette traduction" }));
   await form.findAllByRole("alert");
@@ -188,7 +213,7 @@ it("conserve une création échouée et les brouillons lors du changement de lan
   await fillCreation(); fireEvent.click(screen.getByRole("button", { name: "Créer un produit" }));
   await screen.findByRole("alert");
   await act(() => i18n.changeLanguage("en"));
-  const french = within(screen.getByRole("group", { name: "FR (fr)" }));
+  const french = within(screen.getByRole("group", { name: "Français" }));
   expect((french.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Nouveau fr");
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
 });
@@ -264,7 +289,7 @@ it.each([
 
 it("bloque une seconde écriture incertaine puis permet une vérification sans perdre la saisie", async () => {
   const { fetcher } = await show({ intercept: (_url, init) => init?.method === "PUT" ? Promise.reject(new TypeError("lost response")) : undefined });
-  await openRose(); const form = within(screen.getByRole("form", { name: "Traduction fr" }));
+  await openRose(); const form = within(screen.getByRole("form", { name: "Traduction Français" }));
   fireEvent.change(form.getByRole("textbox", { name: "Nom" }), { target: { value: "À conserver" } });
   fireEvent.click(form.getByRole("button", { name: "Enregistrer cette traduction" }));
   fireEvent.click(await form.findByRole("button", { name: "Vérifier l’état serveur" }));
@@ -296,9 +321,9 @@ it("empêche les soumissions concurrentes et conserve une autre traduction non e
   let finish!: (response: Response) => void;
   const { fetcher } = await show({ intercept: (_url, init) => init?.method === "PUT" ? new Promise<Response>((resolve) => { finish = resolve; }) : undefined });
   await openRose();
-  const frenchElement = screen.getByRole("form", { name: "Traduction fr" });
+  const frenchElement = screen.getByRole("form", { name: "Traduction Français" });
   const french = within(frenchElement);
-  const english = within(screen.getByRole("form", { name: "Traduction en" }));
+  const english = within(screen.getByRole("form", { name: "Traduction English" }));
   fireEvent.change(english.getByRole("textbox", { name: "Nom" }), { target: { value: "Unsaved English" } });
   fireEvent.submit(frenchElement); fireEvent.submit(frenchElement);
   await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(1));
@@ -315,7 +340,7 @@ it("préserve une écriture perdue et une vérification échouée sans nouveau P
     if (failingRead && /\/products\/rose$/.test(url.pathname)) return new Response(null, { status: 500 });
     return undefined;
   } });
-  await openRose(); const form = within(screen.getByRole("form", { name: "Traduction fr" }));
+  await openRose(); const form = within(screen.getByRole("form", { name: "Traduction Français" }));
   fireEvent.change(form.getByRole("textbox", { name: "Nom" }), { target: { value: "Toujours conservé" } });
   fireEvent.click(form.getByRole("button", { name: "Enregistrer cette traduction" }));
   fireEvent.click(await form.findByRole("button", { name: "Vérifier l’état serveur" }));
@@ -329,10 +354,10 @@ it("recharge les catégories traduites sans démonter les brouillons des traduct
   const { i18n, fetcher } = await show({ intercept: (url, init) => url.pathname.endsWith("/categories") && new Headers(init?.headers).get("Accept-Language") === "en"
     ? Response.json(categories.map((category) => ({ ...category, name: category.categoryId === "cat" ? "Flowers" : "Plants" }))) : undefined });
   await openRose();
-  fireEvent.change(within(screen.getByRole("form", { name: "Traduction fr" })).getByRole("textbox", { name: "Nom" }), { target: { value: "Brouillon français" } });
+  fireEvent.change(within(screen.getByRole("form", { name: "Traduction Français" })).getByRole("textbox", { name: "Nom" }), { target: { value: "Brouillon français" } });
   await act(() => i18n.changeLanguage("en"));
   await screen.findByRole("checkbox", { name: "Flowers" });
-  expect((within(screen.getByRole("form", { name: "Translation fr" })).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Brouillon français");
+  expect((within(screen.getByRole("form", { name: "Translation Français" })).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Brouillon français");
   expect(fetcher.mock.calls.some(([, init]) => init?.method !== "GET")).toBe(false);
 });
 
@@ -346,14 +371,17 @@ const roseVariants: VariantWithAttributes[] = [
 it("affiche les variantes actives et inactives du produit avec leur statut et leurs attributs", async () => {
   const { fetcher } = await show({ path: "/products?product=rose", intercept: (url) =>
     url.pathname === variantsPath && url.searchParams.get("includeInactive") === "true"
-      ? Response.json(roseVariants) : undefined,
+      ? Response.json([{ ...roseVariants[0], sku: "DEMO87-012-STD", attributes: [
+        { attributeId: "color", code: "COLOR", name: "[DEMO87] Couleur", value: "Rouge" },
+        { attributeId: "size", code: "SIZE", name: "[DEMO87] Taille", value: "STD" },
+      ] }, roseVariants[1]]) : undefined,
   });
   const section = within(await screen.findByRole("region", { name: "Variantes" }));
-  const active = within(await section.findByRole("row", { name: /ROSE-S/ }));
+  const active = within(await section.findByRole("row", { name: /DEMO87-012-STD/ }));
   const inactive = within(section.getByRole("row", { name: /ROSE-L/ }));
   expect(active.getByRole("cell", { name: "Actif" })).toBeTruthy();
-  expect(active.getByText("Couleur")).toBeTruthy();
-  expect(active.getByText("Rouge")).toBeTruthy();
+  expect(active.getByRole("rowheader", { name: "DEMO87-012-STD" })).toBeTruthy();
+  expect(active.getByRole("cell", { name: "Couleur : Rouge · Taille : STD" })).toBeTruthy();
   expect(inactive.getByRole("cell", { name: "Inactif" })).toBeTruthy();
   expect(inactive.getByText("Aucune caractéristique")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Statut: Actif" })).toBeTruthy();
@@ -398,10 +426,10 @@ it.each([503, "network"] as const)("isole l’erreur %s et recharge les variante
   const alert = await section.findByRole("alert");
   expect(alert.textContent).toBe(failure === "network" ? "La connexion a échoué ou le délai est dépassé." : "Le serveur est indisponible.");
   expect(section.queryByText("Aucune variante disponible.")).toBeNull();
-  const productForm = await screen.findByRole("form", { name: "Traduction fr" });
+  const productForm = await screen.findByRole("form", { name: "Traduction Français" });
   fireEvent.click(section.getByRole("button", { name: "Réessayer la lecture" }));
   await section.findByRole("row", { name: /ROSE-S/ });
-  expect(screen.getByRole("form", { name: "Traduction fr" })).toBe(productForm);
+  expect(screen.getByRole("form", { name: "Traduction Français" })).toBe(productForm);
   expect(fetcher.mock.calls.filter(([url]) => new URL(String(url)).pathname === variantsPath)).toHaveLength(2);
   expect(fetcher.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });
@@ -414,13 +442,13 @@ it("relit les attributs dans la langue choisie et conserve le brouillon produit"
       name: language === "en" ? "Colour" : "Couleur" }] }]);
   } });
   const section = within(await screen.findByRole("region", { name: "Variantes" }));
-  await section.findByText("Couleur");
-  const french = within(screen.getByRole("form", { name: "Traduction fr" }));
+  await section.findByText("Couleur : Rouge");
+  const french = within(screen.getByRole("form", { name: "Traduction Français" }));
   fireEvent.change(french.getByRole("textbox", { name: "Nom" }), { target: { value: "Brouillon" } });
   await act(() => i18n.changeLanguage("en"));
   const englishSection = within(await screen.findByRole("region", { name: "Variants" }));
-  await englishSection.findByText("Colour");
-  expect(englishSection.queryByText("Couleur")).toBeNull();
+  await englishSection.findByText("Colour : Rouge");
+  expect(englishSection.queryByText("Couleur : Rouge")).toBeNull();
   expect((french.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Brouillon");
   expect(fetcher.mock.calls.filter(([url]) => new URL(String(url)).pathname === variantsPath)
     .map(([, init]) => new Headers(init?.headers).get("Accept-Language"))).toEqual(["fr", "en"]);
@@ -452,7 +480,7 @@ it("crée une variante avec un SKU et un attribut puis relit le statut inactif s
     }] : roseVariants);
     return undefined;
   } });
-  const productForm = await screen.findByRole("form", { name: "Traduction fr" });
+  const productForm = await screen.findByRole("form", { name: "Traduction Français" });
   const draft = within(productForm).getByRole<HTMLInputElement>("textbox", { name: "Nom" });
   fireEvent.change(draft, { target: { value: "Brouillon produit" } });
   const { section, form, fields } = await openVariantCreation();
@@ -473,9 +501,9 @@ it("crée une variante avec un SKU et un attribut puis relit le statut inactif s
   await act(async () => finish(Response.json({ variantId: "new" }, { status: 201 })));
   const row = within(await section.findByRole("row", { name: /ROSE-XL/ }));
   expect(row.getByRole("cell", { name: "Inactif" })).toBeTruthy();
-  expect(row.getByText("Rose")).toBeTruthy();
+  expect(row.getByRole("cell", { name: "Couleur : Rose" })).toBeTruthy();
   expect(section.getByText("Variante ROSE-XL créée. Elle est inactive.")).toBeTruthy();
-  expect(screen.getByRole("form", { name: "Traduction fr" })).toBe(productForm);
+  expect(screen.getByRole("form", { name: "Traduction Français" })).toBe(productForm);
   expect(draft.value).toBe("Brouillon produit");
   expect(fetcher.mock.calls.filter(([url]) => new URL(String(url)).pathname === variantsPath)).toHaveLength(2);
 });
@@ -529,7 +557,7 @@ it("préremplit la variante et envoie une seule modification atomique sans remon
     }
     return undefined;
   } });
-  const product = await screen.findByRole("form", { name: "Traduction fr" });
+  const product = await screen.findByRole("form", { name: "Traduction Français" });
   const productDraft = within(product).getByRole<HTMLInputElement>("textbox", { name: "Nom" });
   fireEvent.change(productDraft, { target: { value: "Brouillon produit" } });
   const { section, form, fields } = await openVariantEdition();
@@ -559,9 +587,9 @@ it("préremplit la variante et envoie une seule modification atomique sans remon
   await act(async () => finish(new Response(null, { status: 204 })));
   const row = within(await section.findByRole("row", { name: /ROSE-XXL/ }));
   expect(row.getByRole("cell", { name: "Actif" })).toBeTruthy();
-  expect(row.getByText("70 cm")).toBeTruthy();
+  expect(row.getByRole("cell", { name: "Taille : 70 cm" })).toBeTruthy();
   expect(section.getByText("Variante ROSE-XXL enregistrée.")).toBeTruthy();
-  expect(screen.getByRole("form", { name: "Traduction fr" })).toBe(product);
+  expect(screen.getByRole("form", { name: "Traduction Français" })).toBe(product);
   expect(productDraft.value).toBe("Brouillon produit");
   expect(fetcher.mock.calls.filter(([url]) => new URL(String(url)).pathname === variantsPath)).toHaveLength(2);
 });
@@ -642,7 +670,7 @@ it.each([true, false])("confirme le changement de statut vers %s et recharge uni
     }
     return undefined;
   } });
-  const product = await screen.findByRole("form", { name: "Traduction fr" });
+  const product = await screen.findByRole("form", { name: "Traduction Français" });
   const draft = within(product).getByRole<HTMLInputElement>("textbox", { name: "Nom" });
   fireEvent.change(draft, { target: { value: "Brouillon produit" } });
   const section = within(await screen.findByRole("region", { name: "Variantes" }));
@@ -658,7 +686,7 @@ it.each([true, false])("confirme le changement de statut vers %s et recharge uni
   const writes = fetcher.mock.calls.filter(([, init]) => init?.method === "PATCH");
   expect(writes.map(([url]) => new URL(String(url)).search)).toEqual([`?active=${active}&expectedVersion=4`]);
   expect(fetcher.mock.calls.filter(([url]) => new URL(String(url)).pathname === variantsPath)).toHaveLength(2);
-  expect(screen.getByRole("form", { name: "Traduction fr" })).toBe(product);
+  expect(screen.getByRole("form", { name: "Traduction Français" })).toBe(product);
   expect(draft.value).toBe("Brouillon produit");
 });
 
@@ -758,7 +786,7 @@ it("conserve un brouillon après conflit produit et exige une confirmation à la
       name: "Rose brouillon", description: "", version: 2 });
   } });
   await openRose();
-  const form = within(screen.getByRole("form", { name: "Traduction fr" }));
+  const form = within(screen.getByRole("form", { name: "Traduction Français" }));
   const name = form.getByRole("textbox", { name: "Nom" }) as HTMLInputElement;
   fireEvent.change(name, { target: { value: "Rose brouillon" } });
   const save = form.getByRole("button", { name: "Enregistrer cette traduction" });

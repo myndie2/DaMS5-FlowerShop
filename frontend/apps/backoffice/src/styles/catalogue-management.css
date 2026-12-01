@@ -1,0 +1,58 @@
+.products,
+.inventory,
+.indicators {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.products form,
+.products-panel,
+.inventory-panel,
+.indicators-panel {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+:is(.products, .inventory) label {
+  display: grid;
+  gap: 4px;
+}
+:is(.products, .inventory, .indicators) :is(input:not([type="checkbox"]), select, button, textarea) {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+:is(.products, .inventory, .indicators) :is(input:not([type="checkbox"]), select, button) { min-height: 40px; }
+:is(.products, .inventory, .indicators) button:not(:disabled) { cursor: pointer; }
+:is(.products, .inventory) button[type="submit"] {
+  background: var(--primary);
+  color: var(--surface);
+}
+:is(.products, .inventory) button[type="submit"]:disabled { opacity: .6; }
+:is(.products, .inventory, .indicators) :focus-visible { outline: 2px solid var(--accent); }
+:is(.products, .inventory, .indicators) [role="alert"] {
+  color: var(--text);
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+.management-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.products-table,
+.inventory-table,
+.indicators-table { min-width: 0; overflow-x: auto; }
+:is(.products-table, .inventory-table, .indicators-table) table { width: 100%; border-collapse: collapse; text-align: left; }
+:is(.products-table, .inventory-table, .indicators-table) caption { text-align: left; font-weight: 650; }
+:is(.products-table, .inventory-table, .indicators-table) :is(th, td) { padding: 12px 8px; border-bottom: 1px solid var(--border); }
+@media (max-width: 850px) {
+  .products form, .products-panel, .inventory-panel, .indicators-panel { padding: 16px; }
+}

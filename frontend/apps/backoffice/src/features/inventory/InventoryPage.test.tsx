@@ -83,12 +83,60 @@ it("associe les réponses désordonnées par variantId et distingue initialisé 
   await waitFor(() => expect(small.getByText("7")).toBeTruthy());
   await waitFor(() => expect(small.getByText(/12,00/)).toBeTruthy());
   expect(small.getByText(/10,00/)).toBeTruthy();
-  expect(small.getByText("Taille: S")).toBeTruthy();
+  expect(small.getByText("Taille : S")).toBeTruthy();
   expect(small.getAllByText("Initialisé")).toHaveLength(2);
   const large = await row("ROSE-L");
   expect(large.getAllByText("Non initialisé")).toHaveLength(2);
   expect(large.queryByText("0")).toBeNull();
   expect(fetcher.mock.calls.filter(([url]) => String(url).includes("/variants/"))).toHaveLength(3);
+});
+
+it("regroupe les actions par variante et ouvre la saisie en dehors du tableau", async () => {
+  await show();
+  await selectRose();
+  const variant = await row();
+  const table = within(screen.getByRole("table", { name: "Variantes" }));
+  expect(table.getByRole("columnheader", { name: "Actions" })).toBeTruthy();
+  const stockAction = await variant.findByRole("button", { name: "Modifier le stock — ROSE-S" });
+  const actions = within(stockAction.closest("td")!);
+  expect(stockAction.textContent).toBe("Stock");
+  expect(actions.getByRole("button", { name: "Modifier le prix — ROSE-S" }).textContent).toBe("Prix");
+
+  fireEvent.click(stockAction);
+  const form = within(screen.getByRole("form", { name: "Modifier le stock — ROSE-S" }));
+  expect(table.queryByRole("form")).toBeNull();
+  expect(variant.getByRole("cell", { name: "7" })).toBeTruthy();
+  expect(document.activeElement).toBe(form.getByRole("textbox"));
+  fireEvent.click(form.getByRole("button", { name: "Annuler" }));
+  expect(document.activeElement).toBe(actions.getByRole("button", { name: "Modifier le stock — ROSE-S" }));
+});
+
+it("formate les noms du catalogue à l’affichage et conserve le SKU complet", async () => {
+  const { fetcher } = await show((url) => {
+    if (url.pathname.endsWith("/categories")) return Response.json([{ categoryId: "cat", name: "[DEMO87] Fleurs", active: true }]);
+    if (url.pathname.endsWith("/products")) return Response.json(page([
+      { ...product, name: "[DEMO87]  Rose" },
+      { ...product, productId: "p2", name: "Tulipe [DEMO87]" },
+      { ...product, productId: "p3", name: "[demo87] Pivoine" },
+    ]));
+    if (url.pathname.endsWith("/variants/attributes")) return Response.json([{ ...variants[0], sku: "DEMO87-012-STD", attributes: [
+      { attributeId: "color", code: "COLOR", name: "[DEMO87] Couleur", value: "Rouge" },
+      { attributeId: "size", code: "SIZE", name: "[DEMO87] Taille", value: "STD" },
+    ] }]);
+  });
+  const category = await screen.findByRole<HTMLOptionElement>("option", { name: "Fleurs" });
+  fireEvent.change(screen.getByLabelText("Catégorie"), { target: { value: category.value } });
+  fireEvent.change(screen.getByLabelText("Rechercher un produit"), { target: { value: "[DEMO87] Rose" } });
+  fireEvent.click(screen.getByRole("button", { name: "Appliquer les filtres" }));
+  await selectRose();
+  expect(screen.getByRole("button", { name: "Tulipe [DEMO87]" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "[demo87] Pivoine" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Rose" })).toBeTruthy();
+  expect((await row("DEMO87-012-STD")).getByRole("cell", { name: "Couleur : Rouge · Taille : STD" })).toBeTruthy();
+  expect(fetcher.mock.calls.some(([input]) => {
+    const { searchParams } = new URL(String(input));
+    return searchParams.get("search") === "[DEMO87] Rose" && searchParams.get("categoryId") === "cat";
+  })).toBe(true);
 });
 
 it("affiche stock et prix à zéro sans les confondre avec une absence", async () => {

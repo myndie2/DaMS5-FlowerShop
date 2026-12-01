@@ -59,10 +59,10 @@ beforeEach(() => {
           ranking: {
             businessDate: date,
             products: [
-              { productId, label: "Zinnia", quantity: 2 },
+              { productId, label: "[DEMO87] Zinnia", quantity: 2 },
               { productId: variantId, label: "Anémone", quantity: 2 },
             ],
-            variants: [{ variantId, productId, sku: "ZNN-HIST", label: "Zinnia historique", quantity: 2 }],
+            variants: [{ variantId, productId, sku: "ZNN-HIST", label: "[DEMO87] Zinnia historique", quantity: 2 }],
           },
         });
       case prefix + "stocks/summary":
@@ -199,6 +199,8 @@ it("isole une erreur de panier et distingue les jours manquants, les zéros et l
   expect(stock.getByRole("cell", { name: /0\s*%/ })).toBeTruthy();
   const products = within(screen.getByRole("table", { name: "Classement par produit" }));
   expect(products.getAllByRole("rowheader").map(({ textContent }) => textContent)).toEqual(["Zinnia", "Anémone"]);
+  const variants = within(screen.getByRole("table", { name: "Classement par variante" }));
+  expect(variants.getByRole("rowheader", { name: "Zinnia historique" })).toBeTruthy();
 });
 
 it("affiche le panier moyen en centimes par devise et distingue les paniers absents et vides", async () => {
