@@ -244,15 +244,14 @@ it("refuse des paramètres d’URL invalides et permet leur réinitialisation", 
   await screen.findByRole("heading", { name: "Monstera" });
 });
 
-it("invite à se connecter avant de découvrir le catalogue depuis l’accueil", () => {
+it("permet d’accéder au catalogue depuis l’accueil sans connexion", () => {
   const login = vi.spyOn(auth, "login").mockResolvedValue(undefined);
   setup({ entry: "/hello/" });
   expect(screen.getByRole("heading", { name: "Un intérieur qui respire." })).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "Catalogue" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /Explorer nos univers/ }));
-  expect(login).toHaveBeenCalledOnce();
+  const catalogueLink = screen.getByRole("link", { name: "Catalogue" });
+  expect(catalogueLink.getAttribute("href")).toBe("/hello/?view=catalogue");
+  expect(login).not.toHaveBeenCalled();
   login.mockRestore();
-  sessionStorage.removeItem("eden-open-catalogue-after-login");
 });
 
 it("filtre la disponibilité côté serveur et conserve le filtre en revenant de la fiche", async () => {
