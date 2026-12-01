@@ -83,9 +83,9 @@ spec:
                   name: flowershop-kpi-oauth
                   key: client-secret
             - name: KPI_ORDERS_COLLECTION_ENABLED
-              value: "false"
+              value: "true"
             - name: KPI_STOCK_COLLECTION_ENABLED
-              value: "false"
+              value: "true"
             - name: MONITORING_ENABLED
               value: "true"
             - name: MONITORING_USERNAME

@@ -271,3 +271,48 @@ l'équipe (les anciens fichiers peuvent viser une adresse obsolète).
 Si l'API ne répond pas, la vérification du cluster est bloquée : ne pas interpréter les tests locaux comme une validation
 TLS ou une réussite du déploiement. Aucun changement de sécurité des services
 dépendants ne doit être effectué implicitement pour débloquer ce contrôle.
+
+## Migration du volume PostgreSQL de CartService vers Longhorn
+
+Le manifeste utilise la classe `longhorn`. Le nouveau PVC est
+`data-longhorn-flowershop-cart-db-0`. Le PVC historique
+`data-flowershop-cart-db-0` doit rester disponible pour le retour arrière.
+
+Pour une installation neuve, le déploiement standard crée le PVC Longhorn.
+Sur un cluster où le StatefulSet existe déjà, son modèle de PVC est immuable.
+Le dry-run côté serveur du job de déploiement rejettera ce changement tant que
+l'ancien StatefulSet existe. Coordonner la migration avant la livraison sur le
+cluster et suspendre les déploiements concurrents de Cart pendant l'opération.
+
+1. Confirmer le contexte du cluster, la disponibilité de `longhorn`, l'état des
+   deux ressources existantes et la politique de rétention des PVC du StatefulSet.
+   Vérifier que la suppression du StatefulSet conservera le PVC historique.
+   Conserver le manifeste PostgreSQL de la version actuellement déployée et
+   relever le nombre de répliques du Deployment CartService.
+2. Pendant une fenêtre de maintenance, arrêter CartService et attendre la fin
+   de ses Pods. Sauvegarder la base via `pg_dump -Fc -U cart -d cartdb` depuis
+   le Pod PostgreSQL. Vérifier l'archive avec `pg_restore --list` et conserver
+   une copie hors du Pod, dans un emplacement protégé. Relever les comptages
+   des tables et identifier un panier de test à relire après restauration.
+3. Recréer uniquement le StatefulSet PostgreSQL à partir du manifeste mis à
+   jour. Conserver le Service Kubernetes et le PVC historique. Attendre que le
+   nouveau PVC soit `Bound` avec la classe `longhorn` et que PostgreSQL soit prêt.
+4. CartService étant encore arrêté, restaurer l'archive dans la base neuve avec
+   `pg_restore --exit-on-error --single-transaction -U cart -d cartdb <archive>`.
+   Vérifier les comptages, puis redémarrer CartService avec le nombre de
+   répliques relevé. Relire le panier de test et vérifier un ajout au panier.
+5. Si la restauration ou les vérifications échouent, maintenir CartService
+   arrêté et remettre le StatefulSet précédent, qui réutilise le PVC local.
+   Si les écritures ont repris sur Longhorn, les sauvegarder et les réconcilier
+   avant de revenir au PVC local. Conserver l'ancien PVC et la sauvegarde
+   jusqu'à validation de la migration.
+
+### Résultat de la migration du 30 novembre 2026
+
+Dans `polytech-dams5-02`, PostgreSQL a été restauré sur le PVC
+`data-longhorn-flowershop-cart-db-0`, déclaré `Bound` avec la classe `longhorn`.
+Les comptages avant et après restauration concordaient : 13 paniers et
+3 lignes d'articles. PostgreSQL et CartService étaient prêts (`1/1`) après
+redémarrage. L'ancien PVC `data-flowershop-cart-db-0` a été conservé.
+
+Le rejeu du parcours panier dans l'interface reste à consigner séparément.

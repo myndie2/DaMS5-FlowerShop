@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useCatalogueDraft } from "../catalogue/CatalogueDraftProtection";
 import type { CatalogueLanguage, Category, ProductAdminClient, ProductCreateInput, Vat } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueLabel } from "../../lib/catalogue-label";
 import { productError, useProductWrite } from "./useProducts";
 
 export type References = { languages: CatalogueLanguage[]; categories: Category[]; vats: Vat[] };
@@ -27,7 +28,7 @@ export function CategoriesField({ categories, value, change }: { categories: Cat
     {categories.length === 0 && <p>{t("products.noCategories")}</p>}
     {categories.map((category) => <label key={category.categoryId} className="products-checkbox"><input type="checkbox" checked={value.includes(category.categoryId)}
       onChange={(event) => change(event.target.checked ? [...value, category.categoryId] : value.filter((id) => id !== category.categoryId))} />
-      {category.name}{!category.active && ` (${t("products.inactive")})`}</label>)}
+      {formatCatalogueLabel(category.name)}{!category.active && ` (${t("products.inactive")})`}</label>)}
   </fieldset>;
 }
 
@@ -35,7 +36,7 @@ export function VatField({ vats, value, change }: { vats: Vat[]; value: string; 
   const { t } = useTranslation();
   return <label>{t("products.vat")}<select required value={value} onChange={(event) => change(event.target.value)}>
     <option value="">{t("products.chooseVat")}</option>
-    {vats.map((vat) => <option key={vat.vatId} value={vat.vatId}>{vat.label} — {vat.country} — {vat.rate}%</option>)}
+    {vats.map((vat) => <option key={vat.vatId} value={vat.vatId}>{formatCatalogueLabel(vat.label)} — {vat.country} — {vat.rate}%</option>)}
   </select></label>;
 }
 
@@ -43,7 +44,7 @@ export function TranslationFields({ language, name, description, change }: {
   language: CatalogueLanguage; name: string; description: string; change: (value: { name: string; description: string }) => void;
 }) {
   const { t } = useTranslation();
-  return <fieldset><legend>{language.name} ({language.code})</legend>
+  return <fieldset><legend>{language.name}</legend>
     <label>{t("products.name")}<input required maxLength={100} value={name} onChange={(event) => change({ name: event.target.value, description })} /></label>
     <label>{t("products.description")}<textarea value={description} onChange={(event) => change({ name, description: event.target.value })} /></label>
   </fieldset>;

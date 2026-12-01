@@ -1,6 +1,7 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
 import type { CatalogueClient, ProductAdminClient } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueLabel } from "../../lib/catalogue-label";
 import { WriteFeedback } from "./ProductForm";
 import { useProductsRead, useProductWrite } from "./useProducts";
 
@@ -57,7 +58,7 @@ export function VariantCreateForm({ catalogue, client, productId, cancel, create
           <p role="alert">{t("products.variantAttributesLoadError")}</p>
           <button type="button" onClick={reload}>{t("products.retry")}</button>
         </>}
-        {available.map(({ attributeId, name, code }) => <label key={attributeId}>{name} ({code})
+        {available.map(({ attributeId, name, code }) => <label key={attributeId}>{formatCatalogueLabel(name)} ({code})
           <input maxLength={255} value={values[attributeId] ?? ""}
             onChange={(event) => setValues({ ...values, [attributeId]: event.target.value })} />
         </label>)}

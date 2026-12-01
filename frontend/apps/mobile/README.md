@@ -11,3 +11,35 @@ L’onglet **Panier** utilise les routes Cart de la Gateway configurée par `EXP
 Tester sur téléphone avec une Gateway HTTPS qui expose les routes Cart. Si le chargement du panier renvoie un 404, vérifier [l’activation des routes Cart](../../../api-gateway/docs/routes/cart-carts.md#activation-en-production). Ouvrir le panier, changer d’onglet et revenir pour vérifier que le même panier est chargé. Avec un panier alimenté, vérifier les quantités, la suppression d’une ligne, l’application et le retrait d’un code, ainsi que l’erreur pour un code non éligible. Pour un essai en navigateur, le panier et la Gateway doivent être servis sous la même origine, par exemple via un proxy de développement. Le mode web Expo sur un port local avec l’URL distante de la Gateway ne convient pas aux écritures anonymes.
 
 La connexion mobile et la fusion du panier anonyme seront raccordées au flux d’authentification.
+
+## Notifications
+
+L’onglet **Notifications** affiche le suivi des commandes, paiements et
+livraisons du compte connecté. Il réutilise la session Keycloak mobile et
+les lectures authentifiées de la Gateway :
+
+- `GET /api/v1/order/orders` pour la liste paginée et l’état actuel.
+  Le statut `PAID` affiche **Paiement confirmé**. La date affichée reste la
+  date de création de la commande.
+- `GET /api/v1/order/orders/{orderId}/delivery/history` pour les transitions
+  datées de livraison ou de retrait, chargées à la demande sur une commande
+  payée. Une réponse 404 s’affiche comme un suivi indisponible.
+
+Sans connexion, l’onglet propose la connexion et n’appelle aucune API de
+commandes. La déconnexion efface le suivi de l’écran. Les informations sont
+relues à l’ouverture de l’onglet. Ce suivi reflète l’état des commandes et
+leur historique de livraison, sans boîte de réception, état lu/non lu ni
+notifications push.
+
+Tester dans un development build Expo avec le client Keycloak
+`flowershop-mobile` et le callback `flowershop://auth/callback` décrits dans
+[le contrat d’authentification](../../../user-service/docs/authentication-contract.md). La Gateway et OrderService attendent
+l’audience `order-service` dans le jeton du client mobile, avec le rôle
+`USER` pour consulter ses propres commandes. Vérifier cette audience dans le
+realm de l’environnement testé si la connexion fonctionne mais que les
+appels Commandes renvoient 401. Le realm versionné déclare le mapper pour
+les nouvelles installations. Sur un realm existant, demander à son équipe
+d’ajouter l’audience au client `flowershop-mobile` si elle manque.
+Avec un compte client, vérifier une commande payée et son suivi, puis
+se déconnecter et vérifier que les informations du compte disparaissent.
+Vérifier également l’état sans commande et la relance après une erreur réseau.

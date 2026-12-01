@@ -213,7 +213,7 @@ spec:
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           volumeMounts:
-            - name: data
+            - name: data-longhorn
               mountPath: /var/lib/postgresql/data
           startupProbe:
             exec:
@@ -235,10 +235,10 @@ spec:
               memory: 512Mi
   volumeClaimTemplates:
     - metadata:
-        name: data
+        name: data-longhorn
       spec:
         accessModes: [ReadWriteOnce]
-        storageClassName: local-path
+        storageClassName: longhorn
         resources:
           requests:
             storage: 2Gi

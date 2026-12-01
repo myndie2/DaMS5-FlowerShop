@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type FormEvent, type ReactNode } from "r
 import { useCatalogueDraft } from "../catalogue/CatalogueDraftProtection";
 import { ApiError, type CatalogueClient, type CatalogueLanguage, type Product, type ProductAdminClient } from "@flowershop/api-client";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueLabel } from "../../lib/catalogue-label";
 import { CategoriesField, TranslationFields, VatField, WriteFeedback, type References } from "./ProductForm";
 import { productError, useProductsRead, useVersionedProductWrite } from "./useProducts";
 import { ProductVariantsSection } from "./ProductVariantsSection";
@@ -22,12 +23,12 @@ function TranslationEditor({ client, product, language }: { client: ProductAdmin
       if (!signal.aborted) setServer(response);
     });
   }
-  return <form className="products-panel" aria-label={`${t("products.translation")} ${language.code}`} onSubmit={submit}>
+  return <form className="products-panel" aria-label={`${t("products.translation")} ${language.name}`} onSubmit={submit}>
     <fieldset disabled={operation.pending || operation.uncertain || operation.conflict}>
       <TranslationFields language={language} {...draft} change={setDraft} />
       <button type="submit">{t("products.saveTranslation")}</button>
     </fieldset>
-    <p>{t("products.serverName", { name: server.name })}</p>
+    <p>{t("products.serverName", { name: formatCatalogueLabel(server.name) })}</p>
     {invalid && <p role="alert">{t("products.invalid")}</p>}
     <WriteFeedback operation={operation} verify={async (signal) => {
       const response = await client.getProduct(product.productId, { signal, headers: { "Accept-Language": language.code } });
@@ -42,6 +43,7 @@ function Associations({ client, product, references, vatReady, categoriesReady }
   const [categoryIds, setCategoryIds] = useState(product.categoryIds);
   const [serverVat, setServerVat] = useState(product.vatId);
   const [serverCategories, setServerCategories] = useState(product.categoryIds);
+  const savedVat = references.vats.find((item) => item.vatId === serverVat);
   const vat = useVersionedProductWrite(product.version);
   const categories = useVersionedProductWrite(product.version);
   useCatalogueDraft(vatId !== serverVat || categoryIds.length !== serverCategories.length
@@ -55,7 +57,7 @@ function Associations({ client, product, references, vatReady, categoriesReady }
     }}><fieldset disabled={!vatReady || vat.pending || vat.uncertain || vat.conflict}>
       <VatField vats={references.vats} value={vatId} change={setVatId} />
       <button type="submit">{t("products.saveVat")}</button>
-    </fieldset><p>{t("products.serverVat", { label: references.vats.find((item) => item.vatId === serverVat)?.label ?? serverVat })}</p>
+    </fieldset><p>{t("products.serverVat", { label: savedVat ? formatCatalogueLabel(savedVat.label) : serverVat })}</p>
       <WriteFeedback operation={vat} verify={async (signal) => {
         const response = await client.getProduct(product.productId, { signal });
         if (!signal.aborted) { setServerVat(response.vatId); vat.observedVersion(response.version); }
@@ -125,7 +127,7 @@ export function ProductDetail({ client, catalogue, id, references, vatReady, cat
   const [disappeared, setDisappeared] = useState(false);
   const [active, setActive] = useState<boolean>();
   if (disappeared) return <section><p role="status">{t("products.disappearanceConfirmed")}</p>{back}</section>;
-  return <section>{back}<h2>{t("products.detail")}</h2>
+  return <section className="products-detail">{back}<h2>{t("products.detail")}</h2>
     {result.status === "loading" && <p role="status">{t("products.loading")}</p>}
     {result.status === "error" && <div role="alert"><p>{t(productError(result.error))}</p><button type="button" onClick={reload}>{t("products.retry")}</button></div>}
     {result.status === "success" && result.data[0] && <>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "@flowershop/i18n";
+import { formatCatalogueLabel } from "../../../lib/catalogue-label";
 import { DataTable } from "../components/DataTable";
 import { KpiSection } from "../components/KpiSection";
 import { orderStatuses, type createKpiClient } from "../services/kpi-client";
@@ -128,7 +129,7 @@ export function IndicatorsPage({ client }: { client: ReturnType<typeof createKpi
                   caption={t("indicators.topProducts")}
                   headers={[t("indicators.product"), t("indicators.units")]}
                   rows={sales.ranking.products.map((product) => ({
-                    key: product.productId, cells: [product.label, number(product.quantity)],
+                    key: product.productId, cells: [formatCatalogueLabel(product.label), number(product.quantity)],
                   }))}
                 />
                 <DataTable
@@ -137,7 +138,7 @@ export function IndicatorsPage({ client }: { client: ReturnType<typeof createKpi
                   rows={sales.ranking.variants.map((variant) => ({
                     key: variant.variantId,
                     cells: [
-                      variant.label, variant.sku, number(variant.quantity),
+                      formatCatalogueLabel(variant.label), variant.sku, number(variant.quantity),
                       <a
                         href={`#${historyId}`}
                         aria-label={t("indicators.historyFor", { sku: variant.sku })}
