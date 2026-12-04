@@ -3,6 +3,10 @@ kind: Deployment
 metadata:
   name: flowershop-promotion-service
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-promotion-service
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: flowershop
 spec:
   replicas: 1
   strategy:
@@ -17,6 +21,9 @@ spec:
     metadata:
       labels:
         app: flowershop-promotion-service
+        app.kubernetes.io/name: flowershop-promotion-service
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
@@ -151,6 +158,10 @@ kind: StatefulSet
 metadata:
   name: flowershop-promotion-db
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-promotion-db
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: flowershop
 spec:
   serviceName: flowershop-promotion-db
   replicas: 1
@@ -161,6 +172,9 @@ spec:
     metadata:
       labels:
         app: flowershop-promotion-db
+        app.kubernetes.io/name: flowershop-promotion-db
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       securityContext:

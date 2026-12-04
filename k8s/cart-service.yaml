@@ -3,6 +3,10 @@ kind: Deployment
 metadata:
   name: flowershop-cart-service
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-cart-service
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: flowershop
 spec:
   replicas: 1
   strategy:
@@ -17,6 +21,9 @@ spec:
     metadata:
       labels:
         app: flowershop-cart-service
+        app.kubernetes.io/name: flowershop-cart-service
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
@@ -170,6 +177,9 @@ metadata:
   namespace: polytech-dams5-02
   labels:
     app: flowershop-cart-service
+    app.kubernetes.io/name: flowershop-cart-db
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: flowershop
 spec:
   serviceName: flowershop-cart-db
   replicas: 1
@@ -180,6 +190,9 @@ spec:
     metadata:
       labels:
         app: flowershop-cart-db
+        app.kubernetes.io/name: flowershop-cart-db
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       securityContext:

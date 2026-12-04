@@ -3,6 +3,10 @@ kind: Deployment
 metadata:
   name: flowershop-api-gateway
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-api-gateway
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/part-of: flowershop
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -19,6 +23,9 @@ spec:
     metadata:
       labels:
         app: flowershop-api-gateway
+        app.kubernetes.io/name: flowershop-api-gateway
+        app.kubernetes.io/component: gateway
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:

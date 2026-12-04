@@ -16,6 +16,10 @@ kind: StatefulSet
 metadata:
   name: flowershop-keycloak-db
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-keycloak-db
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: flowershop
 spec:
   serviceName: flowershop-keycloak-db
   replicas: 1
@@ -26,6 +30,9 @@ spec:
     metadata:
       labels:
         app: flowershop-keycloak-db
+        app.kubernetes.io/name: flowershop-keycloak-db
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -111,6 +118,10 @@ kind: StatefulSet
 metadata:
   name: flowershop-user-db
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-user-db
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: flowershop
 spec:
   serviceName: flowershop-user-db
   replicas: 1
@@ -121,6 +132,9 @@ spec:
     metadata:
       labels:
         app: flowershop-user-db
+        app.kubernetes.io/name: flowershop-user-db
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       securityContext:
