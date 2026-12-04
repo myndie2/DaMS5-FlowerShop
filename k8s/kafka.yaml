@@ -3,6 +3,10 @@ kind: Deployment
 metadata:
   name: flowershop-kafka
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-kafka
+    app.kubernetes.io/component: messaging
+    app.kubernetes.io/part-of: flowershop
 spec:
   replicas: 1
   strategy:
@@ -14,6 +18,9 @@ spec:
     metadata:
       labels:
         app: flowershop-kafka
+        app.kubernetes.io/name: flowershop-kafka
+        app.kubernetes.io/component: messaging
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       securityContext:
