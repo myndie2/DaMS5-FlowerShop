@@ -1,5 +1,7 @@
 # Flux d’intégration et de livraison
 
+Les [jobs et chemins de déploiement](deploiement.md) décrivent la livraison configurée sur cette branche. Pour les vérifications sur le poste, suivre le [guide de démarrage local](demarrage-local.md).
+
 ## Branches et contrôles
 
 | Référence | Contrôles attendus |

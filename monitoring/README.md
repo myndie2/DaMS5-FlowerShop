@@ -1,5 +1,7 @@
 # Supervision FlowerShop
 
+Pour reproduire le catalogue et ses métriques sur le poste, suivre la [recette SLO locale](docs/slo-catalogue-test-local.md). Les ServiceMonitors et les accès de collecte de ce guide concernent la [livraison Kubernetes](../docs/deploiement.md). Le [runbook catalogue 5xx](docs/runbook-catalogue-5xx.md) décrit le diagnostic en exploitation.
+
 Le dashboard commun `grafana/services.json` regroupe Config Server, API Gateway,
 LogService, UserService, ProductService, PromotionService, CartService et
 OrderService. Il utilise le format Grafana v2 et la source Prometheus

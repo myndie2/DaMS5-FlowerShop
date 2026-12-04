@@ -9,8 +9,7 @@ les repositories et les sondes. #62 ajoute `POST /orders`, son idempotence,
 la revalidation serveur des données et `GET /orders/{id}` pour le propriétaire.
 La création est **désactivée par défaut** : voir [son activation et ses limites](docs/checkout.md).
 Le ticket #63 ajoute l’annulation propriétaire et le workflow persistant de stock et
-d’expiration, activable séparément. Le raccordement à une API atomique de
-ProductService reste à réaliser : voir [le cycle de vie et ses limites](docs/stock-lifecycle.md).
+d’expiration, activable séparément. Le raccordement HTTP à la réconciliation du stock ProductService s’active séparément. Voir [le cycle de vie et sa configuration](docs/stock-lifecycle.md).
 Le ticket #64 ajoute les listes paginées, les détails enrichis et la consultation
 ADMIN. La lecture peut être activée indépendamment de la création :
 voir [consultation et recette Keycloak](docs/consultation.md).
@@ -22,7 +21,7 @@ de test et la fonctionnalité est désactivée par défaut.
 Envoyer `POST /orders/{id}/payments` avec le JWT du propriétaire et un en-tête
 `Idempotency-Key` propre à la tentative, sans corps. Le montant en centimes et la devise
 proviennent de la commande. Une commande non expirée en PENDING_PAYMENT doit disposer
-d’une réservation RESERVED/DONE. Le raccordement réel du stock dépend de #63.
+d’une réservation RESERVED/DONE. Activer la réconciliation ProductService pour une recette avec stock réel.
 
 La réponse privée contient paymentId et clientSecret pour le SDK mobile. La tentative locale
 est enregistrée avant l’appel Stripe. Après une réponse perdue, renvoyer la même clé.
@@ -52,11 +51,13 @@ Le ticket #69 ajoute un relais Kafka pour l'outbox et l'observabilité. Le topic
 - Aucun compte Stripe, Kafka ou Config Server nécessaire au socle. Keycloak et les
   services métier ne sont requis que pour activer les API de commande.
 
-Depuis `order-service/` :
+Depuis `order-service/`, en Bash, saisissez le mot de passe de la base locale :
 
-```sh
-export ORDER_DB_PASSWORD='choisir-un-mot-de-passe-local'
-docker compose -f compose.yml up -d --wait
+```bash
+read -rsp 'Mot de passe PostgreSQL Orders : ' ORDER_DB_PASSWORD
+printf '\n'
+export ORDER_DB_PASSWORD
+docker compose -p flowershop-order -f compose.yml up -d --wait
 sh ./gradlew bootRun
 ```
 
@@ -82,13 +83,16 @@ avec l'observabilité, sans exposer le port de gestion sur la Gateway.
 
 Configuration remplaçable par environnement : `ORDER_DB_URL`, `ORDER_DB_USER`,
 `ORDER_DB_PASSWORD`, `SERVER_ADDRESS`, `SERVER_PORT`, `MANAGEMENT_SERVER_PORT`.
-Le profil par défaut est `local`. Config Server et le profil de déploiement
-seront raccordés dans le ticket de livraison ; aucun import distant implicite.
+Le nom Spring est `order-service`. Le profil par défaut `local` démarre le socle sans Config Server. Les profils `dev` et `prod` importent Config Server et exigent ses identifiants HTTP. Voir le [guide de livraison](docs/deployment.md).
+
+Pour un parcours métier local, démarrer Keycloak et les services du [guide de pile](../docs/demarrage-local.md#6-démarrer-les-bases-et-les-services-métier). Activer `ORDER_ROUTES_ENABLED` côté Gateway. Côté OrderService, définir `ORDER_CREATION_ENABLED` et `ORDER_CONSULTATION_ENABLED` pour la commande, les options de stock selon la recette, puis `ORDER_PAYMENTS_ENABLED` et `ORDER_WEBHOOK_ENABLED` pour le paiement. Pour le suivi, activer `ORDER_DELIVERY_ENABLED`. La [création](docs/checkout.md) décrit les URL amont et le client technique du catalogue. Le [workflow stock](docs/stock-lifecycle.md) détaille les droits du client technique et les activations du worker HTTP. Le [webhook Stripe](docs/stripe-webhook.md) précise les variables sensibles côté serveur et le test de confirmation. Une sonde verte valide le socle. Confirmer le parcours métier avec une commande de recette, une réservation et un paiement en mode test.
+
+Si la création renvoie 404, vérifier les activations Gateway et Order. En cas de paiement bloqué, vérifier l’état de la réservation puis la réception du webhook.
 
 Arrêter l'application avec Ctrl+C puis la base avec :
 
 ```sh
-docker compose -f compose.yml down
+docker compose -p flowershop-order -f compose.yml down
 ```
 
 Le volume est conservé. Ne pas utiliser `down -v` pour une base à conserver.
@@ -114,9 +118,7 @@ sh ./gradlew test --tests '*OrderModelUnitTest'
 
 Dans GitLab, `test_order_service` fournit une base `orderservice_ci` jetable via
 le service PostgreSQL, avec `ORDERSERVICE_TEST_DB=gitlab`. Aucun secret de
-déploiement ni accès aux autres services n'est requis. Les jobs de validation
-et de test construisent le JAR ; aucune image ni ressource cluster n'est livrée
-par ces tickets. Les tests #62 ajoutent des serveurs HTTP simulant les contrats
+déploiement ni accès aux autres services n'est requis. Les jobs de validation et de test construisent le JAR. La livraison actuelle dispose d’un [job séparé](docs/deployment.md). Les tests #62 ajoutent des serveurs HTTP simulant les contrats
 existants, les accès JWT, les erreurs et les créations concurrentes. Ils ne
 contactent aucun service de Tom ni base déployée. Les tests #63 couvrent aussi
 les réservations simulées, reprises, annulations, expirations et courses avec

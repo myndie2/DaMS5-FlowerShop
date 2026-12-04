@@ -11,7 +11,7 @@ npm run dev:backoffice
 ```
 
 Ouvrir http://localhost:5173/ puis **Se connecter**. Les valeurs par défaut
-utilisent le Keycloak du cluster, realm `flowershop`, client public
+utilisent la Gateway partagée via le proxy Vite et le Keycloak du cluster, realm `flowershop`, client public
 `flowershop-backoffice`. Aucun mot de passe ni secret de client ne doit être
 ajouté au frontend. Le mot de passe se saisit uniquement sur la page Keycloak.
 
@@ -25,8 +25,7 @@ ses identifiants par un canal privé. Cette modification ne crée pas de compte.
 
 ## Configuration publique
 
-Copier `.env.example` en `.env.local` seulement pour remplacer les valeurs par
-défaut, puis redémarrer Vite. Les variables `VITE_*` sont visibles dans le
+Copier `frontend/apps/backoffice/.env.example` en `frontend/apps/backoffice/.env.local` pour fixer explicitement la cible, puis redémarrer Vite. Les variables `VITE_*` sont visibles dans le
 navigateur : aucun secret n'y a sa place.
 
 | Variable | Valeur par défaut / rôle |
@@ -43,8 +42,7 @@ du backoffice. Voir le [déploiement du backoffice](deployment.md).
 
 Pour un Keycloak local, remplacer `VITE_KEYCLOAK_URL` par son adresse locale
 (par exemple `http://localhost:8080`, selon son port et son chemin réels).
-Le realm et le client doivent également exister dans cette instance. Pour une
-Gateway locale, adapter `GATEWAY_PROXY_TARGET` à son adresse. Le frontend ne
+Le realm et le client doivent également exister dans cette instance. Pour la pile locale, garder `VITE_API_URL=/api/v1` et régler `GATEWAY_PROXY_TARGET=http://localhost:8085`. Vérifier le fichier et l’adresse du Keycloak avant la connexion. Le frontend ne
 démarre ni Keycloak ni les services backend.
 
 Dans le client Keycloak `flowershop-backoffice`, vérifier :

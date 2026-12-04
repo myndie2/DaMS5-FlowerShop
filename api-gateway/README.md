@@ -26,29 +26,26 @@ Ne pas ajouter de starter MVC/Servlet à cette application réactive.
 
 ## Lancer en développement
 
-Depuis la racine du dépôt :
+Le nom Spring est `api-gateway`. Le profil `dev` importe Config Server sur 8888 par défaut. Exporter `CONFIG_SERVER_URL`, `CONFIG_SERVER_USERNAME` et `CONFIG_SERVER_PASSWORD`. Kafka doit répondre pour le Bus. La Gateway utilise Redis sans base PostgreSQL.
+
+Depuis la racine, préparer `api-gateway/.env.local` depuis [le modèle](.env.example). Renseigner un `REDIS_PASSWORD` local et conserver le même `REDIS_PORT` pour Compose et la Gateway. La [procédure Redis et Gateway](../docs/demarrage-local.md#kafka-et-redis) donne les commandes, la sonde `PONG` et le lancement. Le terminal Java doit exporter le fichier. Spring ne le lit pas automatiquement.
+
+Renseigner les URL internes des services qui tournent (`USER_SERVICE_URL`, `PRODUCT_SERVICE_URL`, `CART_SERVICE_URL`, `PROMOTION_SERVICE_URL`, `ORDER_SERVICE_URL` et `KPI_SERVICE_URL`). Sur la pile locale, utiliser 8084 pour Promotion malgré le défaut intégré 8081. Activer `CART_ROUTES_ENABLED` et `ORDER_ROUTES_ENABLED` selon le parcours. Pour les JWT et CORS, définir `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` et `GATEWAY_CORS_ALLOWED_ORIGINS` selon les origines réellement utilisées.
+
+Depuis `api-gateway/`, avec ces réglages exportés :
 
 ```sh
-cd api-gateway
-sh ./gradlew bootRun
+sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8085 --management.server.port=9090'
 ```
 
-Le profil `dev` est choisi par défaut. Sa configuration distante définit
-l’écoute sur `127.0.0.1:8085`. Config Server doit être disponible au démarrage.
-
-Dans un deuxième terminal :
+Dans un second terminal :
 
 ```sh
-curl --fail http://127.0.0.1:9090/actuator/health
-curl --fail http://127.0.0.1:9090/actuator/health/liveness
-curl --fail http://127.0.0.1:9090/actuator/health/readiness
+curl -fsS http://localhost:9090/actuator/health
+curl -fsS http://localhost:8085/api/v1/catalog/languages
 ```
 
-La santé est maintenant sur le port de gestion `9090`, distinct du port des routes `8085`.
-Chaque réponse doit contenir `"status":"UP"`. Arrêter avec Ctrl+C.
-Pour changer de port : `SERVER_PORT=8086 sh ./gradlew bootRun`.
-Une réponse 404 sur `/` ou `/api/products` est attendue : seuls les trois chemins
-UserService documentés dans le guide de sécurité sont ouverts.
+Attendre `UP` puis les langues si ProductService tourne. En cas de 503, vérifier le `PONG` Redis et la sonde du service cible. Pour une route Cart ou Order en 404, vérifier d’abord son activation.
 
 ## Voir une trace dans Jaeger
 
@@ -101,7 +98,7 @@ Rapports locaux :
 | Profil | Adresse | Port par défaut | Usage |
 | --- | --- | --- | --- |
 | `dev` | `127.0.0.1` | `8085` | Développement sur le poste, configuration distante |
-| `prod` | `0.0.0.0` | `8080` | Configuration de production ; déploiement Gateway non ajouté par cette issue |
+| `prod` | `0.0.0.0` | `8080` | Configuration de production, voir le guide de déploiement |
 
 Le futur déploiement devra définir `SPRING_PROFILES_ACTIVE=prod`.
 `SERVER_PORT` permet de remplacer le port. Le profil de production ne crée aucune

@@ -38,34 +38,23 @@ Dans `flowershopconfig` :
 | `promotion-service.yml` | PostgreSQL, logs techniques et readiness de PromotionService |
 | `promotion-service-dev.yml` | Écoute locale, port 8084 et mot de passe PostgreSQL chiffré |
 | `promotion-service-prod.yml` | Écoute de production, port 8080 et mot de passe PostgreSQL injecté |
+| `kpi-service.yml`, `kpi-service-dev.yml`, `kpi-service-prod.yml` | Configuration KPI, collectes et paramètres PostgreSQL |
 | `user-service.yml` | PostgreSQL, paramètres JPA, sécurité JWT et santé de UserService |
 | `user-service-dev.yml` | Écoute locale, port 8081 et mot de passe PostgreSQL chiffré |
 | `user-service-prod.yml` | Écoute de production, port 8081, mot de passe PostgreSQL injecté et paramètres JWT |
 
 
 
-Dans `flowershop`, les fichiers principaux des clients conservent le nom du
-service, le profil par défaut `dev` et les paramètres nécessaires à l'import
-distant.
-Les configurations de test restent dans `src/test/resources`.
-
 ## Profils et chargement
 
-- `dev` : environnement de développement.
-- `prod` : environnement de production
-- `test` : configuration autonome des tests automatisés.
+Les [paramètres communs du guide local](../../docs/demarrage-local.md#3-préparer-les-paramètres-locaux) indiquent les variables HTTP à charger dans chaque terminal. Le label Git par défaut est `main`. Les profils Spring et les labels Git se règlent séparément.
 
-Le profil désigne un environnement.
+- Gateway, Cart, Log, Product, Promotion et User importent Config Server hors profil `test`, avec `dev` par défaut. L’import pointe vers `CONFIG_SERVER_URL`, par défaut `http://localhost:8888`.
+- KPI importe Config Server avec `dev` ou `prod`. Démarrer en `dev` demande un label contenant les enregistrements OAuth décrits dans le [guide KPI](../../kpi-service/docs/README.md).
+- Order importe Config Server avec `dev` ou `prod`. Son profil par défaut `local` utilise le [socle autonome](../../order-service/README.md#prérequis-et-lancement).
 
-Hors profil `test`, les clients utilisent un import obligatoire :
+Sur le clone local de `flowershopconfig` (`main` à `a4fdb91`), Cart et Order n’ont pas de fichier spécifique. Les fichiers communs peuvent être importés. Les paramètres propres à chacun viennent des fichiers d’application et de son environnement. Les configurations de test restent dans `src/test/resources`.
 
-```properties
-spring.config.import=configserver:${CONFIG_SERVER_URL:http://localhost:8888}
-```
-
-L'import et ses identifiants sont placés dans un document conditionné par
-`spring.config.activate.on-profile=!test`. En YAML, les documents sont séparés
-par `---` ; en properties, par `#---`, seul sur sa ligne.
 
 Pour un service en `prod`, les fichiers distants sont combinés, du plus
 prioritaire au moins prioritaire :
@@ -147,34 +136,11 @@ Pour les clients :
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Connexion Redis de la Gateway ; le Compose local publie le port 16379 |
 
 
-Ordre de lancement :
-
-1. Démarrer PostgreSQL pour les services concernés, Kafka et Redis pour la Gateway.
-   Démarrer également Keycloak pour les appels métier protégés.
-2. Créer les topics `logs`, `logs-dlt` et `flowershop-config-bus`.
-3. Fournir les variables de Config Server et exécuter `sh ./gradlew bootRun`
-   depuis son dossier.
-4. Fournir les variables de chaque client et exécuter la même commande depuis
-   son dossier, dans un terminal distinct.
-
-| Composant local | Adresse |
-|---|---|
-| Config Server | `http://localhost:8888` |
-| LogService | `http://localhost:8083` |
-| PromotionService | `http://localhost:8084` |
-| UserService | `http://localhost:8081` |
-| ProductService | `http://localhost:8082` |
-| Gateway | `http://localhost:8085` |
-| Gestion du Gateway | `http://localhost:9090`|
-| LogStore | `jdbc:postgresql://localhost:5432/logstore`, utilisateur `logservice` |
-| ProductStore | `jdbc:postgresql://localhost:5433/productstore`, utilisateur `productservice` |
-| UserStore de vérification | `jdbc:postgresql://localhost:5441/flowershop`, utilisateur `flowershop` |
-| PromotionStore de vérification | `jdbc:postgresql://localhost:5444/promotiondb`, utilisateur `promotion` |
-| Redis Gateway | `localhost:16379` |
+Le [guide de pile locale](../../docs/demarrage-local.md#5-démarrer-config-server) donne l’ordre de lancement et les commandes de vérification. Il confirme la santé et n’affiche que les métadonnées de l’environnement Spring. À la première installation, demander l’accès Git de lecture, les identifiants HTTP du serveur et la clé de déchiffrement par les canaux de l’équipe. Garder les identifiants Git et la clé dans le terminal serveur. Fournir aux clients uniquement l’accès HTTP.
 
 ## Kafka et sérialisation
 
-Les trois topics sont créés explicitement ; le binder ne crée pas les topics.
+Créer explicitement `flowershop-config-bus` avant Config Server. Ajouter les topics métier selon le [parcours local](../../docs/demarrage-local.md#kafka-et-redis). Le binder ne crée pas les topics.
 Config Server et les clients utilisent le même topic `flowershop-config-bus`.
 
 Les logs applicatifs sont des chaînes JSON et utilisent les sérialiseurs texte

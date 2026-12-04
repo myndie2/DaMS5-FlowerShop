@@ -9,7 +9,7 @@ pas encore un contrat public et aucune route n'est activée dans `routes.yml`.
 | Chemin public | `/api/v1/promotion/promotions` |
 | Service cible | `PromotionService` |
 | Destination Kubernetes | `http://flowershop-promotion-service:8080` |
-| Destination locale | `http://localhost:8081` |
+| Destination locale | `http://localhost:8084` avec `PROMOTION_SERVICE_URL` selon le [guide de pile](../../../docs/demarrage-local.md) |
 | Variable de destination | `PROMOTION_SERVICE_URL` |
 | Chemin interne | `/promotions` |
 | Méthodes | `GET`, `POST`, `PUT`, `DELETE` |

@@ -2,6 +2,18 @@
 
 Ce document décrit la procédure commune aux tests unitaires, d’intégration, de contrat, système, d’acceptation, de performance et d’observabilité. Le [plan de test](test-plan.md) indique les suites et les cas à exécuter. La [stratégie](strategy.md) définit le périmètre, les priorités et les critères de qualification.
 
+## Choisir une suite
+
+| Famille | Point d’entrée | Dépendances d’exécution |
+| --- | --- | --- |
+| Unitaire | [Conventions Java](conventions.md) et `npm run check` depuis `frontend/` pour ESLint, TypeScript et Vitest | Tests purs ou dépendances simulées. Les suites Java complètes peuvent aussi lancer des intégrations. |
+| Intégration | `sh ./gradlew test` depuis le module concerné, selon son README | Les suites PostgreSQL utilisant Testcontainers démarrent leur propre base avec Docker. Certaines utilisent Kafka embarqué ou des serveurs HTTP simulés. Les tests Config Server distants ont des prérequis distincts. |
+| Contrat | [Fixtures et commandes](../../tests/contracts/README.md) | Les tests ciblés s’exécutent chez le fournisseur ou le consommateur. Les tests de persistance nécessitent Docker local. |
+| Système | [Scripts et recettes](../../tests/system/README.md) | Langues et SLO démarrent leurs propres dépendances. Le panier attend CartService et ProductService actifs, ainsi qu’une variante de recette. |
+| Navigateur | [Playwright et Chromium](../../tests/e2e/README.md) | Boutique et Gateway déjà actives, services métier et données préparés. Le panier utilise un compte de recette. |
+| Performance | [Charge du catalogue](../../tests/performance/README.md) | Gateway et catalogue de recette déjà actifs. Le script mesure cette instance. |
+| Acceptation et observabilité | [Fiches d’acceptation](acceptance/) et [supervision](../../monitoring/README.md) | Suivre les prérequis de la fiche. Certaines étapes utilisent une pile locale isolée, d’autres un environnement autorisé et des accès d’équipe. |
+
 ## 1. Identifier la version testée
 
 Depuis la racine du dépôt, relever le commit et les éventuelles modifications locales.

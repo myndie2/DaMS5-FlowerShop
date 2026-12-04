@@ -17,4 +17,4 @@ technique et son endpoint de validation.
 
 La destination Kubernetes est `http://flowershop-promotion-service:8080`.
 En local, `PROMOTION_SERVICE_URL` permet de changer la destination par défaut,
-`http://localhost:8081`.
+`http://localhost:8081` dans le code. Pour le profil Promotion `dev`, régler `PROMOTION_SERVICE_URL=http://localhost:8084` selon le [guide de pile](../../../docs/demarrage-local.md).

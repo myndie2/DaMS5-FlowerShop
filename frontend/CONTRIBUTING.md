@@ -74,14 +74,14 @@ Les interfaces appellent la Gateway, jamais directement une base ou un service i
 
 ## Étape 1 — Créer son issue et sa branche
 
-Dans GitLab : créer une issue avec l’objectif, les écrans prévus, le dossier choisi, les endpoints attendus et les critères de validation. Créer la branche liée à l’issue depuis `main` à jour.
+Dans GitLab : créer une issue avec l’objectif, les écrans prévus, le dossier choisi, les endpoints attendus et les critères de validation. Créer la branche liée à l’issue depuis `dev` à jour.
 
 Depuis la racine du dépôt, si la branche n’existe pas encore :
 
 ```sh
 git status
-git switch main
-git pull --ff-only origin main
+git switch dev
+git pull --ff-only origin dev
 git switch -c feat/NUMERO-front-ma-fonctionnalite
 ```
 
@@ -150,15 +150,15 @@ Le chemin `products` est un exemple : le remplacer par son dossier. Ne jamais ut
 
 ## Étape 5 — MR, revue et fusion
 
-Créer une MR vers `main`, lier l’issue et utiliser le modèle **Frontend**. Décrire les écrans, les endpoints, les essais réalisés et les limites restantes. Joindre une capture quand l’affichage change.
+Créer une MR vers `dev`, lier l’issue et utiliser le modèle **Frontend**. Décrire les écrans, les endpoints, les essais réalisés et les limites restantes. Joindre une capture quand l’affichage change.
 
 Vérifier les jobs frontend et les autres jobs concernés dans Build → Pipelines. Une personne de l’équipe relit la MR ; les changements communs sont coordonnés avec Lysa. Fusionner seulement après les validations requises.
 
-Après une fusion, chacun récupère les changements de `main` dans sa branche régulièrement, avant d’accumuler une longue divergence :
+Après une fusion, chacun récupère les changements de `dev` dans sa branche régulièrement, avant d’accumuler une longue divergence :
 
 ```sh
 git fetch origin
-git merge origin/main
+git merge origin/dev
 ```
 
 En cas de conflit, lire les deux changements, se coordonner avec l’autre auteur, conserver les comportements nécessaires, puis rejouer les vérifications. Ne pas sélectionner systématiquement « ma version » ou « leur version », surtout pour les routes, le lockfile et la CI. Ne pas résoudre un conflit de lockfile à l’aveugle : corriger les manifestes avec l’équipe puis régénérer et vérifier le lockfile.
@@ -179,6 +179,6 @@ Le site public n’est ni le back-office ni la version web Expo. Son code est da
 
 https://dams5-02.students.polytech.lange.xyz/hello/
 
-Une MR ne déploie pas la nouvelle page. La page du cluster change après la fusion et la réussite de la pipeline `main`. Le backend public, l’authentification client et le catalogue réel seront raccordés dans les tickets métier ; l’accueil actuel présente l’univers EDEN sans simuler une vente ni appeler de services indisponibles.
+Une MR ne déploie pas la nouvelle page. La page du cluster change après la fusion et la réussite de la pipeline `main`. La boutique appelle la Gateway pour le catalogue, le panier et les commandes. La connexion utilise Keycloak. Vérifier les parcours concernés avec les données et le compte de l’environnement ciblé. Voir le [guide de livraison](../docs/ci-branches.md).
 
 La preuve historique du Hello World reste dans l’historique Git (notamment le commit `66e45104` et la pipeline #76054). Le service Kubernetes conserve son nom technique `flowershop-hello` pour cette évolution ; son contenu devient l’accueil EDEN.
