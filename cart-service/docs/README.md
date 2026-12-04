@@ -1,5 +1,19 @@
 # CartService
 
+## Rôle et démarrage local
+
+`cart-service` gère les paniers anonymes et authentifiés. Préparer Java 21, Config Server, Kafka pour le Bus, PostgreSQL, Keycloak et ProductService. Ajouter PromotionService pour les codes promo. Le profil `dev` importe la configuration commune avec les paramètres HTTP de Config Server. Démarrer la base CartStore dédiée du [guide local](../../docs/demarrage-local.md#6-démarrer-les-bases-et-les-services-métier). Flyway migre le schéma.
+
+Depuis `cart-service/`, exporter `CONFIG_SERVER_URL`, `CONFIG_SERVER_USERNAME`, `CONFIG_SERVER_PASSWORD`, `SPRING_DATASOURCE_PASSWORD` et `PRODUCT_SERVICE_CLIENT_SECRET`. Configurer aussi les URL et le client technique décrits plus bas. Utiliser les URL JWT du même realm que la Gateway et les clients.
+
+```sh
+SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5435/cartdb   SPRING_DATASOURCE_USERNAME=cart PROMOTION_SERVICE_URL=http://localhost:8084   sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8083 --management.server.port=8083'
+```
+
+Dans un autre terminal, `curl -fsS http://localhost:8083/actuator/health` doit répondre HTTP 200 et `UP`. Vérifier ensuite une écriture avec une variante en stock selon la [recette panier anonyme](../../docs/testing/acceptance/systeme-cart-productservice-panier-anonyme-local.md). Pour joindre Cart via la Gateway, activer `CART_ROUTES_ENABLED` côté Gateway. Un 503 à l’ajout demande de vérifier ProductService et l’obtention du jeton technique. Pour les promotions, le défaut intégré `localhost:8081` doit être surchargé pour joindre le port 8084 du profil Promotion `dev`.
+
+Depuis `cart-service/`, `sh ./gradlew check bootJar` exécute les vérifications, avec Docker pour PostgreSQL Testcontainers.
+
 ## Fonctionnalités disponibles
 
 - Panier authentifié et panier anonyme.
@@ -122,7 +136,7 @@ Configuration locale minimale :
 
 ```text
 PRODUCT_SERVICE_URL=http://localhost:8082
-PROMOTION_SERVICE_URL=http://localhost:8081
+PROMOTION_SERVICE_URL=http://localhost:8084
 KEYCLOAK_TOKEN_URI=http://localhost:8080/realms/flowershop/protocol/openid-connect/token
 PRODUCT_SERVICE_CLIENT_ID=cart-service
 CART_ANONYMOUS_MAX_AGE=2592000

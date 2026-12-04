@@ -9,7 +9,7 @@ Ces deux tests ouvrent la boutique FlowerShop dans Chromium avec Playwright. Le 
 
 ## Préparer les tests
 
-**Ces commandes lancent le navigateur.** La boutique, la Gateway et les services nécessaires doivent déjà être démarrés sur ton instance locale.
+**Ces commandes lancent le navigateur.** La boutique, la Gateway et les services nécessaires doivent déjà être démarrés sur ton instance locale. Voir le [guide de pile](../../docs/demarrage-local.md). Pour la fusion ou les écritures du panier anonyme, lancer la boutique avec le [proxy de même origine](../../frontend/apps/storefront/README.md#panier-anonyme-dans-le-navigateur-local).
 
 | Test | Ce qu’il faut préparer |
 |---|---|

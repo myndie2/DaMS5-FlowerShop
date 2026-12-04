@@ -4,34 +4,46 @@ Microservice FlowerShop dédié aux indicateurs métier.
 
 ## Prérequis
 
-- Java 21
-- Docker avec Docker Compose
+Java 21, Docker Compose, Config Server et PostgreSQL. Pour les collectes, prévoir aussi Keycloak et les services sources. Le back-office utilise un compte `ADMIN` avec l’audience `kpi-service`.
+
+## Configuration locale
+
+Le nom Spring est `kpi-service`. Utiliser explicitement le profil `dev`, qui importe Config Server. Le clone privé local `main` (`a4fdb91`) fixe le port à 8087 et fournit un mot de passe PostgreSQL chiffré. La base du Compose écoute sur 5439, utilisateur `kpi`, base `kpi`. Flyway applique les migrations.
+
+**Blocage à confirmer avec l’équipe.** Ce `main` ne contient ni `order-kpi` ni `product-kpi` sous `spring.security.oauth2.client.registration`. Le code instancie un gestionnaire OAuth qui exige un `ClientRegistrationRepository`, même avec les collectes désactivées. Le clone voisin contient les deux enregistrements dans `fix/107-kpi-oauth2-config` (`8629c26`). Demander à l’équipe quel label approuvé les contient. Suivre un ticket séparé pour intégrer ou confirmer la correction sur le label de développement. La tête distante et le rollout n’ont pas été vérifiés.
 
 ## Démarrage local
 
-Depuis `kpi-service/`, démarrer PostgreSQL puis l’application dans le même terminal.
+Depuis `kpi-service/`, charger les identifiants HTTP de Config Server et le label validé dans `SPRING_CLOUD_CONFIG_LABEL`. Fournir `KPI_CLIENT_SECRET` (sensible) pour les enregistrements OAuth et exporter `KPI_DB_PASSWORD` (sensible) pour le conteneur. Aligner le mot de passe Spring sur la valeur chiffrée ou définir `SPRING_DATASOURCE_PASSWORD` avec la même valeur locale que le conteneur.
 
-```bash
-export KPI_DB_PASSWORD='kpi-local-dev'
-docker compose up -d --wait
-./gradlew bootRun
+```sh
+docker compose -p flowershop-kpi up -d --wait
+KPI_DB_URL=jdbc:postgresql://127.0.0.1:5439/kpi KPI_DB_USER=kpi   sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8087 --management.server.port=8087'
 ```
 
-PostgreSQL écoute sur `127.0.0.1:5439`. Spring Boot utilise la base `kpi` et l’utilisateur `kpi` par défaut. `KPI_DB_URL` et `KPI_DB_USER` permettent de modifier ces valeurs. Flyway applique les migrations au démarrage.
+## Vérifier
 
-Vérifier la santé de l’application depuis un deuxième terminal.
+Dans un autre terminal :
 
-```bash
-curl -i http://localhost:8080/actuator/health
+```sh
+curl -fsS http://localhost:8087/actuator/health
 ```
 
-La réponse attendue est HTTP 200 avec le statut `UP`.
+Attendre HTTP 200 et `UP`. La santé confirme le démarrage. Les relevés nécessitent une collecte réussie. Zéro commande signifie qu’un relevé existe pour la période et compte zéro. Un relevé absent peut indiquer une collecte désactivée, une période hors fenêtre ou un échec.
 
 ## Tests
 
-```bash
-./gradlew test
+Depuis `kpi-service/`, avec Docker pour PostgreSQL Testcontainers :
+
+```sh
+sh ./gradlew test
 ```
+
+## Dépannage et documentation liée
+
+En cas d’erreur `ClientRegistrationRepository`, vérifier les deux enregistrements dans le label Config Server approuvé. Si la santé est verte mais que les relevés manquent, vérifier les activations, les URL amont et le premier retour HTTP des collectes.
+
+Voir la [pile locale](../../docs/demarrage-local.md), les [routes Gateway](../../api-gateway/docs/routes/kpi.md) et le [manifeste](../../k8s/kpi-service.yaml).
 
 ## Lecture des compteurs de commandes
 
@@ -93,6 +105,8 @@ Un relevé sans vente contient deux listes vides.
 
 
 ## Disponibilité et historique des stocks
+
+Le client technique `product-kpi` doit obtenir l’audience `product-service` et le scope `product-service:read` pour lire les stocks via `PRODUCT_SERVICE_URL`.
 
 La collecte parcourt le catalogue public paginé, y compris les produits
 en rupture, puis enregistre les stocks des variantes actives.

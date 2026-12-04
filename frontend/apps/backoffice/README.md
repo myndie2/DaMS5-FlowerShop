@@ -8,6 +8,8 @@ les comptes de test, les routes ADMIN et les appels API authentifiés pour les �
 Le [guide de déploiement](docs/deployment.md) décrit le routage Kubernetes,
 la configuration Keycloak et les vérifications à effectuer après livraison.
 
+Le serveur local répond sur `http://localhost:5173/`. Vite relaie `/api/v1` vers la Gateway partagée par défaut et la connexion utilise le Keycloak partagé. Pour tester une pile locale, choisir explicitement les deux cibles dans `.env.local` selon le [guide frontend](../../README.md#configurer-les-appels-à-la-gateway). Le chemin de livraison est `/backoffice/`.
+
 Les pages sont organisées dans `src/features`, avec la navigation et la mise en page dans `src/app`.
 
 ## Gestion des promotions
