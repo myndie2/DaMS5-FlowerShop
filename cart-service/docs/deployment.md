@@ -331,6 +331,12 @@ panier, puis obtenir l’accord de l’équipe. Revérifier les PVC montés just
 avant l’opération. Le retrait concerne uniquement le PVC historique
 `data-flowershop-cart-db-0`.
 
+Le 5 décembre 2026, une sauvegarde indépendante de Longhorn a été restaurée
+sur un volume de vérification. La source et la copie contenaient 14 paniers
+et 3 lignes. Un panier anonyme a ensuite été créé, alimenté, relu et vidé via
+la Gateway. Après retrait du PVC local, le StatefulSet était prêt et le PVC
+Longhorn toujours `Bound`. Le namespace utilisait 9 PVC sur son quota de 12.
+
 ## Sonde de vie PostgreSQL
 
 La sonde de vie teste le port PostgreSQL sur la boucle locale du conteneur.
