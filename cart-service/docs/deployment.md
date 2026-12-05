@@ -316,3 +316,15 @@ Les comptages avant et après restauration concordaient : 13 paniers et
 redémarrage. L'ancien PVC `data-flowershop-cart-db-0` a été conservé.
 
 Le rejeu du parcours panier dans l'interface reste à consigner séparément.
+
+## Sonde de vie PostgreSQL
+
+La sonde de vie teste le port PostgreSQL sur la boucle locale du conteneur.
+Elle démarre après la réussite de la sonde de démarrage et demande cinq
+échecs consécutifs, espacés de quinze secondes, avant de redémarrer le
+conteneur. La sonde de disponibilité continue de gérer l’admission du trafic.
+
+Après déploiement, vérifier le rollout du StatefulSet `flowershop-cart-db`,
+le compteur de redémarrages et le parcours métier via la Gateway. Le
+StatefulSet comporte une réplique. Prévoir une interruption de la base lors
+de la mise à jour de son Pod.
