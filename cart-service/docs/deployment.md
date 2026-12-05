@@ -276,7 +276,7 @@ dépendants ne doit être effectué implicitement pour débloquer ce contrôle.
 
 Le manifeste utilise la classe `longhorn`. Le nouveau PVC est
 `data-longhorn-flowershop-cart-db-0`. Le PVC historique
-`data-flowershop-cart-db-0` doit rester disponible pour le retour arrière.
+`data-flowershop-cart-db-0` est conservé jusqu’à validation de son retrait.
 
 Pour une installation neuve, le déploiement standard crée le PVC Longhorn.
 Sur un cluster où le StatefulSet existe déjà, son modèle de PVC est immuable.
@@ -316,6 +316,20 @@ Les comptages avant et après restauration concordaient : 13 paniers et
 redémarrage. L'ancien PVC `data-flowershop-cart-db-0` a été conservé.
 
 Le rejeu du parcours panier dans l'interface reste à consigner séparément.
+
+### Retrait du volume local historique
+
+Le 5 décembre 2026, `flowershop-cart-db-0` montait le PVC Longhorn
+`data-longhorn-flowershop-cart-db-0`. Aucun Pod du namespace ne montait le
+PVC historique `data-flowershop-cart-db-0`, qui restait `Bound` en `local-path`.
+Ce volume contient l’état de la base avant la bascule. Depuis la reprise des
+écritures, la base Longhorn porte les données à sauvegarder.
+
+Avant le retrait, conserver une sauvegarde indépendante de la base Longhorn
+et vérifier sa restauration, rejouer la lecture et la modification d’un
+panier, puis obtenir l’accord de l’équipe. Revérifier les PVC montés juste
+avant l’opération. Le retrait concerne uniquement le PVC historique
+`data-flowershop-cart-db-0`.
 
 ## Sonde de vie PostgreSQL
 
