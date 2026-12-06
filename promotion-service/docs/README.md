@@ -91,3 +91,15 @@ L'image est scannée par Trivy `0.69.3` avant publication avec le scanner
 `vuln`, les sévérités `HIGH,CRITICAL` et `--exit-code 1`. Une vulnérabilité de
 ces niveaux bloque donc la pipeline. Le rapport expire après une heure, selon la
 [politique des artifacts CI](../../docs/ci-artifacts.md).
+
+## Sonde de vie PostgreSQL
+
+La sonde de vie teste le port PostgreSQL sur la boucle locale du conteneur.
+Elle démarre après la réussite de la sonde de démarrage et demande cinq
+échecs consécutifs, espacés de quinze secondes, avant de redémarrer le
+conteneur. La sonde de disponibilité continue de gérer l’admission du trafic.
+
+Après déploiement, vérifier le rollout du StatefulSet `flowershop-promotion-db`,
+le compteur de redémarrages et le parcours métier via la Gateway. Le
+StatefulSet comporte une réplique. Prévoir une interruption de la base lors
+de la mise à jour de son Pod.
