@@ -83,6 +83,12 @@ spec:
           exec: *id001
           periodSeconds: 5
           timeoutSeconds: 3
+        livenessProbe:
+          exec:
+            command: [pg_isready, -h, "127.0.0.1", -p, "5432", -t, "2", -U, keycloak, -d, keycloak]
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 5
         resources:
           requests:
             cpu: "50m"
@@ -185,6 +191,12 @@ spec:
           exec: *id001
           periodSeconds: 5
           timeoutSeconds: 3
+        livenessProbe:
+          exec:
+            command: [pg_isready, -h, "127.0.0.1", -p, "5432", -t, "2", -U, flowershop, -d, flowershop]
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 5
         resources:
           requests:
             cpu: "50m"

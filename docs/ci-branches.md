@@ -92,6 +92,19 @@ Les MR déjà ouvertes peuvent terminer sur leur cible actuelle. Réintégrer le
 
 Si GitLab est accessible mais que l’infrastructure bloque les pipelines, continuer à pousser, relire et partager les vérifications locales. Si une intégration dans `dev` doit avancer, suivre les protections existantes et faire décider explicitement les mainteneurs. Documenter la cause, les vérifications faites et les contrôles à rejouer. À la reprise, lancer une validation complète sur le dernier état de `dev` et corriger les éventuelles régressions avant toute promotion vers `main`. Si GitLab est indisponible, conserver les commits localement et publier au rétablissement.
 
+## Vérifier les sondes après une livraison Kubernetes
+
+Les conteneurs des Deployments et StatefulSets versionnés disposent d’une
+sonde de vie. Pour PostgreSQL, `pg_isready` vérifie le processus local.
+Pour Kafka, la sonde TCP vérifie l’écoute du port du broker. Les sondes de
+démarrage laissent le temps au conteneur de démarrer et les sondes de
+disponibilité déterminent s’il peut recevoir du trafic.
+
+Après déploiement, vérifier les rollouts, les redémarrages et les événements
+`Unhealthy`, puis rejouer les contrôles métier concernés. Les bases et le
+broker n’ont qu’une réplique. Prévoir une interruption lors du remplacement
+de leur Pod et suivre leurs rollouts avant de poursuivre.
+
 ## Environnements cibles
 
 | Environnement | Version à déployer | Validation |
