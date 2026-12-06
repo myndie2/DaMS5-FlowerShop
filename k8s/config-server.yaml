@@ -3,6 +3,10 @@ kind: Deployment
 metadata:
   name: flowershop-config-server
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-config-server
+    app.kubernetes.io/component: configuration
+    app.kubernetes.io/part-of: flowershop
 spec:
   replicas: 1
   strategy:
@@ -17,6 +21,9 @@ spec:
     metadata:
       labels:
         app: flowershop-config-server
+        app.kubernetes.io/name: flowershop-config-server
+        app.kubernetes.io/component: configuration
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:

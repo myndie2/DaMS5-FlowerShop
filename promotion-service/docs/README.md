@@ -1,28 +1,30 @@
 # PromotionService
 
-## Position dans le projet
+## Rôle
 
-PromotionService peut être développé et démarré en parallèle de
-ProductService, UserService/Keycloak et de l'API Gateway. Il ne consulte pas
-ProductDB et ne dépend pas directement de ProductService : les produits ciblés
-sont reçus sous forme d'identifiants UUID.
+`promotion-service` gère les promotions et valide les codes pour CartService et les parcours de commande. Il reçoit des identifiants produit et ne consulte pas ProductStore.
 
-Les dépendances fonctionnelles prévues sont celles du projet global :
+## Prérequis et configuration locale
 
-- CartService dépend de ProductService ;
-- OrderService dépend de CartService, ProductService et PromotionService ;
-- NotificationService dépend de OrderService, PromotionService et UserService ;
-- KPIService dépend de OrderService ;
-- CustomerService dépend de UserService, ProductService et OrderService ;
-- MCPService dépend de ProductService, OrderService et KPIService.
+Java 21, Config Server, Kafka pour le Bus et les logs, PostgreSQL et Keycloak pour les requêtes protégées. Le profil `dev` importe la configuration avec `CONFIG_SERVER_URL`, `CONFIG_SERVER_USERNAME` et `CONFIG_SERVER_PASSWORD`. Le port 8084 est défini dans `promotion-service-dev.yml` du clone privé `main` (`a4fdb91`). Reportez 8084 dans `PROMOTION_SERVICE_URL` côté Cart, Order si nécessaire, et Gateway. Les valeurs intégrées de Cart et Gateway pointent par défaut sur 8081.
 
-PromotionService est donc un fournisseur utilisé plus tard par OrderService et
-NotificationService, mais il n'a pas besoin de ces services pour fonctionner.
+Préparer `promotiondb` sur 5444 avec l’utilisateur `promotion`, selon le [guide de pile](../../docs/demarrage-local.md#6-démarrer-les-bases-et-les-services-métier). Aligner le mot de passe PostgreSQL sur le profil ou définir `SPRING_DATASOURCE_PASSWORD` côté service. Flyway crée le schéma. Avec un autre realm, définir `KEYCLOAK_ISSUER_URI` et `KEYCLOAK_JWK_SET_URI`.
 
-En local, LogService écoute sur `8080`, PromotionService sur `8081` et la
-Gateway sur `8085`. Le script `scripts/start-infrastructure.ps1` démarre
-uniquement PostgreSQL/Kafka ; le script `scripts/start-promotion-service.ps1`
-charge le `.env` et lance l'application PromotionService.
+## Démarrage
+
+Depuis `promotion-service/`, avec le broker, la base et les variables Config Server prêts :
+
+```sh
+DB_URL=jdbc:postgresql://127.0.0.1:5444/promotiondb DB_USER=promotion   sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8084 --management.server.port=8084'
+```
+
+## Vérifier
+
+Depuis un autre terminal, `curl -fsS http://localhost:8084/actuator/health` doit répondre HTTP 200 et `UP`. Pour vérifier l’intégration, créer un code actif via un compte ADMIN de recette puis l’appliquer au panier avec une variante éligible. Une sonde verte ne valide pas les droits de CartService.
+
+## Tests et dépannage
+
+Depuis `promotion-service/`, lancer `sh ./gradlew check bootJar`. Docker est requis pour les tests PostgreSQL Testcontainers. Si Cart renvoie une erreur d’intégration, vérifier son URL et, pour un refus 401/403 de Promotion, l’audience et le scope du jeton technique. Voir la procédure ci-dessous.
 
 ## Authentification et autorisations
 
@@ -89,3 +91,15 @@ L'image est scannée par Trivy `0.69.3` avant publication avec le scanner
 `vuln`, les sévérités `HIGH,CRITICAL` et `--exit-code 1`. Une vulnérabilité de
 ces niveaux bloque donc la pipeline. Le rapport expire après une heure, selon la
 [politique des artifacts CI](../../docs/ci-artifacts.md).
+
+## Sonde de vie PostgreSQL
+
+La sonde de vie teste le port PostgreSQL sur la boucle locale du conteneur.
+Elle démarre après la réussite de la sonde de démarrage et demande cinq
+échecs consécutifs, espacés de quinze secondes, avant de redémarrer le
+conteneur. La sonde de disponibilité continue de gérer l’admission du trafic.
+
+Après déploiement, vérifier le rollout du StatefulSet `flowershop-promotion-db`,
+le compteur de redémarrages et le parcours métier via la Gateway. Le
+StatefulSet comporte une réplique. Prévoir une interruption de la base lors
+de la mise à jour de son Pod.

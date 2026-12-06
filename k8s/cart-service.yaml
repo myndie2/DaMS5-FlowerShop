@@ -3,6 +3,10 @@ kind: Deployment
 metadata:
   name: flowershop-cart-service
   namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-cart-service
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: flowershop
 spec:
   replicas: 1
   strategy:
@@ -17,6 +21,9 @@ spec:
     metadata:
       labels:
         app: flowershop-cart-service
+        app.kubernetes.io/name: flowershop-cart-service
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
@@ -170,6 +177,9 @@ metadata:
   namespace: polytech-dams5-02
   labels:
     app: flowershop-cart-service
+    app.kubernetes.io/name: flowershop-cart-db
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: flowershop
 spec:
   serviceName: flowershop-cart-db
   replicas: 1
@@ -180,6 +190,9 @@ spec:
     metadata:
       labels:
         app: flowershop-cart-db
+        app.kubernetes.io/name: flowershop-cart-db
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: flowershop
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -226,6 +239,12 @@ spec:
               command: [pg_isready, -U, cart, -d, cartdb]
             periodSeconds: 5
             timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: [pg_isready, -h, "127.0.0.1", -p, "5432", -t, "2", -U, cart, -d, cartdb]
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 5
           resources:
             requests:
               cpu: "50m"

@@ -9,11 +9,11 @@ image et le déploiement Kubernetes sont des travaux séparés.
 ## 1. Préparer les paramètres locaux
 
 Prérequis : Docker avec Compose, Java 21 pour Gradle et Python 3 pour le test de
-connexion. L’application reste compilée pour Java 17. Exécuter depuis la racine
+connexion. Le wrapper Gradle utilise Java 21. Exécuter depuis la racine
 du dépôt `flowershop`.
 
 ```sh
-cp user-service/.env.example user-service/.env.local
+test -e user-service/.env.local || cp user-service/.env.example user-service/.env.local
 ```
 
 Dans `.env.local`, renseigner `POSTGRES_PASSWORD` et
@@ -32,7 +32,7 @@ docker compose -p flowershop-auth --env-file user-service/.env.local logs --tail
 ```
 
 Ports locaux : Keycloak `8080`, PostgreSQL `5433`. Les ports sont liés uniquement
-à `127.0.0.1`. Si un ancien PostgreSQL occupe 5433, choisir `USER_DB_PORT=5434`
+à `127.0.0.1`. Si un ancien PostgreSQL occupe 5433, choisir par exemple `USER_DB_PORT=5441`
 dans `.env.local` ; ne pas arrêter ou supprimer la base d’un autre service.
 
 Le fichier **`flowershop-realm.json` à la racine** est importé au premier
@@ -68,20 +68,22 @@ accéder à son profil. Les rôles sont attribués explicitement, pas automatiqu
 
 ## 4. Démarrer UserService
 
-Dans un terminal à la racine, charger **le fichier local que tu as créé** :
+Le nom Spring est `user-service`. Le profil `dev` importe Config Server. Préparer Config Server et Kafka, puis charger les [paramètres communs des clients](../docs/demarrage-local.md#3-préparer-les-paramètres-locaux). Dans ce terminal à la racine, charger aussi le fichier UserService :
 
 ```sh
 set -a
 . ./user-service/.env.local
 set +a
 export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:${USER_DB_PORT:-5433}/flowershop"
+export SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD"
+export KEYCLOAK_SERVER_URL=http://localhost:8080
 cd user-service
-sh ./gradlew bootRun
+sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8081 --management.server.port=8081'
 ```
 
 Spring ne charge pas automatiquement un fichier `.env`. Il faut exporter ces
 variables comme ci-dessus. Aucun `KEYCLOAK_CLIENT_SECRET` n’est nécessaire :
-UserService vérifie les JWT avec les clés publiques de Keycloak.
+UserService vérifie les JWT avec les clés publiques de Keycloak. Pour tester l’inscription, préparer séparément le client technique `user-service-admin` et le secret serveur `KEYCLOAK_ADMIN_CLIENT_SECRET` selon le contrat d’authentification.
 
 Dans un autre terminal :
 
@@ -92,8 +94,7 @@ curl -i http://localhost:8081/user/profile
 ```
 
 Résultats attendus : état `UP`, réponse publique `200`, route protégée `401`.
-La base locale utilise `ddl-auto=update` pour ce socle ; une stratégie de
-migrations et de conservation des données reste à définir avant la production.
+Flyway applique les migrations et Hibernate valide le schéma. En cas de refus PostgreSQL, vérifier le port et la cohérence du mot de passe avec le volume local. Pour un 401, vérifier l’émetteur exact, l’audience et les rôles.
 
 ## 5. Tester une connexion Keycloak réelle
 

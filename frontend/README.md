@@ -1,30 +1,29 @@
 # Frontend FlowerShop
 
-Un seul espace npm pour l’accueil public EDEN (React/Vite), le back-office React/Vite, le mobile React Native/Expo Router et les packages TypeScript partagés. Ce ticket initialise les applications ; catalogue, authentification et commandes restent des fonctionnalités à intégrer.
+Un workspace npm réunit la boutique EDEN (React/Vite), le back-office (React/Vite), le mobile (React Native/Expo Router) et les packages TypeScript communs.
 
 ## Prérequis et installation
 
-- Node **24 LTS** (version utilisée : `24.22.3`, voir `.nvmrc`) et npm 11.
-- Installer Node avant de continuer si `node --version` affiche une ancienne version. Si vous utilisez déjà nvm : `nvm install && nvm use`, depuis `frontend`.
-- Toutes les commandes ci-dessous se lancent dans `frontend/`, à partir de la racine du dépôt :
+Depuis `frontend/`, avec Bash et nvm si disponible :
 
-```sh
-cd frontend
+```bash
+nvm install
+nvm use
+node --version
+npm --version
 npm ci
-npm run dev:backoffice
 ```
 
-Vite affiche l’adresse du back-office (par défaut `http://localhost:5173`). Dans un autre terminal :
+Le fichier `.nvmrc` fixe Node 24.22.3. Le workspace exige Node ≥ 24.11 et < 25 et npm 11. Avec Node déjà installé, commencez aux commandes de vérification. Installez depuis ce dossier pour utiliser le lockfile commun.
 
-```sh
-cd frontend
-npm run dev:mobile
-```
+Depuis `frontend/`, lancez une application par terminal après avoir choisi sa cible ci-dessous.
 
-Scanner le QR code avec **Expo Go** sur un téléphone connecté au même réseau. Le projet utilise le **SDK Expo 58**. Installer une version d’Expo Go compatible avec ce SDK. Un changement de SDK doit être coordonné avec l’équipe.
-
-Pour ouvrir le mobile dans un navigateur : `npm run dev:mobile:web` (adresse affichée par Expo, généralement port 8081). Les applications affichent leur accueil sans backend ni fichier `.env`. Les tests et les exports ne nécessitent ni compte Expo ni émulateur.
-
+| Application | Commande | Page ou client |
+| --- | --- | --- |
+| [Boutique](apps/storefront/README.md) | `npm run dev:storefront` | [localhost:5174/hello/](http://localhost:5174/hello/) |
+| [Back-office](apps/backoffice/README.md) | `npm run dev:backoffice` | [localhost:5173](http://localhost:5173/) |
+| [Mobile](apps/mobile/README.md) | `npm run dev:mobile` | QR code, Expo SDK 58. Pour l’authentification native, prendre un development build. |
+| Mobile dans le navigateur | `npm run dev:mobile:web` | Adresse annoncée par Expo. Si 8081 est pris par UserService, lancer `npm run web -w @flowershop/mobile -- --port 19081`. |
 
 ## Organisation
 
@@ -51,32 +50,37 @@ Les workspaces consomment directement les sources TypeScript des packages privé
 
 ## Configurer les appels à la Gateway
 
-Copier les modèles avant d’implémenter une fonctionnalité réseau :
+Depuis `frontend/`, copiez les modèles des applications choisies sans remplacer les fichiers existants :
 
 ```sh
-cp apps/backoffice/.env.example apps/backoffice/.env.local
-cp apps/mobile/.env.example apps/mobile/.env.local
+for app in storefront backoffice mobile; do
+  test -e "apps/$app/.env.local" || cp "apps/$app/.env.example" "apps/$app/.env.local"
+done
 ```
 
-- Web : `VITE_API_URL`.
-- Mobile : `EXPO_PUBLIC_API_URL`.
-- Ces valeurs doivent désigner la **Gateway**, avec le préfixe convenu (`/api/v1`), jamais directement les services internes. Vérifier l’adresse du déploiement avec la responsable Gateway.
-- Depuis un téléphone physique, `localhost` désigne le téléphone. En développement utiliser l’IP réseau du Mac ; un émulateur Android standard utilise `10.0.2.2` pour joindre l’hôte.
-- Le navigateur nécessite que les origines de développement soient autorisées par la configuration CORS de la Gateway.
-- Redémarrer les serveurs après modification des fichiers d’environnement.
+| Application | Sans fichier local | Pour la pile locale | Pour l’environnement partagé |
+| --- | --- | --- | --- |
+| Boutique | Requêtes à `/api/v1` sous l’origine courante, Keycloak partagé. Vite ne fournit pas de proxy API. | `VITE_API_URL=http://localhost:8085/api/v1` et `VITE_KEYCLOAK_URL=http://localhost:8080`. La Gateway autorise l’origine `http://localhost:5174`. | `VITE_API_URL=https://dams5-02.students.polytech.lange.xyz/api/v1` et Keycloak sous `/auth` sur ce domaine. Les règles CORS et les cookies peuvent limiter les appels depuis Vite. La boutique publiée sous `/hello/` utilise la même origine que la Gateway. |
+| Back-office | Vite relaie `/api/v1` à la Gateway partagée. La connexion pointe sur Keycloak partagé. | `VITE_API_URL=/api/v1`, `GATEWAY_PROXY_TARGET=http://localhost:8085` et `VITE_KEYCLOAK_URL=http://localhost:8080`. | Même URL relative, proxy vers le domaine partagé et Keycloak sous `/auth`; voir [connexion](apps/backoffice/docs/authentication.md). |
+| Mobile | `EXPO_PUBLIC_API_URL` est à fournir. L’émetteur Keycloak par défaut est partagé. | `EXPO_PUBLIC_API_URL=http://localhost:8085/api/v1` et `EXPO_PUBLIC_KEYCLOAK_ISSUER=http://localhost:8080/realms/flowershop` pour le navigateur sur le poste. Sur téléphone, voir les [adresses réseau](apps/mobile/README.md). | Le modèle donne la Gateway partagée. Utilisez l’émetteur du même environnement. |
 
-Ces variables sont **publiques et intégrées aux bundles**. Aucun mot de passe, secret OAuth ou jeton ne doit y être stocké. Le client partagé accepte les en-têtes et un `AbortSignal` ; l’obtention et le stockage des jetons seront implémentés séparément selon la plateforme. Pour envoyer du JSON, fournir `Content-Type: application/json` et `JSON.stringify(...)`.
+Redémarrez Vite ou Expo après modification. Vérifiez la cible dans le fichier de l’application et l’onglet Réseau du navigateur. Pour le back-office, l’URL visible reste celle de Vite. La destination réelle est `GATEWAY_PROXY_TARGET`. Vérifiez la page de connexion avant de saisir les identifiants. Le rôle `ADMIN` donne accès aux écrans protégés du back-office. Le rôle `USER` sert aux parcours client. Voir la [pile locale](../docs/demarrage-local.md#8-démarrer-les-interfaces).
+
+Les variables `VITE_*` et `EXPO_PUBLIC_*` sont publiques et intégrées aux bundles. Gardez les mots de passe, secrets OAuth, secrets Stripe et jetons côté serveur ou dans le mécanisme de session prévu. La clé Stripe publiable de test peut être définie dans le frontend.
 
 ## Vérifications
+
+Depuis `frontend/`, avec les dépendances installées :
 
 ```sh
 npm run check                 # ESLint, TypeScript, tests
 npm run build:backoffice
+npm run build:storefront
 npm run build:mobile:web
 npm run build:mobile:android  # Bundle JavaScript Android, pas un APK
 ```
 
-Les tests couvrent la navigation web et le transport HTTP : préfixe Gateway, paramètres/corps, erreurs, annulation transmise et refus de destinations externes. L’export Android valide le bundle mobile ; un essai manuel sur téléphone reste nécessaire avant une livraison mobile. L’export web d’Expo ne remplace pas un binaire iOS/Android. Le site public est déployé via la chaîne `hello` ; le back-office et les binaires natifs ne sont pas déployés par ce ticket.
+Les tests couvrent les interfaces et le transport HTTP avec des dépendances simulées. L’export Android valide le bundle JavaScript. Pour les parcours natifs, utilisez un appareil et un development build. La CI configure la boutique sous `/hello/` et le back-office sous `/backoffice/`. Consultez les [chemins et jobs de livraison](../docs/deploiement.md).
 
 ## Suivi des dépendances
 
@@ -84,7 +88,7 @@ L’audit npm remonte actuellement des alertes transitives de certaines dépenda
 
 ## Travail en équipe et CI
 
-Créer une issue, puis une branche depuis `main` à jour. Ajouter les écrans dans le dossier de la fonctionnalité, et les appels réutilisables dans `api-client`. Le rendu web et le rendu React Native restent propres à chaque application. Les composants UI ne sont pas partagés artificiellement entre DOM et React Native.
+Créer une issue, puis une branche depuis `dev` à jour. Cibler `dev` dans la MR et suivre le [guide CI](../docs/ci-branches.md). Ajouter les écrans dans le dossier de la fonctionnalité, et les appels réutilisables dans `api-client`. Le rendu web et le rendu React Native restent propres à chaque application. Les composants UI ne sont pas partagés artificiellement entre DOM et React Native.
 
 Exécuter les vérifications ci-dessus, pousser la branche et ouvrir une MR. Les jobs `validate_frontend`, `test_frontend`, `build_frontend` et `build_storefront` doivent réussir avant revue et fusion. Ils sont déclenchés pour les changements de `frontend/` ou de la CI. Ils utilisent les stages existants `validate`, `test` et `build`. Les pipelines backend existants conservent leur fonctionnement.
 

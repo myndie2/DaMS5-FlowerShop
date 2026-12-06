@@ -26,6 +26,8 @@ lorsque l’envoi est activé dans la configuration.
 | `LogClientProperties` | Lecture des propriétés et valeurs par défaut |
 | `LogClientAutoConfiguration` | Création automatique du client et branchement de l’appender dans Spring Boot |
 
+Les builds Gradle de Gateway, Cart, Order, Product, Promotion et User incluent la bibliothèque via `includeBuild('../log-client')`. Elle se compile avec ces modules. Pour la tester seule, voir la section Tests. LogService est le service exécutable qui reçoit les messages.
+
 ## Fonctionnement
 
 1. Le service produit un événement avec son logger.

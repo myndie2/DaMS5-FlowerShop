@@ -1,13 +1,10 @@
-# Catalogue public EDEN — #59 et connexion Keycloak
+# Boutique EDEN
 
 Depuis `frontend/`, avec Node 24 et npm 11 :
 
 ```sh
 npm ci
 npm run dev:storefront
-npm test -- apps/storefront
-npm run check
-npm run build:storefront
 ```
 
 Ouvrir http://localhost:5174/hello/. Le back-office reste sur le port 5173.
@@ -36,7 +33,7 @@ ne pas inventer de liens `/hello/catalogue/...` sans adapter ce déploiement.
 Copier `.env.example` vers `.env.local` pour le développement local et adapter
 `VITE_API_URL` à la racine publique Gateway, avec `/api/v1`. Sans cette variable,
 la racine est `${window.location.origin}/api/v1`, cohérente avec l'Ingress du dépôt.
-Une variable Vite est intégrée au build, pas lue à l'exécution par nginx.
+Une variable Vite est intégrée au build. Pour le catalogue local, régler `VITE_API_URL=http://localhost:8085/api/v1` et autoriser l’origine `http://localhost:5174` dans la Gateway. Pour la connexion locale, régler aussi `VITE_KEYCLOAK_URL=http://localhost:8080` et vérifier le client du realm. Pour le cluster, voir les réglages du [workspace](../../README.md#configurer-les-appels-à-la-gateway).
 
 Tous les appels passent par `@flowershop/api-client` :
 
@@ -55,6 +52,43 @@ est synchronisé. Les traductions d'interface ne remplacent pas celles du backen
 un nom ou un attribut métier absent ne reçoit pas de traduction inventée.
 Aucun `includeInactive` ni jeton n'est demandé par le catalogue.
 Le client ne contacte jamais directement Product Service.
+
+### Panier anonyme dans le navigateur local
+
+Le panier anonyme et sa fusion utilisent un cookie. CartService accepte les
+mutations navigateur provenant de la même origine. Pour recetter ces écritures
+avec la pile locale, servez la boutique et `/api/v1` sous la même origine.
+Voici un lancement Vite avec proxy qui utilise le fichier de configuration
+existant. Arrêtez le Vite de la boutique avant de le lancer.
+
+Depuis `frontend/`, avec Node 24, les dépendances installées, le fichier
+`apps/storefront/.env.local` préparé pour le Keycloak local et la Gateway
+locale sur 8085 :
+
+```bash
+VITE_API_URL=http://localhost:5174/api/v1 node --input-type=module - <<'JS'
+import { createServer } from "vite";
+
+const server = await createServer({
+  root: "apps/storefront",
+  configFile: "apps/storefront/vite.config.ts",
+  server: {
+    host: "localhost",
+    port: 5174,
+    proxy: { "/api/v1": { target: "http://localhost:8085", changeOrigin: true } },
+  },
+});
+
+await server.listen();
+server.printUrls();
+JS
+```
+
+Ouvrez `http://localhost:5174/hello/`. Dans un deuxième terminal,
+`curl -fsS http://localhost:5174/api/v1/catalog/languages` doit répondre HTTP 200.
+Le panier anonyme doit accepter l’ajout d’une variante locale en stock si les
+routes Cart et la recette sont prêtes. Suivez la
+[fiche panier](../../../docs/testing/acceptance/storefront-panier.md).
 
 ## Comportement
 
@@ -79,8 +113,7 @@ du produit. Un stock absent ou nul donne available=false ; true signifie une
 quantité disponible strictement positive sur une variante active d'un produit
 actif, sans garantie de réservation. Aucun stock exact, HT, TVA ou version n'est
 exposé. Les anciennes routes `/price` et `/stock` restent protégées.
-Aucune fonction panier ou paiement n'est ajoutée. La connexion de l'accueil
-est décrite ci-dessous.
+La boutique propose aussi le panier anonyme ou connecté, les codes promo, le passage de commande, le paiement Stripe de test et la consultation des commandes. Pour ces écrans, activer les routes et préparer les comptes et données du [guide local](../../../docs/demarrage-local.md). Configurer `VITE_STRIPE_PUBLISHABLE_KEY` avec la clé publiable Stripe de test pour le paiement.
 
 Déployer d'abord Product Service et la Gateway avec la route `/offers`, puis le
 Storefront. L'absence de cette route est affichée comme une erreur récupérable,

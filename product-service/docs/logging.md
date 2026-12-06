@@ -98,11 +98,11 @@ Les applications sont lancées depuis le poste, avec :
 
 | Composant | Adresse |
 |---|---|
-| ProductService | `http://localhost:8081` |
-| LogService | `http://localhost:8080` |
+| ProductService | `http://localhost:8082` |
+| LogService | `http://localhost:8093` |
 | Kafka | `localhost:9092` |
-| PostgreSQL ProductStore | `localhost:5433/productstore` |
-| PostgreSQL LogStore | `localhost:5432/logstore` |
+| PostgreSQL ProductStore | `localhost:5434/productstore` |
+| PostgreSQL LogStore | `localhost:5442/logstore` |
 
 Les deux bases sont séparées.
 Les scénarios de panne doivent être exécutés uniquement
@@ -113,45 +113,45 @@ Pour préparer Kafka et LogStore, voir :
 - [Kafka local](../../log-service/docs/kafka-local.md) ;
 - [LogService](../../log-service/docs/log-service.md).
 
-Les topics `logs` et `logs-dlt` doivent exister.
+Les topics `flowershop-config-bus`, `logs` et `logs-dlt` doivent exister. Démarrez Config Server, puis chargez ses paramètres HTTP dans chaque terminal Java selon le [guide local](../../docs/demarrage-local.md). Préparez aussi les paramètres Cloudinary dans le terminal ProductService selon le [guide du service](../README.md).
 
 
 ## Lancer les applications
 
 ### LogService
 
-Dans un premier terminal :
+Dans un premier terminal Bash, depuis la racine :
 
 ```bash
-cd ~/Documents/IG5/IWA/Projet/flowershop/log-service
+cd log-service
 
-export DB_URL='jdbc:postgresql://localhost:5432/logstore'
+export DB_URL='jdbc:postgresql://localhost:5442/logstore'
 export DB_USER='logservice'
 export KAFKA_BOOTSTRAP_SERVERS='localhost:9092'
 
-read -rsp "Mot de passe LogStore : " DB_PASSWORD
+read -rsp "Mot de passe LogStore : " SPRING_DATASOURCE_PASSWORD
 echo
-export DB_PASSWORD
+export SPRING_DATASOURCE_PASSWORD
 
-./gradlew bootRun --args='--server.port=8080'
+sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8093 --management.server.port=8093'
 ```
 
 ### ProductService
 
-Dans un deuxième terminal :
+Dans un deuxième terminal Bash, depuis la racine :
 
 ```bash
-cd ~/Documents/IG5/IWA/Projet/flowershop/product-service
+cd product-service
 
-export DB_URL='jdbc:postgresql://localhost:5433/productstore'
+export DB_URL='jdbc:postgresql://localhost:5434/productstore'
 export DB_USER='productservice'
 export KAFKA_BOOTSTRAP_SERVERS='localhost:9092'
 
-read -rsp "Mot de passe du catalogue : " DB_PASSWORD
+read -rsp "Mot de passe du catalogue : " SPRING_DATASOURCE_PASSWORD
 echo
-export DB_PASSWORD
+export SPRING_DATASOURCE_PASSWORD
 
-./gradlew bootRun --args='--server.port=8081 --spring.kafka.producer.properties.delivery.timeout.ms=60000 --spring.kafka.producer.properties.request.timeout.ms=10000 --spring.kafka.producer.properties.max.block.ms=3000'
+sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8082 --management.server.port=8082 --spring.kafka.producer.properties.delivery.timeout.ms=60000 --spring.kafka.producer.properties.request.timeout.ms=10000 --spring.kafka.producer.properties.max.block.ms=3000'
 ```
 
 Les délais ci-dessus sont fournis au lancement pour rendre
@@ -167,7 +167,7 @@ Dans un troisième terminal, définir cette fonction Bash :
 create_category_for_logs() {
   curl --fail --silent --show-error \
     --max-time 10 -i \
-    -X POST http://localhost:8081/categories \
+    -X POST http://localhost:8082/categories \
     -H 'Content-Type: application/json' \
     -H "X-Correlation-ID: $1" \
     --data '{
@@ -217,7 +217,7 @@ Après quelques secondes :
 
 ```bash
 curl --fail --silent --show-error --get \
-  http://localhost:8080/logs \
+  http://localhost:8093/logs \
   --data-urlencode 'service=product-service' \
   --data-urlencode "trace_id=$TRACE_ID" \
   --data-urlencode 'size=20'
@@ -250,7 +250,7 @@ Le log doit être visible dans la console de ProductService.
 4. Redémarrer LogService dans son terminal :
 
 ```bash
-./gradlew bootRun --args='--server.port=8080'
+sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8093 --management.server.port=8093'
 ```
 
 Les variables de connexion doivent toujours être exportées
@@ -260,7 +260,7 @@ dans ce terminal.
 
 ```bash
 curl --fail --silent --show-error --get \
-  http://localhost:8080/logs \
+  http://localhost:8093/logs \
   --data-urlencode 'service=product-service' \
   --data-urlencode "trace_id=$RECOVERY_TRACE_ID" \
   --data-urlencode 'size=20'
@@ -302,7 +302,7 @@ Après quelques secondes :
 
 ```bash
 curl --fail --silent --show-error --get \
-  http://localhost:8080/logs \
+  http://localhost:8093/logs \
   --data-urlencode 'service=product-service' \
   --data-urlencode "trace_id=$KAFKA_RECOVERY_TRACE_ID" \
   --data-urlencode 'size=20'
@@ -335,7 +335,7 @@ Il vérifie :
 Depuis `product-service` :
 
 ```bash
-./gradlew checkstyleMain checkstyleTest test
+sh ./gradlew checkstyleMain checkstyleTest test
 ```
 
 | Classe | Vérification |
@@ -348,7 +348,7 @@ Depuis `product-service` :
 Depuis `log-client` :
 
 ```bash
-./gradlew test
+sh ./gradlew test
 ```
 
 Les tests existants vérifient notamment la publication Kafka,
@@ -357,7 +357,7 @@ la console, la saturation et la poursuite après un échec définitif.
 Depuis `log-service` :
 
 ```bash
-./gradlew test \
+sh ./gradlew test \
   --tests 'fr.flowershop.logservice.integration.consumers.LogConsumerIntegrationTest'
 ```
 

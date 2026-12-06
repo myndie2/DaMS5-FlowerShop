@@ -94,7 +94,7 @@ Aucun mot de passe réel ne doit être ajouté dans Git.
 |---|---|
 | `DB_URL` | `jdbc:postgresql://localhost:5432/logstore` |
 | `DB_USER` | `logservice` |
-| `DB_PASSWORD` | Mot de passe choisi pour PostgreSQL |
+| `SPRING_DATASOURCE_PASSWORD` | Surcharge sensible si le mot de passe local diffère de la valeur chiffrée de `dev` |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092`, utilisé par défaut |
 
 Dans IntelliJ, ces variables peuvent être renseignées dans
@@ -103,7 +103,7 @@ Dans IntelliJ, ces variables peuvent être renseignées dans
 
 ## Lancer le LogService
 
-Kafka et PostgreSQL doivent être démarrés.
+Le nom Spring est `log-service`. Le profil `dev` importe Config Server. Exporter `CONFIG_SERVER_URL`, `CONFIG_SERVER_USERNAME` et `CONFIG_SERVER_PASSWORD`. Kafka et PostgreSQL doivent être démarrés. Créer `flowershop-config-bus`, `logs` et `logs-dlt` selon le [guide local](../../docs/demarrage-local.md#kafka-et-redis). Aligner le mot de passe PostgreSQL avec le profil ou définir explicitement la surcharge ci-dessous.
 
 Depuis le dossier `log-service`, dans un terminal Bash :
 
@@ -111,25 +111,14 @@ Depuis le dossier `log-service`, dans un terminal Bash :
 export DB_URL='jdbc:postgresql://localhost:5432/logstore'
 export DB_USER='logservice'
 export KAFKA_BOOTSTRAP_SERVERS='localhost:9092'
-read -rsp "Mot de passe PostgreSQL local : " DB_PASSWORD
+read -rsp "Mot de passe PostgreSQL local : " SPRING_DATASOURCE_PASSWORD
 echo
-export DB_PASSWORD
+export SPRING_DATASOURCE_PASSWORD
 
-./gradlew bootRun
+sh ./gradlew bootRun --args='--spring.profiles.active=dev --server.port=8083 --management.server.port=8083'
 ```
 
-Si le script n'est pas exécutable :
-
-```bash
-chmod +x gradlew
-```
-
-Il est également possible d'utiliser la configuration `bootRun` dans IntelliJ.
-
-Le serveur écoute sur le port `8080` pour la consultation HTTP.
-La ligne `Started LogServiceApplication` confirme le démarrage.
-L'application reste active pour consommer les logs Kafka
-et recevoir les requêtes de consultation.
+Le profil distant `dev` fixe le port à 8083 sur le clone privé `main` (`a4fdb91`). Pour partager un poste avec CartService, prendre la surcharge 8093 dans le [guide de pile](../../docs/demarrage-local.md). Dans un second terminal, `curl -fsS http://localhost:8083/actuator/health` doit répondre `UP`. La recette d’ingestion ci-dessous confirme qu’un événement Kafka est enregistré. La lecture `GET /logs` requiert un JWT ADMIN selon le contrat. Si aucun événement n’arrive, vérifier le topic, le broker et le topic des messages non traités.
 
 ## Migration de la base
 
@@ -236,7 +225,7 @@ Exemple de date UTC : `2026-10-17T08:00:00Z`.
 ### Exemple de recherche
 
 ```bash
-curl --get 'http://localhost:8080/logs' \
+curl --get 'http://localhost:8083/logs' \
   --data-urlencode 'service=product-service' \
   --data-urlencode 'level=ERROR' \
   --data-urlencode 'startDate=2026-10-17T08:00:00Z' \
@@ -413,7 +402,7 @@ En local, avec le LogService démarré :
 
 ```bash
 curl --fail --silent --show-error \
-  http://localhost:8080/actuator/prometheus
+  http://localhost:8083/actuator/prometheus
 ```
 
 ### Métriques des logs
