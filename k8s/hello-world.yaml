@@ -104,3 +104,33 @@ spec:
     - hosts:
         - dams5-02.students.polytech.lange.xyz
       secretName: nginx-tls
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flowershop-root
+  namespace: polytech-dams5-02
+  labels:
+    app.kubernetes.io/name: flowershop-hello
+    app.kubernetes.io/component: storefront
+    app.kubernetes.io/part-of: flowershop
+  annotations:
+    traefik.ingress.kubernetes.io/router.priority: "1000"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dams5-02.students.polytech.lange.xyz
+      http:
+        paths:
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: flowershop-hello
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - dams5-02.students.polytech.lange.xyz
+      secretName: nginx-tls

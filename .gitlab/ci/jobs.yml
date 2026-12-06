@@ -397,6 +397,32 @@ deploy_hello:
         "$CI_ENVIRONMENT_URL" -o /tmp/hello.html
       grep -q 'data-app="eden-storefront"' /tmp/hello.html
       echo "Déploiement et contrôle HTTPS réussis."
+    - |
+      ROOT_URL="${CI_ENVIRONMENT_URL%/hello/}/"
+      for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        code="$(curl --silent --show-error --connect-timeout 10 --max-time 20 \
+          -o /dev/null -D /tmp/root-headers -w '%{http_code}' "$ROOT_URL" || true)"
+        if [ "$code" = "302" ] && tr -d '\r' < /tmp/root-headers | grep -iq '^location: /hello/$'; then
+          break
+        fi
+        [ "$attempt" -lt 10 ] || { echo "Redirection racine non confirmée : retrait nginx annulé."; exit 1; }
+        sleep 3
+      done
+      # Ne retirer que les anciennes ressources dont les références correspondent au diagnostic.
+      if kubectl -n "$KUBE_NAMESPACE" get ingress nginx -o name >/dev/null 2>&1; then
+        backend="$(kubectl -n "$KUBE_NAMESPACE" get ingress nginx -o jsonpath='{.spec.rules[0].http.paths[0].backend.service.name}')"
+        path="$(kubectl -n "$KUBE_NAMESPACE" get ingress nginx -o jsonpath='{.spec.rules[0].http.paths[0].path}')"
+        [ "$backend" = nginx ] && [ "$path" = / ] || { echo "Ingress nginx inattendu : retrait annulé."; exit 1; }
+        kubectl -n "$KUBE_NAMESPACE" delete ingress nginx
+      fi
+      for resource in deployment/nginx service/nginx; do
+        if kubectl -n "$KUBE_NAMESPACE" get "$resource" -o name >/dev/null 2>&1; then
+          selector="$(kubectl -n "$KUBE_NAMESPACE" get "$resource" -o jsonpath='{.spec.selector.matchLabels.app}{.spec.selector.app}')"
+          [ "$selector" = nginx ] || { echo "$resource inattendu : retrait annulé."; exit 1; }
+          kubectl -n "$KUBE_NAMESPACE" delete "$resource"
+        fi
+      done
+      echo "Redirection vérifiée et anciennes ressources nginx retirées ; secret TLS conservé."
 
 validate_order_service:
   rules: *order_checks
